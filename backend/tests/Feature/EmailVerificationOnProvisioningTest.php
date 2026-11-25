@@ -6,6 +6,7 @@ use App\Contracts\UserRepositoryInterface;
 use App\Enums\ProvisioningChannel;
 use App\Enums\QRInviteType;
 use App\Enums\UserRole;
+use App\Enums\UserScope;
 use App\Models\Church;
 use App\Models\Classe;
 use App\Models\QRInvite;
@@ -66,6 +67,25 @@ class EmailVerificationOnProvisioningTest extends TestCase
         return $token;
     }
 
+    /**
+     * Class-bound servant and member invitations belong to the Stage Admin
+     * workflow. The General Secretary (`admin`) may only issue stage-only
+     * servant QRs, so invite-creation fixtures use the stage owner.
+     */
+    private function stageAdmin(Church $church, Stage $stage): User
+    {
+        return User::factory()->create([
+            'role' => UserRole::StageAdmin,
+            'church_id' => $church->id,
+            'stage_id' => $stage->id,
+            'class_id' => null,
+            'scope' => UserScope::Stage->value,
+            'application_status' => 'approved',
+            'email_verified_at' => now(),
+            'password' => Hash::make(self::PASSWORD),
+        ]);
+    }
+
     private function issueInvite(User $creator, QRInviteType $type, ?int $classId = null): string
     {
         $token = $this->withHeader('Authorization', 'Bearer '.$this->adminToken($creator))
@@ -83,6 +103,11 @@ class EmailVerificationOnProvisioningTest extends TestCase
     // Test 1 — Admin-created user
     // =================================================================
 
+    /**
+     * The General Secretary may only provision servants, so the admin-created
+     * account in this flow is a servant. Stage assignment is optional and is
+     * covered by the next test.
+     */
     public function test_admin_created_user_is_verified_and_can_log_in(): void
     {
         [$church] = $this->tenant();
@@ -90,11 +115,11 @@ class EmailVerificationOnProvisioningTest extends TestCase
 
         $response = $this->withHeader('Authorization', 'Bearer '.$this->adminToken($admin))
             ->postJson('/api/v1/users', [
-                'name' => 'Admin Created Member',
+                'name' => 'Admin Created Servant',
                 'email' => 'admin-created@test.com',
                 'password' => self::PASSWORD,
                 'password_confirmation' => self::PASSWORD,
-                'role' => UserRole::Member->value,
+                'role' => UserRole::Servant->value,
                 'is_active' => true,
             ]);
 
@@ -111,7 +136,7 @@ class EmailVerificationOnProvisioningTest extends TestCase
             'email' => 'admin-created@test.com',
             'password' => self::PASSWORD,
         ])->assertStatus(200)
-            ->assertJsonPath('data.user.role', 'member')
+            ->assertJsonPath('data.user.role', 'servant')
             ->assertJsonPath('data.user.id', $created->id);
 
         // Tenant + provenance are still server-derived.
@@ -122,7 +147,7 @@ class EmailVerificationOnProvisioningTest extends TestCase
 
     public function test_admin_created_servant_is_verified_and_can_log_in(): void
     {
-        [$church, $stage, $classe] = $this->tenant();
+        [$church, $stage] = $this->tenant();
         $admin = $this->admin($church);
 
         $this->withHeader('Authorization', 'Bearer '.$this->adminToken($admin))
@@ -132,7 +157,6 @@ class EmailVerificationOnProvisioningTest extends TestCase
                 'password' => self::PASSWORD,
                 'password_confirmation' => self::PASSWORD,
                 'role' => UserRole::Servant->value,
-                'class_id' => $classe->id,
                 'stage_id' => $stage->id,
                 'is_active' => true,
             ])->assertStatus(201);
@@ -140,6 +164,8 @@ class EmailVerificationOnProvisioningTest extends TestCase
         $created = User::where('email', 'admin-created-servant@test.com')->firstOrFail();
         $this->assertNotNull($created->email_verified_at);
         $this->assertSame(UserRole::Servant, $created->role);
+        $this->assertSame($stage->id, $created->stage_id);
+        $this->assertNull($created->class_id, 'Stage assignment must not create class membership.');
 
         $this->postJson('/api/v1/auth/login', [
             'email' => 'admin-created-servant@test.com',
@@ -154,15 +180,18 @@ class EmailVerificationOnProvisioningTest extends TestCase
     public function test_qr_invite_servant_is_verified_and_can_log_in_immediately(): void
     {
         [$church, $stage, $classe] = $this->tenant();
-        $admin = $this->admin($church);
+        $stageAdmin = $this->stageAdmin($church, $stage);
 
-        $inviteToken = $this->issueInvite($admin, QRInviteType::AdminToServantInvite, $classe->id);
+        $inviteToken = $this->issueInvite($stageAdmin, QRInviteType::AdminToServantInvite, $classe->id);
 
         $this->postJson('/api/v1/auth/register', [
             'name' => 'Invite Servant',
             'email' => 'invite-servant@test.com',
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
+            'birthday' => '1995-05-15',
+            'phone' => '01012345678',
+            'address' => '12 Nile Street, Cairo',
             'invite_token' => $inviteToken,
             'class_id' => $classe->id,
         ])->assertStatus(201)->assertJsonPath('data.user.role', 'servant');
@@ -191,16 +220,19 @@ class EmailVerificationOnProvisioningTest extends TestCase
 
     public function test_qr_invite_member_is_verified_and_can_log_in_immediately(): void
     {
-        [$church, , $classe] = $this->tenant();
-        $admin = $this->admin($church);
+        [$church, $stage, $classe] = $this->tenant();
+        $stageAdmin = $this->stageAdmin($church, $stage);
 
-        $inviteToken = $this->issueInvite($admin, QRInviteType::ServantToMemberInvite, $classe->id);
+        $inviteToken = $this->issueInvite($stageAdmin, QRInviteType::ServantToMemberInvite, $classe->id);
 
         $this->postJson('/api/v1/auth/register', [
             'name' => 'Invite Member',
             'email' => 'invite-member@test.com',
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
+            'birthday' => '1995-05-15',
+            'phone' => '01012345678',
+            'address' => '12 Nile Street, Cairo',
             'invite_token' => $inviteToken,
             'class_id' => $classe->id,
         ])->assertStatus(201)->assertJsonPath('data.user.role', 'member');
@@ -245,6 +277,9 @@ class EmailVerificationOnProvisioningTest extends TestCase
             'email' => 'expired-invite@test.com',
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
+            'birthday' => '1995-05-15',
+            'phone' => '01012345678',
+            'address' => '12 Nile Street, Cairo',
             'invite_token' => $invite->token,
         ])->assertStatus(422);
 
@@ -253,16 +288,19 @@ class EmailVerificationOnProvisioningTest extends TestCase
 
     public function test_used_invite_still_cannot_create_a_second_verified_account(): void
     {
-        [$church, , $classe] = $this->tenant();
-        $admin = $this->admin($church);
+        [$church, $stage, $classe] = $this->tenant();
+        $stageAdmin = $this->stageAdmin($church, $stage);
 
-        $inviteToken = $this->issueInvite($admin, QRInviteType::ServantToMemberInvite, $classe->id);
+        $inviteToken = $this->issueInvite($stageAdmin, QRInviteType::ServantToMemberInvite, $classe->id);
 
         $this->postJson('/api/v1/auth/register', [
             'name' => 'First',
             'email' => 'first-use@test.com',
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
+            'birthday' => '1995-05-15',
+            'phone' => '01012345678',
+            'address' => '12 Nile Street, Cairo',
             'invite_token' => $inviteToken,
         ])->assertStatus(201);
 
@@ -271,6 +309,9 @@ class EmailVerificationOnProvisioningTest extends TestCase
             'email' => 'replay@test.com',
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
+            'birthday' => '1995-05-15',
+            'phone' => '01012345678',
+            'address' => '12 Nile Street, Cairo',
             'invite_token' => $inviteToken,
         ])->assertStatus(422);
 
@@ -284,6 +325,9 @@ class EmailVerificationOnProvisioningTest extends TestCase
             'email' => 'no-invite@test.com',
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
+            'birthday' => '1995-05-15',
+            'phone' => '01012345678',
+            'address' => '12 Nile Street, Cairo',
             'invite_token' => str_repeat('n', 64),
         ])->assertStatus(422);
 
@@ -294,41 +338,49 @@ class EmailVerificationOnProvisioningTest extends TestCase
     {
         // attendance_qr has no targetRole(), so it can never be exchanged for an
         // account — the "wrong-role invite" case.
-        [$church] = $this->tenant();
-        $admin = $this->admin($church);
+        [$church, $stage] = $this->tenant();
+        $stageAdmin = $this->stageAdmin($church, $stage);
 
-        $inviteToken = $this->issueInvite($admin, QRInviteType::AttendanceQR);
+        $inviteToken = $this->issueInvite($stageAdmin, QRInviteType::AttendanceQR);
 
         $this->postJson('/api/v1/auth/register', [
             'name' => 'Wrong Role',
             'email' => 'wrong-role@test.com',
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
+            'birthday' => '1995-05-15',
+            'phone' => '01012345678',
+            'address' => '12 Nile Street, Cairo',
             'invite_token' => $inviteToken,
         ])->assertStatus(422);
 
         $this->assertDatabaseMissing('users', ['email' => 'wrong-role@test.com']);
     }
 
-    public function test_cross_tenant_invite_cannot_create_a_verified_account(): void
+    public function test_cross_tenant_class_is_ignored_during_invite_registration(): void
     {
-        [$churchA, , $classeA] = $this->tenant();
+        [$churchA, $stageA, $classeA] = $this->tenant();
         $churchB = Church::factory()->create();
         $classB = Classe::factory()->forChurch($churchB)->create();
-        $adminA = $this->admin($churchA);
+        $stageAdminA = $this->stageAdmin($churchA, $stageA);
 
-        $inviteToken = $this->issueInvite($adminA, QRInviteType::AdminToServantInvite, $classeA->id);
+        $inviteToken = $this->issueInvite($stageAdminA, QRInviteType::AdminToServantInvite, $classeA->id);
 
         $this->postJson('/api/v1/auth/register', [
             'name' => 'Cross Tenant',
             'email' => 'cross-tenant@test.com',
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
+            'birthday' => '1995-05-15',
+            'phone' => '01012345678',
+            'address' => '12 Nile Street, Cairo',
             'invite_token' => $inviteToken,
             'class_id' => $classB->id,
-        ])->assertStatus(422);
+        ])->assertStatus(201);
 
-        $this->assertDatabaseMissing('users', ['email' => 'cross-tenant@test.com']);
+        $user = User::where('email', 'cross-tenant@test.com')->firstOrFail();
+        $this->assertSame($churchA->id, $user->church_id, 'A client class_id must never change the tenant.');
+        $this->assertSame($classeA->id, $user->class_id, 'The class must come from the invite.');
     }
 
     public function test_unauthorized_actor_cannot_create_a_verified_user(): void
@@ -408,11 +460,18 @@ class EmailVerificationOnProvisioningTest extends TestCase
         $this->assertNull($applicant->email_verified_at);
         $this->assertSame('pending', $applicant->application_status);
 
-        // ...and therefore cannot authenticate.
+        // The applicant DOES authenticate, but only into the restricted shell
+        // enforced by EnsureApproval (auth/me, auth/logout, application/status,
+        // pending/status). The verification gate is skipped solely because the
+        // account is an applicant tracking their own submission; the address
+        // remains unverified and the account can never reach church data.
         $this->postJson('/api/v1/auth/login', [
             'email' => 'untrusted-applicant@test.com',
             'password' => self::PASSWORD,
-        ])->assertStatus(403)->assertJsonPath('code', 'EMAIL_NOT_VERIFIED');
+        ])->assertStatus(200)
+            ->assertJsonPath('data.application_status', 'pending')
+            ->assertJsonPath('data.access_state', 'restricted')
+            ->assertJsonPath('data.user.email_verified_at', null);
     }
 
     // =================================================================

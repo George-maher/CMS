@@ -62,11 +62,16 @@ class RegisterRequest extends FormRequest
             'email' => ['required', 'email', 'unique:users,email', new NotPlaceholder],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'invite_token' => ['required', 'string', 'size:64'],
-            'birthday' => ['sometimes', 'date', 'before:today'],
+            'stage_id' => ['sometimes', 'integer', 'exists:stages,id'],
             'class_id' => ['sometimes', 'integer', 'exists:classes,id'],
-            'phone' => ['sometimes', new PhoneRule, new NotPlaceholder],
-            'address' => ['sometimes', 'string', 'max:500', new NotPlaceholder],
+            'birthday' => ['required', 'date', 'before:today'],
+            // stage_id/class_id are optional and only accepted when the
+            // invitation does not already determine them. AuthService performs
+            // the authoritative tenant/stage/church validation.
+            'phone' => ['required', new PhoneRule, new NotPlaceholder],
+            'address' => ['required', 'string', 'max:500', new NotPlaceholder],
             'member_address' => ['sometimes', 'string', 'max:500', new NotPlaceholder],
+            'avatar' => ['sometimes', 'image', 'mimes:jpeg,jpg,png,webp', 'max:2048'],
         ];
     }
 }

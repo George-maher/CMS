@@ -81,15 +81,29 @@ class ServantLoginLifecycleTest extends TestCase
     // 6/7/8. QR invitation creation + acceptance
     // -----------------------------------------------------------------
 
-    public function test_admin_creates_invite_and_servant_accepts_it(): void
+    public function test_stage_admin_creates_class_invite_and_servant_accepts_it(): void
     {
         [$church, $stage, $classe] = $this->churchWithStageAndClass();
-        $admin = $this->churchAdmin($church);
 
-        $token = $this->login($admin)->json('data.token');
+        // A class-bound servant invitation belongs to the Stage Admin
+        // workflow. The General Secretary stage flow now creates a Stage Admin
+        // instead, so the servant lifecycle is driven by the stage owner.
+        $stageAdmin = User::factory()->create([
+            'role' => UserRole::StageAdmin,
+            'church_id' => $church->id,
+            'stage_id' => $stage->id,
+            'class_id' => null,
+            'scope' => 'stage',
+            'application_status' => 'approved',
+            'email_verified_at' => now(),
+            'password' => Hash::make(self::PASSWORD),
+        ]);
+
+        $token = $this->login($stageAdmin)->json('data.token');
         $this->assertNotNull($token);
 
-        // 6. QR invitation creation
+        // 6. QR invitation creation. A servant invite is bound to one exact
+        //    class and never promoted to Stage Admin.
         $inviteResponse = $this->withHeader('Authorization', "Bearer $token")
             ->postJson('/api/v1/qr/invites', [
                 'type' => QRInviteType::AdminToServantInvite->value,
@@ -98,11 +112,13 @@ class ServantLoginLifecycleTest extends TestCase
         $inviteResponse->assertStatus(201);
         $inviteToken = basename((string) $inviteResponse->json('data.url'));
 
-        // The invite must be tenant-bound and created by the admin.
+        // The invite must be tenant-bound and created by the stage admin.
         $invite = QRInvite::where('token', $inviteToken)->firstOrFail();
         $this->assertSame($church->id, $invite->church_id);
-        $this->assertSame($admin->id, $invite->created_by);
-        $this->assertSame(UserRole::Servant, $invite->type->targetRole());
+        $this->assertSame($stageAdmin->id, $invite->created_by);
+        $this->assertSame($stage->id, $invite->stage_id);
+        $this->assertSame($classe->id, $invite->class_id);
+        $this->assertSame(UserRole::Servant, $invite->targetRole());
 
         // 7. Invitation acceptance
         $registerResponse = $this->postJson('/api/v1/auth/register', [
@@ -110,8 +126,10 @@ class ServantLoginLifecycleTest extends TestCase
             'email' => 'accepted-servant@test.com',
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
+            'birthday' => '1995-05-15',
+            'phone' => '01012345678',
+            'address' => '12 Nile Street, Cairo',
             'invite_token' => $inviteToken,
-            'class_id' => $classe->id,
         ]);
         $registerResponse->assertStatus(201)
             ->assertJsonPath('data.user.role', 'servant');
@@ -122,8 +140,12 @@ class ServantLoginLifecycleTest extends TestCase
         $this->assertSame($church->id, $servant->church_id);
         $this->assertSame($stage->id, $servant->stage_id);
         $this->assertSame($classe->id, $servant->class_id);
-        $this->assertSame($admin->id, $servant->created_by);
+        $this->assertSame($stageAdmin->id, $servant->created_by);
         $this->assertSame($invite->id, $servant->invite_id);
+        $this->assertDatabaseHas('class_servant', [
+            'class_id' => $classe->id,
+            'user_id' => $servant->id,
+        ]);
         $this->assertTrue($servant->is_active);
         $this->assertSame('approved', $servant->application_status);
 
@@ -136,14 +158,14 @@ class ServantLoginLifecycleTest extends TestCase
 
     public function test_invitation_acceptance_establishes_the_verified_email_state(): void
     {
-        [$church, , $classe] = $this->churchWithStageAndClass();
+        [$church] = $this->churchWithStageAndClass();
         $admin = $this->churchAdmin($church);
         $token = $this->login($admin)->json('data.token');
 
+        // Stage-less General Secretary invite: creates an ordinary servant.
         $inviteToken = basename((string) $this->withHeader('Authorization', "Bearer $token")
             ->postJson('/api/v1/qr/invites', [
                 'type' => QRInviteType::AdminToServantInvite->value,
-                'class_id' => $classe->id,
             ])->json('data.url'));
 
         $this->postJson('/api/v1/auth/register', [
@@ -151,6 +173,9 @@ class ServantLoginLifecycleTest extends TestCase
             'email' => 'verified-by-invite@test.com',
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
+            'birthday' => '1995-05-15',
+            'phone' => '01012345678',
+            'address' => '12 Nile Street, Cairo',
             'invite_token' => $inviteToken,
         ])->assertStatus(201);
 
@@ -398,6 +423,9 @@ class ServantLoginLifecycleTest extends TestCase
             'email' => 'too-late@test.com',
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
+            'birthday' => '1995-05-15',
+            'phone' => '01012345678',
+            'address' => '12 Nile Street, Cairo',
             'invite_token' => $invite->token,
         ])->assertStatus(422);
 
@@ -426,6 +454,9 @@ class ServantLoginLifecycleTest extends TestCase
             'email' => 'first-accept@test.com',
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
+            'birthday' => '1995-05-15',
+            'phone' => '01012345678',
+            'address' => '12 Nile Street, Cairo',
             'invite_token' => $invite->token,
         ])->assertStatus(201);
 
@@ -435,6 +466,9 @@ class ServantLoginLifecycleTest extends TestCase
             'email' => 'second-accept@test.com',
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
+            'birthday' => '1995-05-15',
+            'phone' => '01012345678',
+            'address' => '12 Nile Street, Cairo',
             'invite_token' => $invite->token,
         ])->assertStatus(422);
 
@@ -446,7 +480,7 @@ class ServantLoginLifecycleTest extends TestCase
     // 13/10. Wrong-church invitation
     // -----------------------------------------------------------------
 
-    public function test_invitation_cannot_attach_a_user_to_another_church(): void
+    public function test_registration_ignores_a_client_supplied_class_from_another_church(): void
     {
         [$churchA, , $classeA] = $this->churchWithStageAndClass();
         $churchB = Church::factory()->create();
@@ -464,7 +498,8 @@ class ServantLoginLifecycleTest extends TestCase
             'use_count' => 0,
         ]);
 
-        // A class from church B is rejected even though the invite is valid.
+        // A class from church B is ignored: the class is derived from the
+        // invite and the user can never be attached to a foreign tenant.
         $classB = Classe::factory()->forChurch($churchB)->create();
 
         $this->postJson('/api/v1/auth/register', [
@@ -472,11 +507,16 @@ class ServantLoginLifecycleTest extends TestCase
             'email' => 'cross-church@test.com',
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
+            'birthday' => '1995-05-15',
+            'phone' => '01012345678',
+            'address' => '12 Nile Street, Cairo',
             'invite_token' => $invite->token,
             'class_id' => $classB->id,
-        ])->assertStatus(422);
+        ])->assertStatus(201);
 
-        $this->assertDatabaseMissing('users', ['email' => 'cross-church@test.com']);
+        $user = User::where('email', 'cross-church@test.com')->firstOrFail();
+        $this->assertSame($churchA->id, $user->church_id, 'church_id must come from the invite.');
+        $this->assertSame($classeA->id, $user->class_id, 'class_id must come from the invite, not the client.');
     }
 
     public function test_registration_ignores_a_client_supplied_church_id(): void
@@ -504,6 +544,9 @@ class ServantLoginLifecycleTest extends TestCase
             'email' => 'smuggler@test.com',
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
+            'birthday' => '1995-05-15',
+            'phone' => '01012345678',
+            'address' => '12 Nile Street, Cairo',
             'invite_token' => $invite->token,
             'church_id' => $churchB->id,
         ])->assertStatus(201);

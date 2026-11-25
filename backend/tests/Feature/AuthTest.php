@@ -41,6 +41,9 @@ class AuthTest extends TestCase
             'email' => 'member@test.com',
             'password' => 'Test@1234',
             'password_confirmation' => 'Test@1234',
+            'birthday' => '1995-05-15',
+            'phone' => '01012345678',
+            'address' => '12 Nile Street, Cairo',
             'invite_token' => $invite->token,
         ]);
 
@@ -60,6 +63,9 @@ class AuthTest extends TestCase
             'email' => 'member@test.com',
             'password' => 'Test@1234',
             'password_confirmation' => 'Test@1234',
+            'birthday' => '1995-05-15',
+            'phone' => '01012345678',
+            'address' => '12 Nile Street, Cairo',
         ]);
 
         $response->assertStatus(422);
@@ -89,6 +95,9 @@ class AuthTest extends TestCase
             'email' => 'member@test.com',
             'password' => 'Test@1234',
             'password_confirmation' => 'Test@1234',
+            'birthday' => '1995-05-15',
+            'phone' => '01012345678',
+            'address' => '12 Nile Street, Cairo',
             'invite_token' => $invite->token,
         ]);
 
@@ -120,6 +129,9 @@ class AuthTest extends TestCase
             'email' => 'member@test.com',
             'password' => 'Test@1234',
             'password_confirmation' => 'Test@1234',
+            'birthday' => '1995-05-15',
+            'phone' => '01012345678',
+            'address' => '12 Nile Street, Cairo',
             'invite_token' => $invite->token,
         ]);
 
@@ -217,6 +229,86 @@ class AuthTest extends TestCase
             ]);
     }
 
+    public function test_unverified_pending_applicant_can_login_with_restricted_access(): void
+    {
+        // Mirrors a real self-submitted church application: the address is
+        // self-declared and therefore NOT verified until approval.
+        $application = ChurchApplication::factory()->pending()->create();
+
+        User::factory()->unverified()->create([
+            'church_application_id' => $application->id,
+            'email' => 'pending-applicant@test.com',
+            'password' => bcrypt('Test@1234'),
+            'application_status' => 'pending',
+            'role' => UserRole::Admin,
+            'church_id' => null,
+            'is_active' => true,
+        ]);
+
+        $response = $this->postJson('/api/v1/auth/login', [
+            'email' => 'pending-applicant@test.com',
+            'password' => 'Test@1234',
+        ])->assertStatus(200)
+            ->assertJsonPath('data.application_status', 'pending')
+            ->assertJsonPath('data.access_state', 'restricted')
+            ->assertJsonPath('data.user.email_verified_at', null);
+
+        // ...and the restricted token must actually reach the status endpoint
+        // while every church-data endpoint stays forbidden.
+        $token = $response->json('data.token');
+
+        $this->withHeader('Authorization', "Bearer $token")
+            ->getJson('/api/v1/application/status')
+            ->assertStatus(200);
+
+        $this->withHeader('Authorization', "Bearer $token")
+            ->getJson('/api/v1/dashboard/stats')
+            ->assertStatus(403);
+    }
+
+    public function test_unverified_rejected_applicant_sees_rejection_reason(): void
+    {
+        $application = ChurchApplication::factory()
+            ->rejected('Church name does not match the ID documents.')
+            ->create();
+
+        User::factory()->unverified()->create([
+            'church_application_id' => $application->id,
+            'email' => 'rejected-applicant@test.com',
+            'password' => bcrypt('Test@1234'),
+            'application_status' => 'rejected',
+            'role' => UserRole::Admin,
+            'church_id' => null,
+            'is_active' => true,
+        ]);
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'rejected-applicant@test.com',
+            'password' => 'Test@1234',
+        ])->assertStatus(200)
+            ->assertJsonPath('data.application_status', 'rejected')
+            ->assertJsonPath('data.rejection_reason', 'Church name does not match the ID documents.')
+            ->assertJsonPath('data.access_state', 'restricted');
+    }
+
+    public function test_unverified_approved_account_is_still_refused(): void
+    {
+        // The verification gate must keep applying to any account that already
+        // has full access to a tenant — only applicants tracking their own
+        // submission are exempt.
+        User::factory()->unverified()->create([
+            'email' => 'approved-unverified@test.com',
+            'password' => bcrypt('Test@1234'),
+            'application_status' => 'approved',
+            'is_active' => true,
+        ]);
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'approved-unverified@test.com',
+            'password' => 'Test@1234',
+        ])->assertStatus(403)->assertJsonPath('code', 'EMAIL_NOT_VERIFIED');
+    }
+
     public function test_authenticated_user_can_access_protected_route(): void
     {
         $user = User::factory()->create();
@@ -259,6 +351,9 @@ class AuthTest extends TestCase
             'email' => 'notoken@test.com',
             'password' => 'Test@1234',
             'password_confirmation' => 'Test@1234',
+            'birthday' => '1995-05-15',
+            'phone' => '01012345678',
+            'address' => '12 Nile Street, Cairo',
             'invite_token' => $invite->token,
         ]);
 
@@ -443,11 +538,12 @@ class AuthTest extends TestCase
             ->assertStatus(200);
     }
 
-    public function test_register_with_class_id_assigns_class_stage_and_consumes_invite(): void
+    public function test_registration_uses_the_invite_class_and_ignores_a_client_class(): void
     {
         $church = Church::factory()->create();
         $stage = Stage::factory()->forChurch($church)->create();
         $classe = Classe::factory()->forChurch($church)->state(['stage_id' => $stage->id])->create();
+        $clientClass = Classe::factory()->forChurch($church)->state(['stage_id' => $stage->id])->create();
         $admin = User::factory()->create([
             'role' => UserRole::Admin,
             'church_id' => $church->id,
@@ -458,6 +554,8 @@ class AuthTest extends TestCase
             'token' => str_repeat('f', 64),
             'created_by' => $admin->id,
             'church_id' => $church->id,
+            'stage_id' => $stage->id,
+            'class_id' => $classe->id,
             'expires_at' => now()->addHours(4),
             'is_single_use' => true,
             'max_uses' => 1,
@@ -469,14 +567,18 @@ class AuthTest extends TestCase
             'email' => 'classmember@test.com',
             'password' => 'Test@1234',
             'password_confirmation' => 'Test@1234',
+            'birthday' => '1995-05-15',
+            'phone' => '01012345678',
+            'address' => '12 Nile Street, Cairo',
             'invite_token' => $invite->token,
-            'class_id' => $classe->id,
+            // Ignored: the class is derived from the invite, never the client.
+            'class_id' => $clientClass->id,
         ]);
 
         $response->assertStatus(201)
             ->assertJsonPath('data.user.class_id', $classe->id);
 
-        // Church, class and stage are assigned server-side from the invite + class.
+        // Church, class and stage are assigned server-side from the invite.
         $this->assertDatabaseHas('users', [
             'email' => 'classmember@test.com',
             'church_id' => $church->id,

@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Enums\QRInviteType;
 use App\Enums\UserRole;
 use App\Models\Church;
+use App\Models\Classe;
 use App\Models\QRInvite;
+use App\Models\Stage;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -53,6 +55,9 @@ class InviteRegistrationFlowTest extends TestCase
             'email' => $email,
             'password' => $password,
             'password_confirmation' => $password,
+            'birthday' => '1995-05-15',
+            'phone' => '01012345678',
+            'address' => '12 Nile Street, Cairo',
             'invite_token' => $invite->token,
         ]);
 
@@ -264,6 +269,9 @@ class InviteRegistrationFlowTest extends TestCase
             'email' => 'wrongpass@test.com',
             'password' => 'CorrectPass123',
             'password_confirmation' => 'CorrectPass123',
+            'birthday' => '1995-05-15',
+            'phone' => '01012345678',
+            'address' => '12 Nile Street, Cairo',
             'invite_token' => $invite->token,
         ])->assertStatus(201);
 
@@ -287,6 +295,8 @@ class InviteRegistrationFlowTest extends TestCase
     public function test_invite_register_servant_then_login(): void
     {
         $church = Church::factory()->create();
+        $stage = Stage::factory()->forChurch($church)->create();
+        $classe = Classe::factory()->forChurch($church)->state(['stage_id' => $stage->id])->create();
         $admin = User::factory()->create([
             'role' => UserRole::Admin,
             'church_id' => $church->id,
@@ -297,6 +307,8 @@ class InviteRegistrationFlowTest extends TestCase
             'token' => str_repeat('c', 64),
             'created_by' => $admin->id,
             'church_id' => $church->id,
+            'stage_id' => $stage->id,
+            'class_id' => $classe->id,
             'expires_at' => now()->addHours(4),
             'is_single_use' => true,
             'max_uses' => 1,
@@ -308,12 +320,22 @@ class InviteRegistrationFlowTest extends TestCase
             'email' => 'servant@test.com',
             'password' => 'Test@1234',
             'password_confirmation' => 'Test@1234',
+            'birthday' => '1995-05-15',
+            'phone' => '01012345678',
+            'address' => '12 Nile Street, Cairo',
             'invite_token' => $invite->token,
         ])->assertStatus(201);
 
         $user = User::where('email', 'servant@test.com')->first();
         $this->assertEquals(UserRole::Servant->value, $user->role->value);
         $this->assertNotNull($user->email_verified_at);
+        // The class comes from the invite, and the servant is attached to it.
+        $this->assertSame($classe->id, $user->class_id);
+        $this->assertSame($stage->id, $user->stage_id);
+        $this->assertDatabaseHas('class_servant', [
+            'class_id' => $classe->id,
+            'user_id' => $user->id,
+        ]);
 
         // Login immediately — no manual verification step required.
         $this->postJson('/api/v1/auth/login', [
@@ -351,6 +373,9 @@ class InviteRegistrationFlowTest extends TestCase
             'email' => 'resend@test.com',
             'password' => 'Test@1234',
             'password_confirmation' => 'Test@1234',
+            'birthday' => '1995-05-15',
+            'phone' => '01012345678',
+            'address' => '12 Nile Street, Cairo',
             'invite_token' => $invite->token,
         ])->assertStatus(201);
 
@@ -370,5 +395,64 @@ class InviteRegistrationFlowTest extends TestCase
         $this->assertNull($user->email_verification_token);
         $this->assertNull($user->email_verification_token_expires_at);
         $this->assertTrue($verifiedAt->equalTo($user->email_verified_at));
+    }
+
+    /**
+     * Contract guard for the invite registration payload.
+     *
+     * `RegisterRequest` requires birthday, phone and address. Both frontend
+     * entry points (`/invite/:token` and `/register?token=...`) must collect
+     * them. This test pins the server side so a future relaxation of the
+     * request rules is a deliberate decision rather than an accidental one,
+     * and so the UI cannot silently submit an incomplete payload again.
+     */
+    public function test_registration_requires_birthday_phone_and_address(): void
+    {
+        $church = Church::factory()->create();
+        $admin = User::factory()->create([
+            'role' => UserRole::Admin,
+            'church_id' => $church->id,
+        ]);
+
+        $invite = QRInvite::create([
+            'type' => QRInviteType::ServantToMemberInvite,
+            'token' => str_repeat('e', 64),
+            'created_by' => $admin->id,
+            'church_id' => $church->id,
+            'expires_at' => now()->addHours(4),
+            'is_single_use' => true,
+            'max_uses' => 1,
+            'use_count' => 0,
+        ]);
+
+        $base = [
+            'name' => 'Profile Required',
+            'email' => 'profile.required@login.test',
+            'password' => 'Test@1234',
+            'password_confirmation' => 'Test@1234',
+            'birthday' => '1995-05-15',
+            'phone' => '01012345678',
+            'address' => '12 Nile Street, Cairo',
+            'invite_token' => $invite->token,
+        ];
+
+        foreach (['birthday', 'phone', 'address'] as $field) {
+            $payload = $base;
+            unset($payload[$field]);
+
+            $this->postJson('/api/v1/auth/register', $payload)
+                ->assertStatus(422)
+                ->assertJsonValidationErrors($field);
+        }
+
+        $this->assertDatabaseMissing('users', ['email' => $base['email']]);
+
+        // The invite is still usable: a failed validation must not consume it.
+        $this->postJson('/api/v1/auth/register', $base)->assertStatus(201);
+
+        $user = User::where('email', $base['email'])->firstOrFail();
+        $this->assertSame($church->id, $user->church_id);
+        $this->assertSame('01012345678', $user->phone);
+        $this->assertSame('12 Nile Street, Cairo', $user->address);
     }
 }

@@ -23,8 +23,13 @@ export const registerSchema = z.object({
     .regex(/[@$!%*?&#^()_\-+=]/, 'Password must contain a special character'),
   password_confirmation: z.string(),
   invite_token: z.string().length(64, 'Invalid invite token'),
+  // Mirrors backend RegisterRequest: birthday, phone and address are required
+  // for every invite registration, whichever entry point is used.
+  birthday: z.string().min(1, 'Date of birth is required'),
+  phone: phoneValidation,
+  address: z.string().min(1, 'Address is required').max(500),
+  member_address: z.string().max(500).optional(),
   class_id: z.number().int().positive().optional(),
-  phone: phoneValidation.optional().or(z.literal('')),
 }).refine((data) => data.password === data.password_confirmation, {
   message: 'Passwords do not match',
   path: ['password_confirmation'],

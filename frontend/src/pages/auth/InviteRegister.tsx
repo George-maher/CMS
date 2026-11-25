@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { validateQRToken } from '@/api/qr'
 import { useAuth } from '@/hooks/useAuth'
@@ -7,11 +7,23 @@ import { useTranslation } from 'react-i18next'
 import toast from 'react-hot-toast'
 import { Church, Eye, EyeOff, Loader2, XCircle, CheckCircle, Sun, Moon } from 'lucide-react'
 import LoadingSpinner from '@/components/common/LoadingSpinner'
-import { validatePhone as validatePhoneUtil, filterPhoneInput } from '@/lib/phoneValidation'
+import ImageUpload from '@/components/common/ImageUpload'
+import InviteStageClassSelector from '@/components/invite/InviteStageClassSelector'
+import { validatePhone as validatePhoneUtil } from '@/lib/phoneValidation'
+import {
+  buildInviteRegistrationPayload,
+  EMPTY_INVITE_REGISTRATION_FORM,
+  normalizeInvitePhoneInput,
+  validateInviteRegistration,
+} from '@/lib/inviteRegistration'
 import { logCatch } from '@/lib/debug'
+import { getApiErrorMessage } from '@/lib/apiError'
+import { roleDashboardPath, roleTranslationKey } from '@/lib/roles'
+import type { ClasseInfo, StageInfo } from '@/api/qr'
+import type { RegisterPayload, User, UserRole } from '@/types'
 
 export default function InviteRegister() {
-  const { register } = useAuth()
+  const { register: authRegister } = useAuth()
   const { t } = useTranslation()
   const { theme, toggleTheme, language, setLanguage } = useTheme()
   const [searchParams] = useSearchParams()
@@ -21,19 +33,28 @@ export default function InviteRegister() {
   const [validating, setValidating] = useState(() => !!token)
   const [inviteValid, setInviteValid] = useState(false)
   const [inviteType, setInviteType] = useState('')
+  const [inviteRole, setInviteRole] = useState<UserRole | null>(null)
+  const [churchName, setChurchName] = useState<string | null>(null)
+  const [className, setClassName] = useState<string | null>(null)
+  const [stageName, setStageName] = useState<string | null>(null)
+  const [inviteStageId, setInviteStageId] = useState<number | null>(null)
   const [error, setError] = useState(() => token ? '' : t('auth.noTokenProvided'))
-  const [classes, setClasses] = useState<{ id: number; name: string }[]>([])
   const [submitted, setSubmitted] = useState(false)
-  const [form, setForm] = useState({
-    name: '', email: '', birthday: '', phone: '', address: '', member_address: '',
-    class_id: '', password: '', password_confirmation: '',
-  })
+  const [registeredUser, setRegisteredUser] = useState<User | null>(null)
+  const [form, setForm] = useState(EMPTY_INVITE_REGISTRATION_FORM)
+  const [avatar, setAvatar] = useState<File | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [passwordError, setPasswordError] = useState('')
-  const [classError, setClassError] = useState('')
   const [phoneError, setPhoneError] = useState('')
+  const redirectTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  // Stage/class selection state
+  const [selectedStageId, setSelectedStageId] = useState<number | null>(null)
+  const [selectedClassId, setSelectedClassId] = useState<number | null>(null)
+  const [stages, setStages] = useState<StageInfo[]>([])
+  const [classes, setClasses] = useState<ClasseInfo[]>([])
 
   useEffect(() => {
     if (!token) return
@@ -41,16 +62,30 @@ export default function InviteRegister() {
       if (result.valid) {
         setInviteValid(true)
         setInviteType(result.type)
-        setClasses(result.classes || [])
+        setInviteRole(result.role ?? null)
+        setChurchName(result.church_name ?? null)
+        setClassName(result.class_name ?? null)
+        setStageName(result.stage_name ?? null)
+        setInviteStageId(result.stage_id ?? null)
+        // Church-scoped options for the dependent picker. They come with the
+        // token-authorized validation response; no extra public endpoint.
+        setStages(result.stages ?? [])
+        setClasses(result.classes ?? [])
+      } else if (result.error_code) {
+        // Class-binding problems are actionable: ask the inviter for a new QR.
+        setError(t('auth.inviteClassInvalid'))
       } else {
         setError(t('auth.inviteExpired'))
       }
     }).catch((err: unknown) => {
       logCatch('InviteRegister.validateToken', err)
-      const axiosErr = err as { response?: { data?: { message?: string } } }
-      setError(axiosErr?.response?.data?.message || t('auth.inviteExpired'))
+      setError(getApiErrorMessage(err, t('auth.inviteExpired')))
     }).finally(() => setValidating(false))
   }, [token, t])
+
+  useEffect(() => () => {
+    if (redirectTimer.current) clearTimeout(redirectTimer.current)
+  }, [])
 
   const validatePhone = (phone: string): string => {
     if (!phone) return ''
@@ -58,22 +93,28 @@ export default function InviteRegister() {
   }
 
   const handlePhoneChange = (value: string) => {
-    const digits = filterPhoneInput(value)
+    const digits = normalizeInvitePhoneInput(value)
     setForm({ ...form, phone: digits })
     setPhoneError(validatePhone(digits))
   }
 
   const validateForm = (): boolean => {
-    let valid = true
     setPasswordError('')
-    setClassError('')
     setPhoneError('')
-    if (form.password !== form.password_confirmation) { setPasswordError(t('auth.passwordsDoNotMatch')); valid = false }
-    if (!form.class_id && classes.length > 0) { setClassError(t('auth.selectClass')); valid = false }
-    if (form.phone) {
-      const phoneErr = validatePhone(form.phone)
-      if (phoneErr) { setPhoneError(phoneErr); valid = false }
-    }
+    setError('')
+
+    const { valid, errors } = validateInviteRegistration(form, {
+      role: inviteRole,
+      pinnedClassName: className,
+      selectedClassId,
+      selectedStageId,
+      t,
+    })
+
+    if (errors.password) setPasswordError(errors.password)
+    if (errors.phone) setPhoneError(errors.phone)
+    if (errors.general) setError(errors.general)
+
     return valid
   }
 
@@ -83,25 +124,38 @@ export default function InviteRegister() {
     setSubmitting(true)
     setError('')
     try {
-      const payload: Record<string, unknown> = {
-        name: form.name, email: form.email, password: form.password,
-        password_confirmation: form.password_confirmation, invite_token: token!,
-        ...(form.class_id && classes.length > 0 ? { class_id: Number(form.class_id) } : {}),
-        ...(form.birthday ? { birthday: form.birthday } : {}),
-        ...(form.phone ? { phone: form.phone } : {}),
-        ...(form.address ? { address: form.address } : {}),
-        ...(form.member_address ? { member_address: form.member_address } : {}),
+      // Build payload with stage and class selection. The backend ignores
+      // these values whenever the invitation already pins them.
+      const payload: RegisterPayload & { avatar?: File | null } = {
+        ...buildInviteRegistrationPayload(form, token!, {
+          selectedStageId,
+          selectedClassId,
+        }),
+        ...(avatar ? { avatar } : {}),
       }
-      await register(payload as unknown as import('@/types').RegisterPayload)
+
+      const createdUser = await authRegister(payload)
+      setRegisteredUser(createdUser)
       setSubmitted(true)
-      setTimeout(() => navigate('/login'), 2000)
+      // The role is authoritative: it came from the backend, never from the
+      // invite type on the client. A Stage Admin lands on the Stage Admin
+      // dashboard; an unauthenticated visit is bounced to login by the route
+      // guard and then routed by role after signing in.
+      redirectTimer.current = setTimeout(() => navigate(roleDashboardPath(createdUser.role)), 2000)
     } catch (err: unknown) {
       logCatch('InviteRegister.submit', err)
-      const msg = (err as { response?: { data?: { errors?: Record<string, string[]>; message?: string } } })?.response?.data
-      const errText = msg?.errors ? Object.values(msg.errors).flat().join(', ') : msg?.message || t('auth.registerFailed')
-      setError(errText)
-      toast.error(errText)
+      const msg = getApiErrorMessage(err, t('auth.registerFailed'))
+      setError(msg)
+      toast.error(msg)
     } finally { setSubmitting(false) }
+  }
+
+  const goToDashboard = () => {
+    if (redirectTimer.current) {
+      clearTimeout(redirectTimer.current)
+      redirectTimer.current = null
+    }
+    if (registeredUser) navigate(roleDashboardPath(registeredUser.role))
   }
 
   const toggleLang = () => setLanguage(language === 'en' ? 'ar' : 'en')
@@ -147,11 +201,32 @@ export default function InviteRegister() {
             </div>
             <h2 className="text-lg font-semibold">{t('common.confirm')}</h2>
             <p className="mt-2 text-sm text-secondary">{t('auth.registeredSuccessfully')}</p>
-            <div className="mt-4 p-3 rounded-lg bg-primary-50 dark:bg-primary-900/20 text-left text-sm">
+            <div className="mt-4 p-3 rounded-lg bg-primary-50 dark:bg-primary-900/20 text-start text-sm">
               <p className="font-medium text-primary-800 dark:text-primary-300">{t('auth.invitationAccepted')}</p>
+              {registeredUser && (
+                <p className="mt-1 text-primary-700 dark:text-primary-300">
+                  {t('auth.registeredAs')}: <strong>{t(roleTranslationKey(registeredUser.role))}</strong>
+                </p>
+              )}
+              {registeredUser?.stage && (
+                <p className="mt-1 text-primary-700 dark:text-primary-300">
+                  {t('qr.stageLabel')}: <strong>{registeredUser.stage.name}</strong>
+                </p>
+              )}
+              {registeredUser?.role === 'stage_admin' && (
+                <p className="mt-1 text-primary-600 dark:text-primary-400">{t('auth.stageAdminRegisteredNote')}</p>
+              )}
+              {registeredUser?.role === 'stage_secretary' && (
+                <p className="mt-1 text-primary-600 dark:text-primary-400">
+                  {t('auth.invitedAsStageSecretary')}: <strong>{t('users.roleStageSecretary')}</strong>
+                </p>
+              )}
               <p className="mt-1 text-primary-600 dark:text-primary-400">{t('auth.signInWithNewCredentials')}</p>
             </div>
-            <p className="mt-2 text-xs text-muted">{t('auth.loginAfterRegister')}</p>
+            <p className="mt-2 text-xs text-muted">{t('auth.redirectingToDashboard')}</p>
+            <button onClick={goToDashboard} className="btn-primary btn-md mt-4 w-full">
+              {t('auth.continueToDashboard')}
+            </button>
           </div>
         </div>
       </div>
@@ -189,97 +264,124 @@ export default function InviteRegister() {
             </div>
             <h2 className="mt-3 text-xl font-bold">{t('auth.inviteRegister')}</h2>
             <p className="mt-1 text-sm text-secondary">
-              {inviteType === 'servant_to_member_invite' || inviteType === 'servant_invite' ? t('auth.invitedAsServant') : t('auth.invitedAsMember')}
+              {inviteRole === 'stage_admin'
+                ? t('auth.invitedAsStageAdmin')
+                : inviteType === 'admin_to_servant_invite'
+                  ? t('auth.invitedAsServant')
+                  : t('auth.invitedAsMember')}
             </p>
-          </div>
+            {(churchName || className || stageName) && (
+              <div className="mt-3 rounded-lg bg-primary-50 dark:bg-primary-900/20 p-3 text-sm text-start">
+                {churchName && (
+                  <p className="text-primary-700 dark:text-primary-300">{t('auth.church')}: {churchName}</p>
+                )}
+                {className && (
+                  <p className="mt-1 text-primary-700 dark:text-primary-300">{t('qr.classLabel')}: {className}</p>
+                )}
+                {stageName && (
+                  <p className="mt-1 text-primary-700 dark:text-primary-300">{t('qr.stageLabel')}: {stageName}</p>
+                )}
+              </div>
+            )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="label">{t('auth.name')}</label>
-              <input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required className="input-field" />
-            </div>
-            <div>
-              <label className="label">{t('auth.email')}</label>
-              <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required className="input-field" />
-            </div>
-            <div className="grid grid-cols-1 gap-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="label">{t('auth.name')}</label>
+                <input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required aria-label={t('auth.name')} className="input-field" />
+              </div>
+              <div>
+                <label className="label">{t('auth.email')}</label>
+                <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required aria-label={t('auth.email')} className="input-field" />
+              </div>
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label className="label">{t('auth.birthday')}</label>
-                  <input type="date" value={form.birthday} onChange={(e) => setForm({ ...form, birthday: e.target.value })} className="input-field" />
+                  <input type="date" value={form.birthday} onChange={(e) => setForm({ ...form, birthday: e.target.value })} required aria-label={t('auth.birthday')} className="input-field" />
                 </div>
                 <div>
                   <label className="label">{t('auth.phone')}</label>
-                  <input type="tel" inputMode="numeric" value={form.phone} onChange={(e) => handlePhoneChange(e.target.value)} onBlur={() => setPhoneError(validatePhone(form.phone))} className={`input-field ${phoneError ? 'error' : ''}`} placeholder={t('auth.phonePlaceholder')} autoComplete="tel" />
+                  <input type="tel" inputMode="numeric" value={form.phone} onChange={(e) => handlePhoneChange(e.target.value)} onBlur={() => setPhoneError(validatePhone(form.phone))} aria-label={t('auth.phone')} className={`input-field ${phoneError ? 'error' : ''}`} placeholder={t('auth.phonePlaceholder')} autoComplete="tel" />
                   {phoneError && <p className="form-error flex items-center gap-1 mt-1"><span className="text-danger">⚠</span> {phoneError}</p>}
                 </div>
               </div>
               <div>
                 <label className="label">{t('common.address')}</label>
-                <input type="text" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className="input-field" />
+                <input type="text" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} required aria-label={t('common.address')} className="input-field" />
               </div>
               <div>
                 <label className="label">{t('auth.memberAddress')}</label>
-                <input type="text" value={form.member_address} onChange={(e) => setForm({ ...form, member_address: e.target.value })} className="input-field" placeholder={t('auth.memberAddressPlaceholder')} />
+                <input type="text" value={form.member_address} onChange={(e) => setForm({ ...form, member_address: e.target.value })} aria-label={t('auth.memberAddress')} className="input-field" placeholder={t('auth.memberAddressPlaceholder')} />
               </div>
-            </div>
-            <div>
-              <label className="label">{t('auth.classYear')} <span className="text-danger">*</span></label>
-              {classes.length > 0 ? (
-                <select value={form.class_id} onChange={(e) => { setForm({ ...form, class_id: e.target.value }); setClassError('') }} className="input-field">
-                  <option value="" disabled>{t('absentMembers.selectClass')}</option>
-                  {classes.map((c) => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
-                </select>
-              ) : (
-                <p className="text-sm text-secondary">{t('structure.noClasses')}</p>
+
+              {/* Stage and Class Selection — only for members whose invitation
+                  does not pin a class. Servants never need a manual class
+                  picker (class-bound servant invites pin the class on the
+                  server); stage_admin/stage_secretary invites are stage-scoped. */}
+              {inviteRole === 'member' && className === null && (
+                <InviteStageClassSelector
+                  stages={stages}
+                  classes={classes}
+                  pinnedStageId={inviteStageId}
+                  pinnedStageName={stageName}
+                  selectedStageId={selectedStageId}
+                  selectedClassId={selectedClassId}
+                  onStageChange={setSelectedStageId}
+                  onClassChange={setSelectedClassId}
+                  disabled={submitting}
+                />
               )}
-              {classError && <p className="form-error">{classError}</p>}
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="label">{t('auth.password')}</label>
-                <div className="relative">
-                  <input type={showPassword ? 'text' : 'password'} value={form.password}
-                    onChange={(e) => { setForm({ ...form, password: e.target.value }); setPasswordError('') }} required minLength={8}
-                    className="input-field pr-10" placeholder={t('auth.passwordPlaceholder')} autoComplete="new-password" />
-                  <button type="button" onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 flex items-center pr-3 text-muted hover:text-gold-400" tabIndex={-1}>
-                    {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                  </button>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="label">{t('auth.password')}</label>
+                  <div className="relative">
+                    <input type={showPassword ? 'text' : 'password'} value={form.password}
+                      onChange={(e) => { setForm({ ...form, password: e.target.value }); setPasswordError('') }} required minLength={8}
+                      aria-label={t('auth.password')}
+                      className="input-field pr-10" placeholder={t('auth.passwordPlaceholder')} autoComplete="new-password" />
+                    <button type="button" onClick={() => setShowPassword(!showPassword)}
+                      className="absolute inset-y-0 right-0 flex items-center pr-3 text-muted hover:text-gold-400" tabIndex={-1}>
+                      {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                    </button>
+                  </div>
+                  <p className="text-xs text-muted mt-1">{t('auth.passwordMin')}</p>
                 </div>
-                <p className="text-xs text-muted mt-1">{t('auth.passwordMin')}</p>
-              </div>
-              <div>
-                <label className="label">{t('common.confirm')}</label>
-                <div className="relative">
-                  <input type={showConfirmPassword ? 'text' : 'password'} value={form.password_confirmation}
-                    onChange={(e) => { setForm({ ...form, password_confirmation: e.target.value }); setPasswordError('') }} required minLength={8}
-                    className="input-field pr-10" placeholder={t('auth.confirmPasswordPlaceholder')} autoComplete="new-password" />
-                  <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute inset-y-0 right-0 flex items-center pr-3 text-muted hover:text-gold-400" tabIndex={-1}>
-                    {showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                  </button>
+                <div>
+                  <label className="label">{t('common.confirm')}</label>
+                  <div className="relative">
+                    <input type={showConfirmPassword ? 'text' : 'password'} value={form.password_confirmation}
+                      onChange={(e) => { setForm({ ...form, password_confirmation: e.target.value }); setPasswordError('') }} required minLength={8}
+                      aria-label={t('auth.confirmPassword')}
+                      className="input-field pr-10" placeholder={t('auth.confirmPasswordPlaceholder')} autoComplete="new-password" />
+                    <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                      className="absolute inset-y-0 right-0 flex items-center pr-3 text-muted hover:text-primary" tabIndex={-1}>
+                      {showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                    </button>
+                  </div>
+                  <p className="text-xs text-muted mt-1">{t('auth.passwordMin')}</p>
                 </div>
               </div>
-            </div>
-            {passwordError && <p className="form-error">{passwordError}</p>}
-            {error && (
-              <div className="rounded-lg bg-danger-light p-3 text-sm text-danger">{error}</div>
-            )}
-            <button type="submit" disabled={submitting} className="btn-primary btn-md w-full">
-              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              {submitting ? t('common.saving') : t('auth.register')}
-            </button>
-            <p className="text-center text-xs text-muted">
-              {t('auth.hasAccount')}{' '}
-              <button type="button" onClick={() => navigate('/login')}
-                className="font-medium gold-text hover:opacity-80">
-                {t('auth.signIn')}
+              {passwordError && <p className="form-error">{passwordError}</p>}
+              {error && (
+                <div className="rounded-lg bg-danger-light p-3 text-sm text-danger">{error}</div>
+              )}
+              <div>
+                <label className="label">{t('common.profilePicture')}</label>
+                <ImageUpload value={avatar} onChange={setAvatar} />
+              </div>
+              <button type="submit" disabled={submitting} className="btn-primary btn-md w-full">
+                {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                {submitting ? t('common.saving') : t('auth.register')}
               </button>
-            </p>
-          </form>
+              <p className="text-center text-xs text-muted">
+                {t('auth.hasAccount')}{' '}
+                <button type="button" onClick={() => navigate('/login')}
+                  className="font-medium gold-text hover:opacity-80">
+                  {t('auth.signIn')}
+                </button>
+              </p>
+            </form>
+          </div>
         </div>
       </div>
     </div>
