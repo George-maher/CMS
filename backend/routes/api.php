@@ -130,7 +130,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
     Route::post('/storage/upload-profile-image', [StorageController::class, 'uploadProfileImage'])
         ->middleware('throttle:storage-upload');
     Route::post('/storage/upload-event-image', [StorageController::class, 'uploadEventImage'])
-        ->middleware(['permission:manage_events', 'throttle:storage-upload']);
+        ->middleware(['permission:manage_events', 'event.scope', 'throttle:storage-upload']);
     Route::post('/storage/upload-document', [StorageController::class, 'uploadDocument'])
         ->middleware(['permission:manage_users', 'throttle:storage-upload']);
     Route::post('/storage/replace/{bucket}', [StorageController::class, 'replaceFile'])
@@ -158,21 +158,21 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
     Route::get('/points/history', [PointController::class, 'history'])
         ->middleware('throttle:points-read');
     Route::get('/points/leaderboard', [PointController::class, 'leaderboard'])
-        ->middleware('throttle:points-read');
+        ->middleware(['deny.gs', 'throttle:points-read']);
 
     /*
     | Leaderboards — read heavy
     */
     Route::get('/leaderboard/global', [LeaderboardController::class, 'global'])
-        ->middleware('throttle:points-read');
+        ->middleware(['deny.gs', 'throttle:points-read']);
     Route::get('/leaderboard/my-class', [LeaderboardController::class, 'myClass'])
-        ->middleware('throttle:points-read');
+        ->middleware(['deny.gs', 'throttle:points-read']);
     Route::get('/leaderboard/my-classes', [LeaderboardController::class, 'myClasses'])
-        ->middleware(['permission:view_users', 'throttle:points-read']);
+        ->middleware(['deny.gs', 'permission:view_users', 'throttle:points-read']);
     Route::get('/leaderboard/stages', [LeaderboardController::class, 'stages'])
-        ->middleware(['permission:view_users', 'throttle:points-read']);
+        ->middleware(['deny.gs', 'permission:view_users', 'throttle:points-read']);
     Route::get('/leaderboard/class/{classId}', [LeaderboardController::class, 'byClass'])
-        ->middleware(['permission:view_users', 'throttle:points-read']);
+        ->middleware(['deny.gs', 'permission:view_users', 'throttle:points-read']);
 
     /*
     | Attendances — read heavy
@@ -221,16 +221,20 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
     | Events — read
     */
     Route::get('/events', [EventController::class, 'index'])
-        ->middleware('throttle:event-read');
+        ->middleware(['event.scope', 'throttle:event-read']);
     // Must be registered before /events/{id} so these are not treated as an id.
     Route::get('/events/my-registrations', [EventRegistrationController::class, 'my'])
-        ->middleware('throttle:event-read');
+        ->middleware(['event.scope', 'throttle:event-read']);
     Route::get('/events/my-assigned', [EventController::class, 'myAssigned'])
-        ->middleware('throttle:event-read');
+        ->middleware(['event.scope', 'throttle:event-read']);
     Route::get('/events/{id}', [EventController::class, 'show'])
-        ->middleware('throttle:event-read');
+        ->middleware(['event.scope', 'throttle:event-read']);
     Route::post('/events/{id}/track-view', [EventAnalyticsController::class, 'track'])
-        ->middleware('throttle:event-read');
+        ->middleware(['event.scope', 'throttle:event-read']);
+    Route::post('/events/{id}/reactions', [EventAnalyticsController::class, 'react'])
+        ->middleware(['event.scope', 'throttle:event-crud']);
+    Route::delete('/events/{id}/reactions', [EventAnalyticsController::class, 'unreact'])
+        ->middleware(['event.scope', 'throttle:event-crud']);
 
     /*
     | Events — member self-registration
@@ -242,18 +246,18 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
     | manage_event_registrations below.
     */
     Route::post('/events/{id}/register-self', [EventRegistrationController::class, 'selfRegister'])
-        ->middleware(['throttle:event-crud']);
+        ->middleware(['event.scope', 'throttle:event-crud']);
     Route::post('/events/{id}/member-reservation-request', [EventRegistrationController::class, 'submitMemberReservationRequest'])
-        ->middleware('throttle:event-crud');
+        ->middleware(['event.scope', 'throttle:event-crud']);
 
     /*
     | Member accommodation — approval-gated on the backend. Identity is derived
     | from the authenticated user; members can only view/select for themselves.
     */
     Route::get('/events/{id}/accommodation/my-view', [EventAccommodationController::class, 'memberView'])
-        ->middleware('throttle:event-read');
+        ->middleware(['event.scope', 'throttle:event-read']);
     Route::post('/events/{id}/accommodation/select-cell', [EventAccommodationController::class, 'selectCell'])
-        ->middleware('throttle:event-crud');
+        ->middleware(['event.scope', 'throttle:event-crud']);
 
     /*
     | QR Invite Accept
@@ -283,24 +287,11 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
     | Daily Verse — read
     */
     Route::get('/verses', [DailyVerseController::class, 'index'])
-        ->middleware('throttle:verse-read');
+        ->middleware(['deny.gs', 'throttle:verse-read']);
     Route::get('/verses/active', [DailyVerseController::class, 'getActive'])
-        ->middleware('throttle:verse-read');
+        ->middleware(['deny.gs', 'throttle:verse-read']);
     Route::get('/verses/{id}', [DailyVerseController::class, 'show'])
-        ->middleware('throttle:verse-read');
-
-    /*
-    | Active churches — authenticated listing
-    */
-    Route::get('/churches/active', function () {
-        $churches = Church::where('is_active', true)
-            ->where('is_suspended', false)
-            ->get(['id', 'name', 'slug']);
-
-        return response()->json([
-            'data' => $churches,
-        ]);
-    })->middleware('throttle:api');
+        ->middleware(['deny.gs', 'throttle:verse-read']);
 
     /*
     | Feedback — member submit, any read own
@@ -330,7 +321,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
     |--------------------------------------------------------------------------
     */
 
-    Route::middleware(['permission:view_users', 'approved'])->group(function () {
+    Route::middleware(['permission:view_users'])->group(function () {
 
         /*
         | Class reads — the controller re-checks canAccessClass() on every
@@ -349,13 +340,13 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
         | Events — CRUD
         */
         Route::post('/events', [EventController::class, 'store'])
-            ->middleware('throttle:event-crud');
+            ->middleware(['event.scope', 'throttle:event-crud']);
         Route::put('/events/{id}', [EventController::class, 'update'])
-            ->middleware('throttle:event-crud');
+            ->middleware(['event.scope', 'throttle:event-crud']);
         Route::patch('/events/{id}', [EventController::class, 'update'])
-            ->middleware('throttle:event-crud');
+            ->middleware(['event.scope', 'throttle:event-crud']);
         Route::delete('/events/{id}', [EventController::class, 'destroy'])
-            ->middleware('throttle:event-crud');
+            ->middleware(['event.scope', 'throttle:event-crud']);
 
         /*
         | Event Analytics — view_users permission + event scope (the event must
@@ -367,18 +358,22 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
             ->middleware(['event.scope', 'throttle:event-read']);
         Route::get('/events/{id}/analytics/not-viewed', [EventAnalyticsController::class, 'notViewed'])
             ->middleware(['event.scope', 'throttle:event-read']);
+        Route::get('/events/{id}/analytics/recipients', [EventAnalyticsController::class, 'recipients'])
+            ->middleware(['event.scope', 'throttle:event-read']);
+        Route::get('/events/{id}/analytics/reactions', [EventAnalyticsController::class, 'reactions'])
+            ->middleware(['event.scope', 'throttle:event-read']);
 
         /*
         | Daily Verse — CRUD + activate
         */
         Route::post('/verses', [DailyVerseController::class, 'store'])
-            ->middleware('throttle:verse-crud');
+            ->middleware(['deny.gs', 'throttle:verse-crud']);
         Route::put('/verses/{id}', [DailyVerseController::class, 'update'])
-            ->middleware('throttle:verse-crud');
+            ->middleware(['deny.gs', 'throttle:verse-crud']);
         Route::delete('/verses/{id}', [DailyVerseController::class, 'destroy'])
-            ->middleware('throttle:verse-crud');
+            ->middleware(['deny.gs', 'throttle:verse-crud']);
         Route::post('/verses/{id}/activate', [DailyVerseController::class, 'activate'])
-            ->middleware('throttle:verse-crud');
+            ->middleware(['deny.gs', 'throttle:verse-crud']);
 
         /*
         | QR Invites
@@ -387,15 +382,17 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
             ->middleware('throttle:invite-generate');
         Route::get('/qr/invites', [QRInviteController::class, 'index']);
         Route::post('/qr/invites/{id}/revoke', [QRInviteController::class, 'revoke'])
-            ->middleware('throttle:invite-generate');
+            ->middleware('throttle:invite-manage');
         Route::post('/qr/invites/{id}/rotate', [QRInviteController::class, 'rotate'])
-            ->middleware('throttle:invite-generate');
+            ->middleware('throttle:invite-manage');
 
         /*
         | Attendance — record + read + lookup + context analytics
         */
         Route::get('/attendances/lookup/{qrToken}', [AttendanceController::class, 'lookupByToken']);
         Route::get('/attendances/lookup-member-id/{memberId}', [AttendanceController::class, 'lookupByMemberId']);
+        Route::get('/attendances/search-members', [AttendanceController::class, 'searchMembers'])
+            ->middleware('throttle:attendance-read');
         Route::post('/attendances/record', [AttendanceController::class, 'record'])
             ->middleware('throttle:attendance-record');
         Route::post('/attendances/record-by-member-id', [AttendanceController::class, 'recordByMemberId'])
@@ -412,7 +409,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
         Route::get('/attendances/filtered', [AttendanceController::class, 'filtered'])
             ->middleware('throttle:attendance-read');
         Route::get('/attendances/absent-members', [AttendanceController::class, 'absentMembers'])
-            ->middleware('throttle:attendance-read');
+            ->middleware(['deny.gs', 'throttle:attendance-read']);
 
         /*
         | User — members list + detail (servants can view their members)
@@ -432,13 +429,13 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
         | Feedback — read / resolve / reply / show
         */
         Route::get('/feedback', [FeedbackController::class, 'index'])
-            ->middleware('throttle:feedback-read');
+            ->middleware(['deny.gs', 'throttle:feedback-read']);
         Route::get('/feedback/{id}', [FeedbackController::class, 'show'])
-            ->middleware('throttle:feedback-read');
+            ->middleware(['deny.gs', 'throttle:feedback-read']);
         Route::patch('/feedback/{id}/resolve', [FeedbackController::class, 'resolve'])
-            ->middleware('throttle:feedback-read');
+            ->middleware(['deny.gs', 'throttle:feedback-read']);
         Route::post('/feedback/{id}/reply', [FeedbackController::class, 'reply'])
-            ->middleware('throttle:feedback-read');
+            ->middleware(['deny.gs', 'throttle:feedback-read']);
 
         /*
         | Attendance Contexts — Management CRUD
@@ -476,7 +473,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
     |--------------------------------------------------------------------------
     */
 
-    Route::middleware(['permission:manage_event_registrations', 'approved', 'event.scope'])->group(function () {
+    Route::middleware(['permission:manage_event_registrations', 'event.scope'])->group(function () {
         Route::get('/events/{id}/registrations', [EventRegistrationController::class, 'index'])
             ->middleware('throttle:event-read');
 
@@ -507,7 +504,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
          | exist. The live flow is member-reservation-request + /registrations
          | /{regId}/approve|reject via EventReservationController.)
          */
-        Route::middleware(['permission:manage_event_registrations,approved'])->group(function () {
+        Route::middleware(['permission:manage_event_registrations'])->group(function () {
             Route::get('/events/{id}/reservation-requests', [EventRegistrationController::class, 'getEventReservationRequests'])
                 ->middleware('throttle:event-read');
         });
@@ -566,11 +563,11 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
 
     /*
     |--------------------------------------------------------------------------
-    | Event Payments — permission: manage_event_payments (admin only)
+    | Event Payments — permission: manage_event_payments (stage admin tier)
     |--------------------------------------------------------------------------
     */
 
-    Route::middleware(['permission:manage_event_payments', 'approved', 'event.scope'])->group(function () {
+    Route::middleware(['permission:manage_event_payments', 'event.scope'])->group(function () {
         Route::get('/events/{id}/payments', [EventPaymentController::class, 'index'])
             ->middleware('throttle:event-read');
         Route::post('/events/{id}/registrations/{regId}/payments', [EventPaymentController::class, 'store'])
@@ -585,7 +582,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
     |--------------------------------------------------------------------------
     */
 
-    Route::middleware(['permission:view_event_reports', 'approved', 'event.scope'])->group(function () {
+    Route::middleware(['permission:view_event_reports', 'event.scope'])->group(function () {
         Route::get('/events/{id}/dashboard', [EventDashboardController::class, 'dashboard'])
             ->middleware('throttle:event-read');
         Route::get('/events/{id}/reports/participants', [EventDashboardController::class, 'participantsReport'])
@@ -602,7 +599,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
     |--------------------------------------------------------------------------
     */
 
-    Route::middleware(['permission:manage_events', 'approved', 'event.scope'])->group(function () {
+    Route::middleware(['permission:manage_events', 'event.scope'])->group(function () {
         Route::post('/events/{id}/publish', [EventController::class, 'publish'])
             ->middleware('throttle:event-crud');
         Route::post('/events/{id}/close-registration', [EventController::class, 'closeRegistration'])
@@ -655,7 +652,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
     |--------------------------------------------------------------------------
     */
 
-    Route::middleware(['permission:manage_users', 'approved'])->group(function () {
+    Route::middleware(['permission:manage_users'])->group(function () {
 
         /*
         | Password Reset Requests — admin review.
@@ -780,7 +777,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
     | Points — read other user (admin: manage_users, servant: view_points)
     |--------------------------------------------------------------------------
     */
-    Route::middleware(['permission:manage_users,view_points', 'approved'])->group(function () {
+    Route::middleware(['permission:manage_users,view_points'])->group(function () {
         Route::get('/points/user/{userId}/balance', [PointController::class, 'userBalance'])
             ->middleware('throttle:points-read');
         Route::get('/points/user/{userId}/history', [PointController::class, 'userHistory'])
@@ -793,7 +790,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
     |--------------------------------------------------------------------------
     */
     Route::post('/points/bonus', [PointController::class, 'addBonusPoints'])
-        ->middleware(['permission:manage_users,view_points', 'approved', 'throttle:attendance-record']);
+        ->middleware(['permission:manage_users,view_points', 'throttle:attendance-record']);
 
     /*
     | Own QR token regeneration — user scoped
@@ -815,7 +812,7 @@ Route::prefix('v1')->group(function () {
 
     Route::middleware(['auth:sanctum', 'approval', 'throttle:api'])->group(function () {
 
-        Route::middleware(['permission:manage_membership_requests', 'approved'])->group(function () {
+        Route::middleware(['permission:manage_membership_requests'])->group(function () {
             Route::get('/membership-requests', [MembershipRequestController::class, 'index']);
             Route::get('/membership-requests/{id}', [MembershipRequestController::class, 'show']);
             Route::post('/membership-requests/{id}/approve', [MembershipRequestController::class, 'approve'])

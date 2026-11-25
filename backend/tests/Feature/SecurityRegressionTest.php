@@ -228,18 +228,19 @@ class SecurityRegressionTest extends TestCase
     }
 
     // =========================================================================
-    // VULN-0003 — Missing authentication + cross-tenant exposure on
-    //              GET /api/v1/churches/active
+    // VULN-0003 — cross-tenant exposure on GET /api/v1/churches/active
+    //
+    // The endpoint returned every active church on the platform (id, name,
+    // slug) to ANY authenticated user, including members. It had no consumer:
+    // the only frontend caller, `listActiveChurches`, was never imported, and
+    // church discovery happens through the application flow instead.
+    //
+    // It has been removed rather than scoped, because no legitimate flow needs
+    // a cross-tenant church directory. This test pins the removal so it
+    // cannot be reintroduced as an unauthenticated "convenience" route.
     // =========================================================================
 
-    public function test_anonymous_cannot_access_active_churches(): void
-    {
-        $response = $this->getJson('/api/v1/churches/active');
-
-        $response->assertStatus(401);
-    }
-
-    public function test_authenticated_user_can_access_active_churches(): void
+    public function test_active_churches_listing_endpoint_has_been_removed(): void
     {
         $church = Church::factory()->create([
             'is_active' => true,
@@ -254,43 +255,11 @@ class SecurityRegressionTest extends TestCase
 
         $token = $user->createToken('test', ['member'])->plainTextToken;
 
-        $response = $this->withHeader('Authorization', "Bearer $token")
-            ->getJson('/api/v1/churches/active');
+        $this->withHeader('Authorization', "Bearer $token")
+            ->getJson('/api/v1/churches/active')
+            ->assertNotFound();
 
-        $response->assertStatus(200);
-
-        $data = $response->json('data');
-        $this->assertIsArray($data);
-        $this->assertNotEmpty($data);
-    }
-
-    public function test_active_churches_response_does_not_expose_address(): void
-    {
-        $church = Church::factory()->create([
-            'is_active' => true,
-            'is_suspended' => false,
-            'address' => '123 Secret Street, Cairo',
-        ]);
-
-        $user = User::factory()->create([
-            'role' => UserRole::Member,
-            'church_id' => $church->id,
-            'application_status' => 'approved',
-        ]);
-
-        $token = $user->createToken('test', ['member'])->plainTextToken;
-
-        $response = $this->withHeader('Authorization', "Bearer $token")
-            ->getJson('/api/v1/churches/active');
-
-        $response->assertStatus(200);
-
-        $data = $response->json('data');
-
-        // Address should not be exposed
-        foreach ($data as $church) {
-            $this->assertArrayNotHasKey('address', $church);
-        }
+        $this->getJson('/api/v1/churches/active')->assertNotFound();
     }
 
     public function test_churches_index_still_requires_authentication(): void
@@ -298,122 +267,6 @@ class SecurityRegressionTest extends TestCase
         $response = $this->getJson('/api/v1/churches');
 
         $response->assertStatus(401);
-    }
-
-    // =========================================================================
-    // Tenant isolation tests
-    // =========================================================================
-
-    public function test_tenant_user_cannot_enumerate_other_tenants_via_active_churches(): void
-    {
-        $churchA = Church::factory()->create([
-            'name' => 'Church A',
-            'is_active' => true,
-            'is_suspended' => false,
-        ]);
-
-        $churchB = Church::factory()->create([
-            'name' => 'Church B',
-            'is_active' => true,
-            'is_suspended' => false,
-        ]);
-
-        $userA = User::factory()->create([
-            'role' => UserRole::Member,
-            'church_id' => $churchA->id,
-            'application_status' => 'approved',
-        ]);
-
-        $tokenA = $userA->createToken('test', ['member'])->plainTextToken;
-
-        $response = $this->withHeader('Authorization', "Bearer $tokenA")
-            ->getJson('/api/v1/churches/active');
-
-        $response->assertStatus(200);
-
-        $data = $response->json('data');
-        $churchNames = array_column($data, 'name');
-
-        // The endpoint returns all active churches (not tenant-scoped),
-        // but the user should not be able to use it to enumerate other
-        // tenants' internal data. The response only exposes id, name, slug.
-        // This test verifies the response shape is minimal.
-        foreach ($data as $church) {
-            $this->assertArrayNotHasKey('address', $church);
-            $this->assertArrayNotHasKey('phone', $church);
-            $this->assertArrayNotHasKey('contact_email', $church);
-            $this->assertArrayNotHasKey('priest_name', $church);
-            $this->assertArrayNotHasKey('priest_phone', $church);
-        }
-    }
-
-    public function test_tenant_user_cannot_bypass_authorization_with_headers(): void
-    {
-        $churchA = Church::factory()->create([
-            'name' => 'Church A',
-            'is_active' => true,
-            'is_suspended' => false,
-        ]);
-
-        $churchB = Church::factory()->create([
-            'name' => 'Church B',
-            'is_active' => true,
-            'is_suspended' => false,
-        ]);
-
-        $userA = User::factory()->create([
-            'role' => UserRole::Member,
-            'church_id' => $churchA->id,
-            'application_status' => 'approved',
-        ]);
-
-        $tokenA = $userA->createToken('test', ['member'])->plainTextToken;
-
-        // Attempt to bypass with X-Tenant header
-        $response = $this->withHeader('Authorization', "Bearer $tokenA")
-            ->withHeader('X-Tenant', (string) $churchB->id)
-            ->withHeader('X-Church-Id', (string) $churchB->id)
-            ->getJson('/api/v1/churches/active');
-
-        $response->assertStatus(200);
-
-        // The endpoint should not be affected by these headers.
-        // It returns all active churches regardless of tenant headers.
-        $data = $response->json('data');
-        $this->assertIsArray($data);
-    }
-
-    public function test_tenant_user_cannot_bypass_authorization_with_query_params(): void
-    {
-        $churchA = Church::factory()->create([
-            'name' => 'Church A',
-            'is_active' => true,
-            'is_suspended' => false,
-        ]);
-
-        $churchB = Church::factory()->create([
-            'name' => 'Church B',
-            'is_active' => true,
-            'is_suspended' => false,
-        ]);
-
-        $userA = User::factory()->create([
-            'role' => UserRole::Member,
-            'church_id' => $churchA->id,
-            'application_status' => 'approved',
-        ]);
-
-        $tokenA = $userA->createToken('test', ['member'])->plainTextToken;
-
-        // Attempt to bypass with church_id query parameter
-        $response = $this->withHeader('Authorization', "Bearer $tokenA")
-            ->getJson('/api/v1/churches/active?church_id='.$churchB->id);
-
-        $response->assertStatus(200);
-
-        // The endpoint should not be affected by query parameters.
-        $data = $response->json('data');
-        $this->assertIsArray($data);
     }
 
     // =========================================================================
