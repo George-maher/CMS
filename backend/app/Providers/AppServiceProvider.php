@@ -305,11 +305,19 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('login', function (Request $request) {
             $loginIp = (string) $request->ip();
             $emailInput = $request->input('email');
-            $loginEmail = is_string($emailInput) ? $emailInput : 'guest';
+            $loginEmail = is_string($emailInput) ? mb_strtolower(trim($emailInput)) : 'guest';
 
-            return Limit::perMinute(5)
-                ->by($loginIp.'|'.$loginEmail)
-                ->response(fn (Request $request, array $headers) => self::rateLimitResponse($request, $headers));
+            $respond = fn (Request $request, array $headers) => self::rateLimitResponse($request, $headers);
+
+            // Two limits, both enforced. The per-account limit stops a single
+            // account from being brute-forced; on its own it does nothing
+            // against credential spraying, where an attacker tries ONE common
+            // password across many accounts from the same IP. The second limit
+            // bounds that pattern at the IP level.
+            return [
+                Limit::perMinute(5)->by($loginIp.'|'.$loginEmail)->response($respond),
+                Limit::perMinute(20)->by('ip:'.$loginIp)->response($respond),
+            ];
         });
 
         // Email verification — 10 attempts/minute per IP
@@ -336,6 +344,19 @@ class AppServiceProvider extends ServiceProvider
         // Invite generate — 3 invites/minute per user (prevents rapid duplicate creation)
         RateLimiter::for('invite-generate', function (Request $request) {
             return Limit::perMinute(3)
+                ->by($request->user()?->id ?: $request->ip())
+                ->response(fn (Request $request, array $headers) => self::rateLimitResponse($request, $headers));
+        });
+
+        // Invite management (revoke / rotate) — 30 req/min per user.
+        //
+        // These are lifecycle actions on an invite that already exists, not the
+        // creation burst `invite-generate` exists to throttle. They used to
+        // share that 3/min bucket, so an admin who had just created three
+        // invites could not revoke or rotate any of them for a full minute and
+        // received 429 on a perfectly legitimate action.
+        RateLimiter::for('invite-manage', function (Request $request) {
+            return Limit::perMinute(30)
                 ->by($request->user()?->id ?: $request->ip())
                 ->response(fn (Request $request, array $headers) => self::rateLimitResponse($request, $headers));
         });

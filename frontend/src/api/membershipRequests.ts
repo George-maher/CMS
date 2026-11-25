@@ -34,10 +34,3 @@ export async function approveMembershipRequest(id: number): Promise<void> {
 export async function rejectMembershipRequest(id: number, rejection_reason: string): Promise<void> {
   await client.post(`/membership-requests/${id}/reject`, { rejection_reason })
 }
-
-export async function listActiveChurches(): Promise<{ id: number; name: string; slug: string; address: string | null }[]> {
-  const { data } = await client.get<{ data: { id: number; name: string; slug: string; address: string | null }[] }>(
-    '/churches/active',
-  )
-  return data.data
-}

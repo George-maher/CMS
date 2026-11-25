@@ -21,6 +21,7 @@ class EnsureApproval
         'api/v1/auth/logout',
         'api/v1/application/status',
         'api/v1/pending/status',
+        'api/v1/profile-update-requests',
     ];
 
     public function handle(Request $request, Closure $next): Response

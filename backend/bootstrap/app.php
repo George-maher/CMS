@@ -3,13 +3,14 @@
 use App\Exceptions\ChurchDeletionException;
 use App\Exceptions\LoginFailedException;
 use App\Http\Middleware\AssignRequestId;
-use App\Http\Middleware\CheckApproval;
+use App\Http\Middleware\DenyGeneralSecretary;
 use App\Http\Middleware\EnsureApproval;
 use App\Http\Middleware\EnsureEventScope;
 use App\Http\Middleware\ForceJsonResponse;
 use App\Http\Middleware\PermissionMiddleware;
 use App\Http\Middleware\RequireReauth;
 use App\Http\Middleware\RoleMiddleware;
+use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\TrackActivity;
 use App\Models\User;
@@ -39,9 +40,12 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,
-            'approved' => CheckApproval::class,
+            // `approved` is the historical alias for the same check. Both names
+            // resolve to one implementation so the two cannot drift.
+            'approved' => EnsureApproval::class,
             'approval' => EnsureApproval::class,
             'event.scope' => EnsureEventScope::class,
+            'deny.gs' => DenyGeneralSecretary::class,
             'track.activity' => TrackActivity::class,
             'reauth' => RequireReauth::class,
         ]);
@@ -59,9 +63,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // TrustProxies — required for correct IP/host behind nginx reverse proxy
         $middleware->web(append: [
             TrustProxies::class,
+            SecurityHeaders::class,
         ]);
         $middleware->api(append: [
             TrustProxies::class,
+            SecurityHeaders::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
@@ -252,5 +258,31 @@ return Application::configure(basePath: dirname(__DIR__))
 
                 return response()->json($response, $statusCode);
             }
+        });
+
+        // Ensure exception responses carry CORS headers. HandleCors only
+        // decorates successful responses, so without this any 4xx/5xx
+        // (e.g. an invalid/expired invite token) is reported by the browser
+        // as a CORS failure and masks the real error.
+        $exceptions->respond(function (Response $response, Throwable $e, Request $request) {
+            $origin = $request->headers->get('Origin');
+            if (! $origin) {
+                return $response;
+            }
+
+            $allowed = config('cors.allowed_origins', []);
+            if (! is_array($allowed) || ! in_array($origin, $allowed, true)) {
+                return $response;
+            }
+
+            if (! $response->headers->has('Access-Control-Allow-Origin')) {
+                $response->headers->set('Access-Control-Allow-Origin', $origin);
+            }
+            if (! $response->headers->has('Access-Control-Allow-Credentials')) {
+                $response->headers->set('Access-Control-Allow-Credentials', 'true');
+            }
+            $response->headers->set('Vary', 'Origin', false);
+
+            return $response;
         });
     })->create();
