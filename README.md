@@ -32,39 +32,44 @@ for complete terms.
 
 | Layer | Technology |
 |-------|-----------|
-| **Backend** | Laravel 12 + PHP 8.3 |
+| **Backend** | Laravel 12 + PHP 8.2+ (CI: 8.3) |
 | **Frontend** | React 19 + TypeScript + TailwindCSS 4 |
-| **Database** | PostgreSQL 15 |
+| **Database** | PostgreSQL 15+ (validated on 18.4) |
 | **Storage** | Supabase Storage (native REST API) |
-| **Email** | Authenticated SMTP via Laravel Mail; production requires explicit SMTP credentials |
+| **Email** | Laravel Mail, queue-backed (Resend transport by default; SMTP supported) |
 | **Queue** | Laravel Database Queue |
 | **Auth** | Laravel Sanctum (token-based) |
 | **Infrastructure** | Docker + Nginx |
 
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the authoritative system design:
+tenancy, roles, QR/attendance/points, security controls, testing and deployment.
+
 ## Architecture
 
 ```
-┌─────────────┐     ┌─────────────┐     ┌─────────────┐
-│   Vercel    │────▶│   Railway   │────▶│  Supabase   │
-│  (Frontend) │     │  (Backend)  │     │ (PostgreSQL)│
-└─────────────┘     │  + Worker   │     │  + Storage  │
-                    └─────────────┘     └─────────────┘
+┌─────────────┐     ┌─────────────┐     ┌──────────────────┐
+│   Vercel    │────▶│   Railway   │────▶│    PostgreSQL    │
+│  (Frontend) │     │  (Backend)  │     │   (primary DB)   │
+└─────────────┘     │  + Worker   │     └──────────────────┘
+                    │ + Scheduler │
+                    └──────┬──────┘
                            │
-                           ▼
-                     ┌─────────────┐
-                     │ Laravel Mail│
-                     │  Provider   │
-                     └─────────────┘
+              ┌────────────┴────────────┐
+              ▼                         ▼
+     ┌─────────────────┐       ┌──────────────────┐
+     │ Supabase Storage│       │   Laravel Mail   │
+     │ (files/avatars) │       │ (queue-backed)   │
+     └─────────────────┘       └──────────────────┘
 ```
 
 ## Feature
 
-- **Authentication**: Register, Login, Logout, Email Verification, Forgot/Reset Password
-- **Role System**: Platform Admin, Church Admin, Assistant Admin, Servant, Member
+- **Authentication**: Invite-only registration, Login, Logout, Email Verification, Admin-approved Password Reset Requests
+- **Role System**: Platform Admin, Church Admin, Assistant Admin, Stage Admin, Stage Secretary, Servant, Member
 - **QR Invites**: Admin→Servant, Servant→Member, Attendance QR with expiry & usage limits
 - **Attendance Tracking**: QR scanning, member lookup, duplicate prevention, context-based
 - **Points System**: Automatic attendance points, bonus points, leaderboards
-- **Events**: Create, manage, target classes, track views
+- **Events**: Create, manage and target by stage/class; registrations, payments, accommodation, buses, schedules, check-in and reactions
 - **Feedback**: Submit, reply, resolve with anonymity option
 - **Notifications**: Event, feedback, points, general notifications
 - **Church Management**: Applications, approval, soft/hard deletion with recovery
@@ -101,16 +106,21 @@ cd church-manager
 cp backend/.env.example backend/.env
 
 # 3. Configure your environment in backend/.env
+#    Set APP_KEY (php artisan key:generate) and PLATFORM_ADMIN_EMAIL.
+#    Leave PLATFORM_ADMIN_PASSWORD empty to generate one at seed time.
 
-# 4. Start the stack
+# 4. Start the stack (PostgreSQL, API, nginx, frontend, worker, scheduler)
 docker compose up -d
 
 # 5. Access the application
-#    Backend/Nginx API: http://localhost:8000
-#    Health:   http://localhost:8000/health
-
-# Run the Vite frontend separately from frontend/ (default port 5173).
+#    API / nginx: http://localhost:8000
+#    Frontend:    http://localhost:5173
+#    Health:      http://localhost:8000/health
 ```
+
+PostgreSQL is published on host port `5433` so it does not collide with a local
+installation. See [ARCHITECTURE.md](ARCHITECTURE.md) §16 for production
+deployment (Railway + Vercel).
 
 ## Security
 
