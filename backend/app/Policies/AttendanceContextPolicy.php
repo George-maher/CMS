@@ -26,7 +26,8 @@ class AttendanceContextPolicy
 
     public function create(User $user): bool
     {
-        return $user->isAdmin() || $user->isServant();
+        // Stage admins are read-only for attendance contexts.
+        return $user->isAdmin() || $user->isAssistantAdmin() || $user->isServant();
     }
 
     public function update(User $user, ?AttendanceContext $context = null): bool
@@ -40,7 +41,7 @@ class AttendanceContextPolicy
 
     public function delete(User $user, ?AttendanceContext $context = null): bool
     {
-        if (! ($user->isAdmin() || $user->isAssistantAdmin())) {
+        if (! ($user->isAdmin() || $user->isAssistantAdmin() || $user->isServant())) {
             return false;
         }
 

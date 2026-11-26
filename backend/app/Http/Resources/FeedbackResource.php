@@ -15,10 +15,18 @@ class FeedbackResource extends JsonResource
     {
         $authUser = $request->user();
         $isAdmin = $authUser && in_array($authUser->role, [UserRole::Admin, UserRole::AssistantAdmin], true);
+        $isStageAdmin = $authUser?->isStageAdmin() ?? false;
         $isOwner = $authUser && $this->user_id === $authUser->id;
 
-        // Servants cannot identify anonymous senders; admins and owners always can
-        $canSeeIdentity = $isAdmin || $isOwner || ! $this->is_anonymous;
+        // Anonymous senders are masked for servants only. Church admins may
+        // always identify them; a Stage Admin may too, but only receives
+        // records already filtered to their own stage by FeedbackScopeService.
+        // The owner always sees their own submission.
+        $canSeeIdentity = $isAdmin || $isStageAdmin || $isOwner || ! $this->is_anonymous;
+
+        // The phone number stays a church-wide admin field even when a Stage
+        // Admin may see who wrote the complaint.
+        $canSeePhone = $isAdmin;
 
         $userLoaded = $this->relationLoaded('user') && $this->user;
 
@@ -41,10 +49,12 @@ class FeedbackResource extends JsonResource
                 ? [
                     'id' => $this->user->id,
                     'name' => $this->user->name,
-                    'phone' => $isAdmin ? $this->user->phone : null,
+                    'phone' => $canSeePhone ? $this->user->phone : null,
                     'class_id' => $this->user->class_id,
                     'class_name' => $this->user->classe?->name,
-                    'stage_name' => $this->user?->classe?->stage?->name,
+                    // A classless member still belongs to a stage; fall back to
+                    // the direct relation so reviewers keep the routing context.
+                    'stage_name' => $this->user->classe?->stage->name ?? $this->user->stage?->name,
                 ]
                 : [
                     'id' => null,
@@ -55,8 +65,8 @@ class FeedbackResource extends JsonResource
                     'stage_name' => null,
                 ],
 
-            // Badge for admins: this feedback was submitted anonymously
-            'is_anonymous_to_servants' => $this->when($isAdmin, $this->is_anonymous),
+            // Badge for reviewers: this feedback was submitted anonymously
+            'is_anonymous_to_servants' => $this->when($isAdmin || $isStageAdmin, $this->is_anonymous),
 
             'replies' => $this->when($this->relationLoaded('replies'), fn () => $this->replies->map(fn ($reply) => [
                 'id' => $reply->id,

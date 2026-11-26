@@ -363,10 +363,10 @@ class AttendanceContextTest extends TestCase
     }
 
     // ──────────────────────────────────────────────
-    // 10. Servant cannot delete context
+    // 10. Servant can delete own church's context
     // ──────────────────────────────────────────────
 
-    public function test_servant_cannot_delete_context(): void
+    public function test_servant_can_delete_context(): void
     {
         $context = AttendanceContext::create([
             'church_id' => $this->church1->id,
@@ -380,7 +380,11 @@ class AttendanceContextTest extends TestCase
 
         $response = $this->deleteJson("/api/v1/attendance-contexts/{$context->id}");
 
-        $response->assertStatus(403);
+        $response->assertStatus(200);
+
+        $this->assertDatabaseMissing('attendance_contexts', [
+            'id' => $context->id,
+        ]);
     }
 
     // ──────────────────────────────────────────────

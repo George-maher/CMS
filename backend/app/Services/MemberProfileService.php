@@ -22,7 +22,7 @@ class MemberProfileService implements MemberProfileServiceInterface
      */
     public function getProfile(int $memberId, int $requesterId): array
     {
-        $member = User::with(['classe.stage', 'servant', 'church'])->find($memberId);
+        $member = User::with(['classe.stage', 'stage', 'servant', 'church'])->find($memberId);
 
         if (! $member) {
             return ['found' => false];

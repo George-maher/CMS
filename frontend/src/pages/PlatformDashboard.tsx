@@ -77,7 +77,7 @@ export default function PlatformDashboard() {
 
   const columns: Column<ChurchApplication>[] = [
     { key: 'church_name', header: t('platform.churchName'), render: (a) => <span className="font-medium">{a.church_name}</span> },
-    { key: 'priest_name', header: t('platform.priestName') },
+    { key: 'main_servant_name', header: t('platform.secretaryGeneral') },
     { key: 'phone', header: t('platform.phone'), render: (a) => <span>{a.phone || a.priest_phone}</span> },
     { key: 'status', header: t('platform.status'), render: (a) => <Badge variant={statusBadge[a.status]}>{translateStatus(a.status, t)}</Badge> },
     { key: 'created_at', header: t('platform.date'), render: (a) => fmtDate(new Date(a.created_at)) },

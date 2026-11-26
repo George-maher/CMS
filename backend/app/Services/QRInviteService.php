@@ -4,12 +4,15 @@ namespace App\Services;
 
 use App\Contracts\QRInviteRepositoryInterface;
 use App\Contracts\QRInviteServiceInterface;
+use App\Enums\QRInvitePurpose;
 use App\Enums\QRInviteType;
+use App\Enums\ServantAssignmentScope;
 use App\Enums\UserRole;
 use App\Enums\UserScope;
 use App\Models\Classe;
 use App\Models\QRInvite;
 use App\Models\Scopes\ChurchScope;
+use App\Models\Stage;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -36,6 +39,33 @@ class QRInviteService implements QRInviteServiceInterface
         $typeValue = $data['type'];
         $type = QRInviteType::from($typeValue);
 
+        /** @var User|null $creator */
+        $creator = User::withoutGlobalScope(ChurchScope::class)->find($creatorId);
+        if ($creator === null) {
+            throw ValidationException::withMessages([
+                'created_by' => [__('invite.creator_not_found')],
+            ]);
+        }
+
+        $isGeneralSecretary = $creator->isAdminOrAssistantAdmin();
+
+        // Defense in depth: the controller already restricts this, but the
+        // service must never mint a non-servant invite for the General
+        // Secretary even if a future caller forgets the guard.
+        if ($isGeneralSecretary) {
+            if ($type !== QRInviteType::AdminToServantInvite) {
+                throw ValidationException::withMessages([
+                    'type' => [__('invite.general_secretary_servant_only')],
+                ]);
+            }
+
+            if ($creator->church_id === null) {
+                throw ValidationException::withMessages([
+                    'church_id' => [__('invite.church_required')],
+                ]);
+            }
+        }
+
         /** @var int|null $maxUsesInput */
         $maxUsesInput = $data['max_uses'] ?? null;
         $maxUses = $maxUsesInput !== null ? intval($maxUsesInput) : 1;
@@ -53,7 +83,65 @@ class QRInviteService implements QRInviteServiceInterface
         $classId = isset($data['class_id']) && is_numeric($data['class_id']) ? (int) $data['class_id'] : null;
         /** @var int|null $stageId */
         $stageId = isset($data['stage_id']) && is_numeric($data['stage_id']) ? (int) $data['stage_id'] : null;
-        $resolvedStageId = $this->resolveInviteStage($classId, $stageId);
+
+        $churchId = $creator->church_id !== null ? (int) $creator->church_id : null;
+
+        /** @var QRInvitePurpose|null $purpose */
+        $purpose = null;
+
+        if ($isGeneralSecretary) {
+            // Tenant and assignment mode come from the creator row only.
+            $churchId = (int) $creator->church_id;
+
+            if ($classId !== null) {
+                throw ValidationException::withMessages([
+                    'class_id' => [__('invite.general_secretary_no_class')],
+                ]);
+            }
+
+            $resolvedStageId = $this->resolveInviteStage(null, $stageId, $churchId);
+
+            if ($resolvedStageId !== null) {
+                // A stage-bound General Secretary invitation creates a Stage
+                // Admin or Stage Secretary for exactly that stage. The granted
+                // role is derived here on the server from the validated
+                // `stage_role` selector; the client never sends a purpose.
+                $stageRole = isset($data['stage_role']) && is_string($data['stage_role'])
+                    ? $data['stage_role']
+                    : 'stage_admin';
+                $purpose = $stageRole === 'stage_secretary'
+                    ? QRInvitePurpose::StageSecretaryRegistration
+                    : QRInvitePurpose::StageAdminRegistration;
+                $servantAssignment = ServantAssignmentScope::StageAssignment;
+
+                if ($maxUses !== 1) {
+                    throw ValidationException::withMessages([
+                        'max_uses' => [__('invite.stage_admin_single_use')],
+                    ]);
+                }
+            } else {
+                // No stage means an ordinary servant with no stage or class.
+                $purpose = QRInvitePurpose::ServantRegistration;
+                $servantAssignment = null;
+            }
+        } else {
+            $resolvedStageId = $this->resolveInviteStage($classId, $stageId, $churchId);
+
+            if ($type === QRInviteType::AdminToServantInvite) {
+                // A non-General-Secretary servant invitation is only meaningful
+                // when it points at the exact class the servant will work in.
+                if ($classId === null) {
+                    throw ValidationException::withMessages([
+                        'class_id' => [__('invite.class_required')],
+                    ]);
+                }
+
+                $purpose = QRInvitePurpose::ServantRegistration;
+                $servantAssignment = ServantAssignmentScope::ClassAssignment;
+            } else {
+                $servantAssignment = null;
+            }
+        }
 
         $existingByKey = function () use ($creatorId, $clientRequestId): ?QRInvite {
             if ($clientRequestId === null) {
@@ -66,8 +154,20 @@ class QRInviteService implements QRInviteServiceInterface
         };
 
         // Fast path: an invite for this (creator, request key) already exists.
+        // Its signature must match the requested one; otherwise the key is
+        // being replayed for a different invitation and must be refused.
         $existing = $existingByKey();
         if ($existing) {
+            $this->assertMatchingInviteSignature(
+                $existing,
+                $type,
+                $purpose,
+                $churchId,
+                $classId,
+                $resolvedStageId,
+                $servantAssignment,
+            );
+
             return [
                 'invite' => $existing,
                 'url' => $this->getInviteUrl($existing->token),
@@ -76,9 +176,19 @@ class QRInviteService implements QRInviteServiceInterface
         }
 
         try {
-            return DB::transaction(function () use ($type, $creatorId, $contextId, $expiresInHours, $maxUses, $clientRequestId, $classId, $resolvedStageId, $existingByKey) {
+            return DB::transaction(function () use ($type, $purpose, $creatorId, $contextId, $expiresInHours, $maxUses, $clientRequestId, $classId, $resolvedStageId, $churchId, $servantAssignment, $existingByKey) {
                 $existing = $existingByKey();
                 if ($existing) {
+                    $this->assertMatchingInviteSignature(
+                        $existing,
+                        $type,
+                        $purpose,
+                        $churchId,
+                        $classId,
+                        $resolvedStageId,
+                        $servantAssignment,
+                    );
+
                     return [
                         'invite' => $existing,
                         'url' => $this->getInviteUrl($existing->token),
@@ -90,9 +200,12 @@ class QRInviteService implements QRInviteServiceInterface
 
                 $invite = $this->qrInviteRepository->create([
                     'type' => $type,
+                    'purpose' => $purpose,
+                    'servant_assignment' => $servantAssignment,
                     'token' => $token,
                     'client_request_id' => $clientRequestId,
                     'created_by' => $creatorId,
+                    'church_id' => $churchId,
                     'class_id' => $classId,
                     'stage_id' => $resolvedStageId,
                     'attendance_context_id' => $contextId,
@@ -105,6 +218,8 @@ class QRInviteService implements QRInviteServiceInterface
                 Log::info('Invite created', [
                     'invite_id' => $invite->id,
                     'type' => $type->value,
+                    'purpose' => $purpose?->value,
+                    'servant_assignment' => $servantAssignment?->value,
                     'created_by' => $creatorId,
                     'stage_id' => $resolvedStageId,
                     'expires_at' => $invite->expires_at,
@@ -118,10 +233,20 @@ class QRInviteService implements QRInviteServiceInterface
             });
         } catch (UniqueConstraintViolationException $e) {
             // A concurrent request already inserted the row for this
-            // (created_by, client_request_id) key. Reuse it instead of
-            // producing a duplicate invite.
+            // (created_by, client_request_id) key. Reuse it only when it
+            // describes the same invitation.
             $existing = $existingByKey();
             if ($existing) {
+                $this->assertMatchingInviteSignature(
+                    $existing,
+                    $type,
+                    $purpose,
+                    $churchId,
+                    $classId,
+                    $resolvedStageId,
+                    $servantAssignment,
+                );
+
                 return [
                     'invite' => $existing,
                     'url' => $this->getInviteUrl($existing->token),
@@ -134,32 +259,164 @@ class QRInviteService implements QRInviteServiceInterface
     }
 
     /**
+     * Reject an idempotent retry whose stored invite no longer matches the
+     * request. Without this check a replayed `client_request_id` could return a
+     * previously created member invite to a General Secretary caller.
+     */
+    private function assertMatchingInviteSignature(
+        QRInvite $existing,
+        QRInviteType $type,
+        ?QRInvitePurpose $purpose,
+        ?int $churchId,
+        ?int $classId,
+        ?int $stageId,
+        ?ServantAssignmentScope $servantAssignment,
+    ): void {
+        $existingChurchId = $existing->church_id !== null ? (int) $existing->church_id : null;
+        $existingClassId = $existing->class_id !== null ? (int) $existing->class_id : null;
+        $existingStageId = $existing->stage_id !== null ? (int) $existing->stage_id : null;
+
+        $matches = $existing->type === $type
+            && $existing->purpose === $purpose
+            && $existingChurchId === $churchId
+            && $existingClassId === $classId
+            && $existingStageId === $stageId
+            && $existing->servantAssignmentScope() === $servantAssignment;
+
+        if (! $matches) {
+            throw ValidationException::withMessages([
+                'client_request_id' => [__('invite.idempotency_conflict')],
+            ]);
+        }
+    }
+
+    /**
+     * Resolve the role an invitation grants and enforce its integrity.
+     *
+     * The role is derived exclusively from the persisted invitation. A Stage
+     * Admin invitation additionally requires a valid stage, no class, the
+     * stage-assignment marker, single use, and a creator that is still an
+     * authorised church admin of the same church.
+     *
+     * @throws ValidationException
+     */
+    public function resolveInviteRole(QRInvite $invite, string $field = 'invite_token'): UserRole
+    {
+        $role = $invite->targetRole();
+
+        if ($role === null) {
+            throw ValidationException::withMessages([
+                $field => [__('invite.role_mismatch')],
+            ]);
+        }
+
+        if ($invite->isStageAdminRegistration()) {
+            $this->assertStageAdminInviteIntegrity($invite, $field);
+        }
+
+        return $role;
+    }
+
+    /**
+     * A Stage Admin invitation is only valid while every server-derived
+     * precondition still holds. Live creator verification prevents an invite
+     * minted by a since-demoted or foreign-church account from being redeemed.
+     *
+     * @throws ValidationException
+     */
+    private function assertStageAdminInviteIntegrity(QRInvite $invite, string $field): void
+    {
+        if ($invite->type !== QRInviteType::AdminToServantInvite
+            || $invite->purpose !== QRInvitePurpose::StageAdminRegistration) {
+            throw ValidationException::withMessages([
+                $field => [__('invite.role_mismatch')],
+            ]);
+        }
+
+        // Stage Admin is stage-scoped only: a class binding must never survive.
+        if ($invite->class_id !== null) {
+            throw ValidationException::withMessages([
+                $field => [__('invite.class_mismatch')],
+            ]);
+        }
+
+        if ($invite->stage_id === null) {
+            throw ValidationException::withMessages([
+                $field => [__('invite.stage_required')],
+            ]);
+        }
+
+        if ($invite->servant_assignment !== ServantAssignmentScope::StageAssignment) {
+            throw ValidationException::withMessages([
+                $field => [__('invite.stage_admin_assignment_invalid')],
+            ]);
+        }
+
+        if (! $invite->is_single_use || $invite->max_uses !== 1) {
+            throw ValidationException::withMessages([
+                $field => [__('invite.stage_admin_single_use')],
+            ]);
+        }
+
+        $this->assertInviteStageBinding($invite, $field);
+
+        /** @var User|null $creator */
+        $creator = $invite->created_by !== null
+            ? User::withoutGlobalScope(ChurchScope::class)->find((int) $invite->created_by)
+            : null;
+
+        if ($creator === null
+            || ! $creator->isAdminOrAssistantAdmin()
+            || (int) $creator->church_id !== (int) $invite->church_id) {
+            throw ValidationException::withMessages([
+                $field => [__('invite.stage_admin_creator_invalid')],
+            ]);
+        }
+    }
+
+    /**
      * Resolve the stage an invitation is scoped to, preferring the stage of the
      * targeted class and falling back to an explicitly provided stage. A class
      * that falls outside the resolved stage (or another church) is rejected so
      * invitations can never leak across stage boundaries.
      */
-    private function resolveInviteStage(?int $classId, ?int $stageId): ?int
+    private function resolveInviteStage(?int $classId, ?int $stageId, ?int $churchId = null): ?int
     {
-        if ($classId === null) {
-            return $stageId;
+        if ($classId !== null) {
+            $classe = Classe::withoutGlobalScope(ChurchScope::class)->where('id', $classId)->first();
+            if ($classe === null) {
+                throw ValidationException::withMessages([
+                    'class_id' => [__('invite.class_not_found')],
+                ]);
+            }
+
+            if ($churchId !== null && (int) $classe->church_id !== $churchId) {
+                throw ValidationException::withMessages([
+                    'class_id' => [__('invite.class_mismatch')],
+                ]);
+            }
+
+            $classStageId = $classe->stage_id !== null ? (int) $classe->stage_id : null;
+            if ($stageId !== null && $classStageId !== null && $classStageId !== $stageId) {
+                throw ValidationException::withMessages([
+                    'stage_id' => [__('invite.class_stage_mismatch')],
+                ]);
+            }
+
+            return $classStageId ?? $stageId;
         }
 
-        $classe = Classe::query()->where('id', $classId)->first();
-        if ($classe === null) {
-            throw ValidationException::withMessages([
-                'class_id' => [__('invite.class_not_found')],
-            ]);
+        if ($stageId !== null && $churchId !== null) {
+            /** @var Stage|null $stage */
+            $stage = Stage::withoutGlobalScope(ChurchScope::class)->where('id', $stageId)->first();
+            if ($stage === null || (int) $stage->church_id !== $churchId) {
+                throw ValidationException::withMessages([
+                    'stage_id' => [__('invite.stage_mismatch')],
+                ]);
+            }
         }
 
-        $classStageId = $classe->stage_id !== null ? (int) $classe->stage_id : null;
-        if ($stageId !== null && $classStageId !== null && $classStageId !== $stageId) {
-            throw ValidationException::withMessages([
-                'stage_id' => [__('invite.class_stage_mismatch')],
-            ]);
-        }
-
-        return $classStageId ?? $stageId;
+        return $stageId;
     }
 
     /** @return array<string, mixed> */
@@ -214,19 +471,126 @@ class QRInviteService implements QRInviteServiceInterface
         /** @var QRInvite $invite */
         $invite = $validation['invite'];
 
-        $role = $invite->type->targetRole();
-        if (! $role) {
-            throw ValidationException::withMessages([
-                'token' => [__('invite.role_mismatch')],
-            ]);
-        }
+        // Fail before any account is created: role integrity (including a live
+        // Stage Admin creator check) and the class binding are re-validated.
+        $role = $this->resolveInviteRole($invite);
+        $classe = $this->resolveInviteClass($invite);
 
         return [
             'valid' => true,
             'invite' => $invite,
             'type' => $invite->type,
             'role' => $role,
+            'classe' => $classe,
         ];
+    }
+
+    /**
+     * Resolve and validate the class bound to an invitation.
+     *
+     * The class is always read from the persisted invite row. A class that
+     * does not exist, belongs to another church, or sits in another stage is
+     * rejected — never silently replaced.
+     *
+     * @throws ValidationException
+     */
+    public function resolveInviteClass(QRInvite $invite, string $field = 'invite_token'): ?Classe
+    {
+        // A Stage Admin invitation is stage-only: it must never carry a class,
+        // and its stage must belong to the invitation's church.
+        if ($invite->isStageAdminRegistration()) {
+            if ($invite->class_id !== null) {
+                throw ValidationException::withMessages([
+                    $field => [__('invite.class_mismatch')],
+                ]);
+            }
+
+            $this->assertStageAdminInviteIntegrity($invite, $field);
+
+            return null;
+        }
+
+        // Legacy stage-assigned servant invites are stage-only and must never
+        // carry a class either.
+        if ($invite->type === QRInviteType::AdminToServantInvite
+            && $invite->purpose === null
+            && $invite->servantAssignmentScope() === ServantAssignmentScope::StageAssignment) {
+            if ($invite->class_id !== null) {
+                throw ValidationException::withMessages([
+                    $field => [__('invite.class_mismatch')],
+                ]);
+            }
+
+            $this->assertInviteStageBinding($invite, $field);
+
+            return null;
+        }
+
+        if ($invite->class_id === null) {
+            if ($invite->requiresClass()) {
+                // Legacy classless servant invites are ambiguous: never guess.
+                throw ValidationException::withMessages([
+                    $field => [__('invite.class_required')],
+                ]);
+            }
+
+            // Explicit-purpose servant invites may intentionally have no class
+            // (General Secretary stage-less flow); member invites historically
+            // may have no class either.
+            $this->assertInviteStageBinding($invite, $field);
+
+            return null;
+        }
+
+        $classe = Classe::withoutGlobalScope(ChurchScope::class)
+            ->where('id', (int) $invite->class_id)
+            ->first();
+
+        if ($classe === null) {
+            throw ValidationException::withMessages([
+                $field => [__('invite.class_not_found')],
+            ]);
+        }
+
+        if ((int) $classe->church_id !== (int) $invite->church_id) {
+            throw ValidationException::withMessages([
+                $field => [__('invite.class_mismatch')],
+            ]);
+        }
+
+        if ($invite->stage_id !== null && (int) $classe->stage_id !== (int) $invite->stage_id) {
+            throw ValidationException::withMessages([
+                $field => [__('invite.class_stage_mismatch')],
+            ]);
+        }
+
+        $this->assertInviteStageBinding($invite, $field);
+
+        return $classe;
+    }
+
+    /**
+     * A stage stored on an invitation must exist and belong to the
+     * invitation's own church. The stage is never taken from a request.
+     *
+     * @throws ValidationException
+     */
+    private function assertInviteStageBinding(QRInvite $invite, string $field): void
+    {
+        if ($invite->stage_id === null) {
+            return;
+        }
+
+        /** @var Stage|null $stage */
+        $stage = Stage::withoutGlobalScope(ChurchScope::class)
+            ->where('id', (int) $invite->stage_id)
+            ->first();
+
+        if ($stage === null || (int) $stage->church_id !== (int) $invite->church_id) {
+            throw ValidationException::withMessages([
+                $field => [__('invite.stage_mismatch')],
+            ]);
+        }
     }
 
     /** @return array<string, mixed> */
@@ -249,6 +613,7 @@ class QRInviteService implements QRInviteServiceInterface
             'classe' => $unscope,
             'classe.stage' => $unscope,
             'stage' => $unscope,
+            'church' => $unscope,
         ]);
         $classesQuery = Classe::withoutGlobalScope(ChurchScope::class)
             ->where('church_id', $invite->church_id)
@@ -257,25 +622,95 @@ class QRInviteService implements QRInviteServiceInterface
             // Only classes inside the invitation's stage are eligible.
             $classesQuery->where('stage_id', $invite->stage_id);
         }
-        $classes = $classesQuery->orderBy('name')->get();
 
-        $targetRole = $invite->type->targetRole();
+        // A servant invitation (class-bound or stage-only) is assigned by the
+        // invite and must never offer a manual picker. Member invitations keep
+        // the legacy fallback list only when they have no bound class.
+        $classes = ($invite->type === QRInviteType::AdminToServantInvite || $invite->class_id !== null)
+            ? collect()
+            : $classesQuery->orderBy('name')->get();
+
+        // Member invitations that leave the class open (stage-only or fully
+        // open) offer a stage picker. The token authorizes this church-scoped
+        // list; the register endpoint re-validates every selection.
+        $stages = ($invite->type === QRInviteType::ServantToMemberInvite
+            && $invite->class_id === null
+            && $invite->church_id !== null)
+            ? Stage::withoutGlobalScope(ChurchScope::class)
+                ->where('church_id', $invite->church_id)
+                ->orderBy('name')
+                ->get(['id', 'name'])
+            : collect();
+
+        // A Stage Admin invitation without a stage is structurally invalid, and
+        // a stage that does not belong to the invite's church is invalid too.
+        $stageInvalid = $invite->isStageAdminRegistration() && $invite->stage_id === null;
+        if (! $stageInvalid && $invite->stage_id !== null) {
+            $stageInvalid = $invite->stage === null
+                || (int) $invite->stage->church_id !== (int) $invite->church_id;
+        }
+
+        $classErrorCode = null;
+        $classErrorMessage = null;
+        $targetRole = null;
+
+        // Attendance QRs are not onboarding invites: they carry no target role
+        // and must stay valid without one.
+        if ($invite->type->isInvite()) {
+            try {
+                $targetRole = $this->resolveInviteRole($invite, 'invite');
+            } catch (ValidationException $e) {
+                $classErrorCode = $stageInvalid ? 'stage_invalid' : 'role_invalid';
+
+                $errors = $e->errors();
+                $messages = $errors['invite'] ?? [];
+                $classErrorMessage = is_array($messages) && isset($messages[0]) && is_string($messages[0])
+                    ? $messages[0]
+                    : __('invite.role_mismatch');
+            }
+        }
+
+        if ($classErrorCode === null) {
+            try {
+                $this->resolveInviteClass($invite, 'invite');
+            } catch (ValidationException $e) {
+                if ($stageInvalid) {
+                    $classErrorCode = 'stage_invalid';
+                } elseif ($invite->class_id === null) {
+                    $classErrorCode = 'class_required';
+                } else {
+                    $classErrorCode = 'class_invalid';
+                }
+
+                $errors = $e->errors();
+                $messages = $errors['invite'] ?? [];
+                $classErrorMessage = is_array($messages) && isset($messages[0]) && is_string($messages[0])
+                    ? $messages[0]
+                    : __('invite.class_required');
+            }
+        }
 
         return [
-            'valid' => $invite->isValid(),
+            'valid' => $invite->isValid() && $classErrorCode === null,
             'invite' => $invite,
             'type' => $invite->type,
             'type_label' => $invite->type->label(),
+            'purpose' => $invite->purpose?->value,
             'role' => $targetRole,
             'role_label' => $targetRole?->label(),
             'creator_name' => $invite->creator?->name,
             'creator_class_id' => $invite->creator?->classe?->id,
             'creator_class_name' => $invite->creator?->classe?->name,
-            'class_id' => $invite->class_id,
-            'class_name' => $invite->classe?->name,
-            'stage_id' => $invite->stage_id,
-            'stage_name' => $invite->stage?->name,
+            'church_id' => $invite->church_id,
+            'church_name' => $invite->church?->name,
+            'class_id' => $classErrorCode === null ? $invite->class_id : null,
+            'class_name' => $classErrorCode === null ? $invite->classe?->name : null,
+            'stage_id' => $classErrorCode === null ? $invite->stage_id : null,
+            'stage_name' => $classErrorCode === null ? $invite->stage?->name : null,
             'classes' => $classes->toArray(),
+            'stages' => $stages->toArray(),
+            'error_code' => $classErrorCode,
+            'error_message' => $classErrorMessage,
             'expires_at' => $invite->expires_at,
             'is_expired' => $invite->isExpired(),
             'is_used' => $invite->isUsed(),
@@ -284,22 +719,18 @@ class QRInviteService implements QRInviteServiceInterface
     }
 
     /** @return array<string, mixed> */
-    public function acceptInvite(string $token, int $userId, ?int $classId = null): array
+    public function acceptInvite(string $token, int $userId): array
     {
         /** @var array{valid: bool, invite: QRInvite, type: QRInviteType} $validation */
         $validation = $this->validateToken($token);
 
         /** @var QRInvite $invite */
         $invite = $validation['invite'];
-        $role = $invite->type->targetRole();
+        // Fail early (before opening the transaction) if the invite cannot grant
+        // a role at all; it is re-resolved on the locked row below.
+        $this->resolveInviteRole($invite, 'invite');
 
-        if (! $role) {
-            throw ValidationException::withMessages([
-                'invite' => [__('invite.role_mismatch')],
-            ]);
-        }
-
-        return DB::transaction(function () use ($invite, $role, $userId, $classId) {
+        return DB::transaction(function () use ($invite, $userId) {
             // Unscoped lock fetch (invite already authorized by token); the
             // explicit church binding below is the cross-tenant guard.
             $freshInvite = QRInvite::withoutGlobalScope(ChurchScope::class)
@@ -315,6 +746,11 @@ class QRInviteService implements QRInviteServiceInterface
                     'invite' => [$msg],
                 ]);
             }
+
+            // Re-resolve from the locked row: the role, stage and integrity
+            // checks must reflect the invite as it exists inside the lock, not
+            // a pre-transaction snapshot.
+            $role = $this->resolveInviteRole($freshInvite, 'invite');
 
             $user = User::find($userId);
             if (! $user) {
@@ -344,39 +780,55 @@ class QRInviteService implements QRInviteServiceInterface
                 'invite_id' => $freshInvite->id,
             ];
 
-            $resolvedStageId = $freshInvite->stage_id !== null ? (int) $freshInvite->stage_id : null;
+            // The class is derived from the validated invitation, never from
+            // the browser. A servant invite without a usable class binding
+            // fails here instead of guessing one.
+            $classe = $this->resolveInviteClass($freshInvite, 'invite');
 
-            // Class is chosen by the user during accept, not carried by the invite.
-            // It must belong to the invitation's stage (and church) — otherwise an
-            // invite could place a user into a stage the inviter does not manage.
-            if ($classId) {
-                $classe = Classe::query()
-                    ->where('id', $classId)
-                    ->where('church_id', $freshInvite->church_id)
-                    ->first();
-                if (! $classe) {
+            if ($role === UserRole::StageAdmin || $role === UserRole::StageSecretary) {
+                // Stage Admins are stage-scoped only: no class membership.
+                if ($freshInvite->stage_id === null) {
                     throw ValidationException::withMessages([
-                        'class_id' => [__('invite.class_not_found')],
+                        'invite' => [__('invite.stage_required')],
                     ]);
                 }
-                $classStageId = $classe->stage_id !== null ? (int) $classe->stage_id : null;
-                if ($freshInvite->stage_id !== null && $classStageId !== null && $classStageId !== (int) $freshInvite->stage_id) {
-                    throw ValidationException::withMessages([
-                        'class_id' => [__('invite.class_stage_mismatch')],
-                    ]);
+
+                $updateData['class_id'] = null;
+                $updateData['stage_id'] = (int) $freshInvite->stage_id;
+                $updateData['scope'] = UserScope::Stage->value;
+            } else {
+                $resolvedStageId = $freshInvite->stage_id !== null ? (int) $freshInvite->stage_id : null;
+
+                if ($classe !== null) {
+                    $updateData['class_id'] = (int) $classe->id;
+                    $resolvedStageId ??= $classe->stage_id !== null ? (int) $classe->stage_id : null;
                 }
-                $updateData['class_id'] = $classId;
-                $resolvedStageId ??= $classStageId;
+
+                $updateData['stage_id'] = $resolvedStageId;
+                $updateData['scope'] = $role === UserRole::Member
+                    ? UserScope::Self->value
+                    : UserScope::ClassScope->value;
             }
-
-            $updateData['stage_id'] = $resolvedStageId;
-            $updateData['scope'] = $role === UserRole::Member ? UserScope::Self->value : UserScope::ClassScope->value;
 
             if ($role === UserRole::Member) {
                 $updateData['servant_id'] = $freshInvite->created_by;
             }
 
             $user->update($updateData);
+
+            if ($role === UserRole::StageSecretary && $freshInvite->stage_id !== null) {
+                Stage::withoutGlobalScope(ChurchScope::class)
+                    ->where('id', (int) $freshInvite->stage_id)
+                    ->where('church_id', (int) $freshInvite->church_id)
+                    ->update(['stage_secretary_id' => $user->id]);
+            }
+
+            // Attach the servant-class pivot for the exact class the invite
+            // names. The (class_id, user_id) primary key plus
+            // syncWithoutDetaching make this idempotent.
+            if ($role === UserRole::Servant && $classe !== null) {
+                $user->classes()->syncWithoutDetaching([(int) $classe->id]);
+            }
 
             $used = $freshInvite->markAsUsed($userId);
             if (! $used) {
@@ -400,8 +852,14 @@ class QRInviteService implements QRInviteServiceInterface
                 ]);
             }
 
+            $freshUser->load([
+                'classe' => static fn (Relation $query) => $query->withoutGlobalScope(ChurchScope::class),
+                'stage' => static fn (Relation $query) => $query->withoutGlobalScope(ChurchScope::class),
+                'servant',
+            ]);
+
             return [
-                'user' => $freshUser->load(['classe', 'servant']),
+                'user' => $freshUser,
                 'role' => $role,
                 'message' => 'Role updated. Please log in again with your new permissions.',
             ];

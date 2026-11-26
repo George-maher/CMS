@@ -17,6 +17,7 @@ use App\Models\Scopes\ChurchScope;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class AttendanceController extends Controller
@@ -252,6 +253,71 @@ class AttendanceController extends Controller
         return response()->json([
             'data' => [
                 'member' => new UserResource($member),
+            ],
+        ]);
+    }
+
+    /**
+     * Search members by name for attendance registration.
+     * Restricted to members the authenticated user is authorized to access.
+     */
+    public function searchMembers(Request $request): JsonResponse
+    {
+        /** @var array<string, mixed> $validated */
+        $validated = $request->validate([
+            'search' => ['required', 'string', 'min:1', 'max:100'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
+        ]);
+
+        /** @var User $user */
+        $user = $request->user();
+
+        // Only roles already authorized to record attendance may search.
+        if (! $user->isAdmin() && ! $user->isAssistantAdmin() && ! $user->isServant() && ! $user->isStageAdmin()) {
+            return response()->json(['message' => 'Forbidden.'], 403);
+        }
+
+        $perPageInput = $validated['per_page'] ?? 15;
+        $perPage = is_numeric($perPageInput) ? (int) $perPageInput : 15;
+
+        $searchInput = $validated['search'] ?? '';
+        $search = trim(is_string($searchInput) ? $searchInput : '');
+        // Normalize: collapse whitespace.
+        $search = preg_replace('/\s+/', ' ', $search) ?? $search;
+
+        $query = User::byChurch()->with(['stage', 'classe'])->where('role', UserRole::Member->value);
+
+        // Scope restriction.
+        if ($user->isServant() || $user->isStageAdmin()) {
+            $allowedClassIds = $this->allowedClassScope($user);
+            if (empty($allowedClassIds)) {
+                return response()->json([
+                    'data' => [],
+                    'meta' => ['current_page' => 1, 'last_page' => 1, 'per_page' => $perPage, 'total' => 0],
+                ]);
+            }
+            $query->whereIn('class_id', $allowedClassIds);
+        }
+
+        // Partial, case-insensitive name matching (beginning/middle).
+        $driver = DB::connection()->getDriverName();
+        if ($driver === 'pgsql') {
+            $query->where('name', 'ILIKE', '%'.$search.'%');
+        } else {
+            $query->whereRaw('LOWER(name) LIKE ?', ['%'.strtolower($search).'%']);
+        }
+
+        $query->orderBy('name');
+
+        $paginator = $query->paginate($perPage);
+
+        return response()->json([
+            'data' => UserResource::collection($paginator->items()),
+            'meta' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
             ],
         ]);
     }

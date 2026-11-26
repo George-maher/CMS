@@ -28,7 +28,19 @@ export async function platformLogin(payload: LoginPayload): Promise<AuthResult> 
   return data.data
 }
 
-export async function register(payload: RegisterPayload): Promise<RegisterResult> {
+export async function register(payload: RegisterPayload & { avatar?: File | null }): Promise<RegisterResult> {
+  if (payload.avatar instanceof File) {
+    const fd = new FormData()
+    Object.entries(payload).forEach(([k, v]) => {
+      if (v === undefined || v === null) return
+      if (k === 'avatar') fd.append('avatar', v as File)
+      else fd.append(k, String(v))
+    })
+    const { data } = await client.post<ApiResponse<{ user: User }>>('/auth/register', fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    return data.data
+  }
   const { data } = await client.post<ApiResponse<{ user: User }>>('/auth/register', payload)
   return data.data
 }

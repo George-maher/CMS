@@ -131,11 +131,18 @@ class Permission extends Model
     public static function defaultRolePermissions(): array
     {
         return [
+            // Platform admins operate only on /platform/* endpoints and must
+            // never hold church-level permissions (manage_users, etc.). They
+            // deliberately have NO entry here.
             UserRole::Admin->value => self::adminPermissionKeys(),
             UserRole::AssistantAdmin->value => self::adminPermissionKeys(),
             UserRole::StageAdmin->value => array_values(array_diff(
                 self::adminPermissionKeys(),
-                ['manage_church_settings'],
+                ['manage_church_settings', 'manage_attendance_contexts'],
+            )),
+            UserRole::StageSecretary->value => array_values(array_diff(
+                self::adminPermissionKeys(),
+                ['manage_church_settings', 'manage_attendance_contexts'],
             )),
             UserRole::Servant->value => [
                 'view_users',

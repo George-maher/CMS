@@ -286,15 +286,27 @@ class CompositeForeignKeyTest extends TestCase
 
         $newClass = Classe::withoutGlobalScope(ChurchScope::class)
             ->where('name', 'Api Created Class')->firstOrFail();
+        $this->assertSame($this->churchA->id, $newClass->church_id);
+        $this->assertSame($this->stageA->id, $newClass->stage_id);
 
+        // A servant is the account the General Secretary may provision; the
+        // stage assignment exercises users(church_id, stage_id) -> stages.
         $this->postJson('/api/v1/users', [
-            'name' => 'Api Created Member',
+            'name' => 'Api Created Servant',
             'email' => 'api-created@test.com',
             'password' => 'ApiCreated@1234',
             'password_confirmation' => 'ApiCreated@1234',
-            'role' => UserRole::Member->value,
-            'class_id' => $newClass->id,
+            'role' => UserRole::Servant->value,
+            'stage_id' => $this->stageA->id,
         ])->assertStatus(201);
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'api-created@test.com',
+            'role' => UserRole::Servant->value,
+            'church_id' => $this->churchA->id,
+            'stage_id' => $this->stageA->id,
+            'class_id' => null,
+        ]);
 
         // And the database agrees there is no inconsistency anywhere.
         $this->assertSame(0, $this->violationCount(

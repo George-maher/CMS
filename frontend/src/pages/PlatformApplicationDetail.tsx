@@ -155,12 +155,12 @@ export default function PlatformApplicationDetail() {
         <div className="space-y-4 p-6">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <p className="text-xs font-medium uppercase tracking-wider text-muted">{t('platform.priestName')}</p>
-              <p className="mt-1 font-medium">{app.priest_name}</p>
+              <p className="text-xs font-medium uppercase tracking-wider text-muted">{t('platform.secretaryGeneral')}</p>
+              <p className="mt-1 font-medium">{app.main_servant_name || '-'}</p>
             </div>
             <div>
-              <p className="text-xs font-medium uppercase tracking-wider text-muted">{t('join.mainServantName')}</p>
-              <p className="mt-1 font-medium">{app.main_servant_name || '-'}</p>
+              <p className="text-xs font-medium uppercase tracking-wider text-muted">{t('platform.priestName')}</p>
+              <p className="mt-1 font-medium">{app.priest_name || '-'}</p>
             </div>
             <div>
               <p className="text-xs font-medium uppercase tracking-wider text-muted">{t('join.phone')}</p>

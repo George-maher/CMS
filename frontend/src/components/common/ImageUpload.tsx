@@ -7,10 +7,20 @@ interface Props {
   onChange: (file: File | null) => void
 }
 
+/**
+ * Mirrors the backend allow-list (config/supabase-storage.php → image_types)
+ * and the 5120 KB limit enforced by the storage drivers. Checking here gives
+ * an immediate, localised message instead of a failed round-trip; the server
+ * still validates the same rules.
+ */
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+
 export default function ImageUpload({ value, onChange }: Props) {
   const { t } = useTranslation()
   const inputRef = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [objectUrl, setObjectUrl] = useState<string | null>(null)
   const objectUrlRef = useRef<string | null>(null)
 
@@ -43,12 +53,24 @@ export default function ImageUpload({ value, onChange }: Props) {
   const handleDrop = (e: DragEvent) => {
     e.preventDefault()
     setDragging(false)
-    const file = e.dataTransfer.files[0]
-    if (file?.type.startsWith('image/')) onChange(file)
+    accept(e.dataTransfer.files[0] ?? null)
   }
 
-  const handleFile = (file: File | null) => {
-    if (file?.type.startsWith('image/')) onChange(file)
+  const accept = (file: File | null) => {
+    if (!file) return
+
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      setError(t('events.imageInvalidType'))
+      return
+    }
+
+    if (file.size > MAX_IMAGE_BYTES) {
+      setError(t('events.imageTooLarge'))
+      return
+    }
+
+    setError(null)
+    onChange(file)
   }
 
   return (
@@ -82,12 +104,15 @@ export default function ImageUpload({ value, onChange }: Props) {
           <p className="mt-1 text-xs text-muted">{t('events.imageFormats')}</p>
         </div>
       )}
+      {error && (
+        <p role="alert" className="form-error mt-2 text-sm text-danger">{error}</p>
+      )}
       <input
         ref={inputRef}
         type="file"
-        accept="image/jpeg,image/png,image/gif,image/webp"
+        accept={ALLOWED_IMAGE_TYPES.join(',')}
         className="hidden"
-        onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
+        onChange={(e) => accept(e.target.files?.[0] ?? null)}
       />
     </div>
   )

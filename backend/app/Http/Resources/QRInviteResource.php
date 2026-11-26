@@ -50,6 +50,9 @@ class QRInviteResource extends JsonResource
             })().'/invite/'.urlencode($this->token),
             'type' => $this->type?->value,
             'type_label' => $this->type?->label(),
+            'purpose' => $this->purpose?->value,
+            'target_role' => $this->targetRole()?->value,
+            'servant_assignment' => $this->servantAssignmentScope()?->value,
             'status' => $status,
             'creator' => $this->when($this->creator !== null, function () {
                 /** @var User $creator */
@@ -66,6 +69,9 @@ class QRInviteResource extends JsonResource
                 /** @var User $usedBy */
                 $usedBy = $this->usedBy;
 
+                // Stage Admins have no class, so fall back to their own stage.
+                $classStageName = $usedBy->classe?->stage?->name;
+
                 return [
                     'id' => $usedBy->id,
                     'name' => $usedBy->name,
@@ -74,7 +80,7 @@ class QRInviteResource extends JsonResource
                     'member_id' => $usedBy->member_id,
                     'class_id' => $usedBy->class_id,
                     'class_name' => $usedBy->classe?->name,
-                    'stage_name' => $usedBy->classe?->stage?->name,
+                    'stage_name' => $classStageName ?? $usedBy->stage?->name,
                     'created_at' => $usedBy->created_at?->toISOString(),
                 ];
             }),
@@ -149,11 +155,14 @@ class QRInviteResource extends JsonResource
             /** @var User|null $liveUser */
             $liveUser = self::$liveUsersCache[$entryId] ?? null;
             if ($liveUser) {
+                // Stage Admins have no class, so fall back to their own stage.
+                $classStageName = $liveUser->classe?->stage?->name;
+
                 $entry['name'] = $liveUser->name;
                 $entry['role'] = $liveUser->role?->value;
                 $entry['class_id'] = $liveUser->class_id;
                 $entry['class_name'] = $liveUser->classe?->name;
-                $entry['stage_name'] = $liveUser->classe?->stage?->name;
+                $entry['stage_name'] = $classStageName ?? $liveUser->stage?->name;
             }
 
             return $entry;

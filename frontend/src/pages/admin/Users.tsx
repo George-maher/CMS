@@ -8,11 +8,13 @@ import CopyButton from '@/components/common/CopyButton'
 import DataTable from '@/components/common/DataTable'
 import Modal from '@/components/common/Modal'
 import { useTheme } from '@/hooks/useTheme'
+import { useAuth } from '@/hooks/useAuth'
 import type { Column } from '@/components/common/DataTable'
 import type { Classe, CreateUserPayload, Stage, User, UserRole } from '@/types'
 import { listUsers, createUser } from '@/api/users'
 import { listStages, getStageClasses } from '@/api/stages'
-import { roleBadgeVariant, roleTranslationKey } from '@/lib/roles'
+import { roleBadgeVariant, roleTranslationKey, usersBasePath } from '@/lib/roles'
+import { isGeneralSecretaryRole } from '@/lib/generalSecretaryAccess'
 import { validatePhone as validatePhoneUtil, filterPhoneInput } from '@/lib/phoneValidation'
 import { logCatch } from '@/lib/debug'
 import type { AxiosError } from 'axios'
@@ -48,7 +50,20 @@ const initialForm: CreateUserPayload = {
 export default function AdminUsers() {
   const { t } = useTranslation()
   const { dir } = useTheme()
+  const { user } = useAuth()
   const navigate = useNavigate()
+  // Stage Admins may only create members and servants inside a class of the
+  // stage they own. The backend UserService enforces the same restriction;
+  // this only keeps the form from offering operations that must fail.
+  const isStageAdmin = user?.role === 'stage_admin'
+  // The General Secretary (`admin` / `assistant_admin`) may only provision
+  // servant accounts, always inside their own church. The backend enforces the
+  // same rule; the form simply never offers the forbidden roles or the
+  // member-only fields.
+  const isGeneralSecretary = isGeneralSecretaryRole(user?.role)
+  // The same directory screen is mounted under /admin, /assistant-admin and
+  // /stage, so row links must stay inside the signed-in role's route tree.
+  const usersBase = usersBasePath(user?.role)
   const [users, setUsers] = useState<User[]>([])
   const [meta, setMeta] = useState({ current_page: 1, last_page: 1, per_page: 15, total: 0 })
   const [loading, setLoading] = useState(true)
@@ -84,6 +99,11 @@ export default function AdminUsers() {
       render: (u) => <Badge variant={roleBadgeVariant(u.role)}>{t(roleTranslationKey(u.role))}</Badge>,
     },
     { key: 'classe', header: t('users.class'), render: (u) => u.classe?.name ?? '-' },
+    {
+      key: 'stage',
+      header: t('users.assignedStage'),
+      render: (u) => u.stage?.name ?? u.classe?.stage?.name ?? '-',
+    },
     {
       key: 'is_active',
       header: t('common.status'),
@@ -210,7 +230,7 @@ export default function AdminUsers() {
       newErrors.role = t('validation.required')
     }
 
-    if (form.role === 'member') {
+    if (form.role === 'member' || (isStageAdmin && form.role === 'servant')) {
       if (!form.class_id) {
         newErrors.class_id = t('validation.required')
       }
@@ -226,7 +246,9 @@ export default function AdminUsers() {
   }
 
   const openCreateModal = () => {
-    setForm({ ...initialForm })
+    // The General Secretary only ever creates servants: the role is fixed here
+    // so the form cannot be turned into a member/privileged-account form.
+    setForm(isGeneralSecretary ? { ...initialForm, role: 'servant' } : { ...initialForm })
     setErrors({})
     setSubmitting(false)
     setShowPassword(false)
@@ -249,11 +271,14 @@ export default function AdminUsers() {
         password_confirmation: form.password_confirmation,
         role: form.role,
         birthday: form.birthday || null,
-        class_id: form.class_id,
+        // The General Secretary flow is stage-only: class membership and the
+        // member-specific fields stay untouched and are never sent.
+        class_id: isGeneralSecretary ? null : form.class_id,
+        stage_id: selectedStageId,
         phone: form.phone || null,
         address: form.address || null,
-        member_id: form.member_id || null,
-        member_address: form.member_address || null,
+        member_id: isGeneralSecretary ? null : form.member_id || null,
+        member_address: isGeneralSecretary ? null : form.member_address || null,
         is_active: form.is_active,
       }
 
@@ -276,6 +301,7 @@ export default function AdminUsers() {
           else if (field === 'name') serverErrors.name = messages[0]
           else if (field === 'phone') serverErrors.phone = messages[0]
           else if (field === 'role') serverErrors.role = messages[0]
+          else if (field === 'stage_id') serverErrors.stage_id = messages[0]
           else if (field === 'class_id') serverErrors.class_id = messages[0]
           else if (field === 'member_id') serverErrors.member_id = messages[0]
           else serverErrors.server = messages[0]
@@ -312,17 +338,17 @@ export default function AdminUsers() {
           </div>
           <button onClick={openCreateModal} className="btn-primary btn-md flex items-center gap-2 shrink-0">
             <Plus className="h-4 w-4" />
-            {t('users.createUser')}
+            {isGeneralSecretary ? t('users.addServant') : t('users.createUser')}
           </button>
         </div>
       </div>
 
-      <DataTable columns={columns} data={users} meta={meta} isLoading={loading} onPageChange={fetchUsers} onRowClick={(u) => navigate(`/admin/users/${u.id}`)} />
+      <DataTable columns={columns} data={users} meta={meta} isLoading={loading} onPageChange={fetchUsers} onRowClick={(u) => navigate(`${usersBase}/users/${u.id}`)} />
 
       <Modal
         isOpen={showCreate}
         onClose={handleClose}
-        title={t('users.createUser')}
+        title={isGeneralSecretary ? t('users.addServant') : t('users.createUser')}
         size="lg"
         footer={
           <div className="flex gap-3 w-full">
@@ -451,42 +477,55 @@ export default function AdminUsers() {
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="create-user-role" className="label">
-                {t('users.role')} <span className="text-danger">*</span>
+              <label htmlFor={isGeneralSecretary ? undefined : 'create-user-role'} className="label">
+                {t('users.role')} {!isGeneralSecretary && <span className="text-danger">*</span>}
               </label>
-              <select
-                id="create-user-role"
-                value={form.role}
-                onChange={(e) => { setForm({ ...form, role: e.target.value as UserRole }); setErrors((prev) => ({ ...prev, role: undefined })) }}
-                className={`input-field w-full ${errors.role ? 'error' : ''}`}
-                disabled={submitting}
-                aria-invalid={!!errors.role}
-                aria-describedby={errors.role ? 'create-user-role-error' : undefined}
-              >
-                <option value="member">{t('users.roleMember')}</option>
-                <option value="servant">{t('users.roleServant')}</option>
-                <option value="assistant_admin">{t('users.roleAssistantAdmin')}</option>
-                <option value="admin">{t('users.roleAdmin')}</option>
-              </select>
-              {errors.role && <p id="create-user-role-error" className="form-error text-xs">{errors.role}</p>}
+              {isGeneralSecretary ? (
+                <>
+                  <div className="input-field w-full flex items-center">
+                    <Badge variant="info">{t('users.roleServant')}</Badge>
+                  </div>
+                  <p className="text-xs text-muted mt-1 leading-relaxed">{t('users.servantOnlyNotice')}</p>
+                </>
+              ) : (
+                <>
+                  <select
+                    id="create-user-role"
+                    value={form.role}
+                    onChange={(e) => { setForm({ ...form, role: e.target.value as UserRole }); setErrors((prev) => ({ ...prev, role: undefined })) }}
+                    className={`input-field w-full ${errors.role ? 'error' : ''}`}
+                    disabled={submitting}
+                    aria-invalid={!!errors.role}
+                    aria-describedby={errors.role ? 'create-user-role-error' : undefined}
+                  >
+                    <option value="member">{t('users.roleMember')}</option>
+                    <option value="servant">{t('users.roleServant')}</option>
+                    {!isStageAdmin && <option value="assistant_admin">{t('users.roleAssistantAdmin')}</option>}
+                    {!isStageAdmin && <option value="admin">{t('users.roleAdmin')}</option>}
+                  </select>
+                  {errors.role && <p id="create-user-role-error" className="form-error text-xs">{errors.role}</p>}
+                </>
+              )}
             </div>
 
-            <div className="space-y-1.5">
-              <label htmlFor="create-user-member-id" className="label">
-                {t('users.memberIdLabel')} <span className="text-xs text-muted">({t('common.optional')})</span>
-              </label>
-              <input
-                id="create-user-member-id"
-                placeholder={t('users.memberIdPlaceholder')}
-                value={form.member_id ?? ''}
-                onChange={(e) => { setForm({ ...form, member_id: e.target.value || null }); setErrors((prev) => ({ ...prev, member_id: undefined })) }}
-                className={`input-field w-full font-mono text-sm ${errors.member_id ? 'error' : ''}`}
-                disabled={submitting}
-                aria-invalid={!!errors.member_id}
-                aria-describedby={errors.member_id ? 'create-user-member-id-error' : undefined}
-              />
-              {errors.member_id && <p id="create-user-member-id-error" className="form-error text-xs">{errors.member_id}</p>}
-            </div>
+            {!isGeneralSecretary && (
+              <div className="space-y-1.5">
+                <label htmlFor="create-user-member-id" className="label">
+                  {t('users.memberIdLabel')} <span className="text-xs text-muted">({t('common.optional')})</span>
+                </label>
+                <input
+                  id="create-user-member-id"
+                  placeholder={t('users.memberIdPlaceholder')}
+                  value={form.member_id ?? ''}
+                  onChange={(e) => { setForm({ ...form, member_id: e.target.value || null }); setErrors((prev) => ({ ...prev, member_id: undefined })) }}
+                  className={`input-field w-full font-mono text-sm ${errors.member_id ? 'error' : ''}`}
+                  disabled={submitting}
+                  aria-invalid={!!errors.member_id}
+                  aria-describedby={errors.member_id ? 'create-user-member-id-error' : undefined}
+                />
+                {errors.member_id && <p id="create-user-member-id-error" className="form-error text-xs">{errors.member_id}</p>}
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <label htmlFor="create-user-birthday" className="label">
@@ -504,7 +543,8 @@ export default function AdminUsers() {
 
             <div className="space-y-1.5">
               <label htmlFor="create-user-stage" className="label">
-                {t('structure.stage')} <span className="text-xs text-muted">({t('common.optional')})</span>
+                {isGeneralSecretary ? t('users.assignedStage') : t('structure.stage')}{' '}
+                <span className="text-xs text-muted">({t('common.optional')})</span>
               </label>
               {stagesLoading ? (
                 <div className="input-field w-full flex items-center gap-2 text-muted text-sm">
@@ -522,53 +562,63 @@ export default function AdminUsers() {
                 <select
                   id="create-user-stage"
                   value={selectedStageId ?? ''}
-                  onChange={(e) => handleStageChange(e.target.value ? Number(e.target.value) : null)}
-                  className="input-field w-full"
+                  onChange={(e) => {
+                    setErrors((prev) => ({ ...prev, stage_id: undefined }))
+                    handleStageChange(e.target.value ? Number(e.target.value) : null)
+                  }}
+                  className={`input-field w-full ${errors.stage_id ? 'error' : ''}`}
                   disabled={submitting}
+                  aria-invalid={!!errors.stage_id}
+                  aria-describedby={errors.stage_id ? 'create-user-stage-error' : undefined}
                 >
                   <option value="">{t('structure.selectStage')}</option>
                   {stages.map((s) => (<option key={s.id} value={s.id}>{s.name}</option>))}
                 </select>
               ) : (
-                <p className="text-sm text-secondary">{t('structure.noStages')}</p>
+                <p className="text-sm text-secondary">
+                  {isGeneralSecretary ? t('users.noStagesForServant') : t('structure.noStages')}
+                </p>
               )}
+              {errors.stage_id && <p id="create-user-stage-error" className="form-error text-xs">{errors.stage_id}</p>}
             </div>
 
-            <div className="space-y-1.5">
-              <label htmlFor="create-user-class" className="label">
-                {t('users.class')} {form.role === 'member' ? <span className="text-danger">*</span> : <span className="text-xs text-muted">({t('common.optional')})</span>}
-              </label>
-              {!selectedStageId ? (
-                <p className="text-sm text-secondary">{t('structure.selectStageFirst')}</p>
-              ) : classesLoading ? (
-                <div className="input-field w-full flex items-center gap-2 text-muted text-sm">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  {t('common.loading')}
-                </div>
-              ) : classesError ? (
-                <div className="flex items-center gap-2">
-                  <p className="text-sm text-danger">{classesError}</p>
-                  <button onClick={() => handleStageChange(selectedStageId)} className="text-xs text-primary underline hover:no-underline" type="button">
-                    {t('common.retry')}
-                  </button>
-                </div>
-              ) : classes.length > 0 ? (
-                <select
-                  id="create-user-class"
-                  value={form.class_id ?? ''}
-                  onChange={(e) => { setForm({ ...form, class_id: e.target.value ? Number(e.target.value) : null }); setErrors((prev) => ({ ...prev, class_id: undefined })) }}
-                  className={`input-field w-full ${errors.class_id ? 'error' : ''}`}
-                  disabled={submitting}
-                  aria-invalid={!!errors.class_id}
-                >
-                  <option value="">{t('absentMembers.selectClass')}</option>
-                  {classes.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
-                </select>
-              ) : (
-                <p className="text-sm text-secondary">{t('structure.noClasses')}</p>
-              )}
-              {errors.class_id && <p className="form-error text-xs">{errors.class_id}</p>}
-            </div>
+            {!isGeneralSecretary && (
+              <div className="space-y-1.5">
+                <label htmlFor="create-user-class" className="label">
+                  {t('users.class')} {(form.role === 'member' || (isStageAdmin && form.role === 'servant')) ? <span className="text-danger">*</span> : <span className="text-xs text-muted">({t('common.optional')})</span>}
+                </label>
+                {!selectedStageId ? (
+                  <p className="text-sm text-secondary">{t('structure.selectStageFirst')}</p>
+                ) : classesLoading ? (
+                  <div className="input-field w-full flex items-center gap-2 text-muted text-sm">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    {t('common.loading')}
+                  </div>
+                ) : classesError ? (
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm text-danger">{classesError}</p>
+                    <button onClick={() => handleStageChange(selectedStageId)} className="text-xs text-primary underline hover:no-underline" type="button">
+                      {t('common.retry')}
+                    </button>
+                  </div>
+                ) : classes.length > 0 ? (
+                  <select
+                    id="create-user-class"
+                    value={form.class_id ?? ''}
+                    onChange={(e) => { setForm({ ...form, class_id: e.target.value ? Number(e.target.value) : null }); setErrors((prev) => ({ ...prev, class_id: undefined })) }}
+                    className={`input-field w-full ${errors.class_id ? 'error' : ''}`}
+                    disabled={submitting}
+                    aria-invalid={!!errors.class_id}
+                  >
+                    <option value="">{t('absentMembers.selectClass')}</option>
+                    {classes.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
+                  </select>
+                ) : (
+                  <p className="text-sm text-secondary">{t('structure.noClasses')}</p>
+                )}
+                {errors.class_id && <p className="form-error text-xs">{errors.class_id}</p>}
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <label htmlFor="create-user-phone" className="label">
@@ -608,19 +658,21 @@ export default function AdminUsers() {
               />
             </div>
 
-            <div className="space-y-1.5">
-              <label htmlFor="create-user-member-address" className="label">
-                {t('auth.memberAddress')} <span className="text-xs text-muted">({t('common.optional')})</span>
-              </label>
-              <input
-                id="create-user-member-address"
-                placeholder={t('auth.memberAddressPlaceholder')}
-                value={form.member_address ?? ''}
-                onChange={(e) => setForm({ ...form, member_address: e.target.value || null })}
-                className="input-field w-full"
-                disabled={submitting}
-              />
-            </div>
+            {!isGeneralSecretary && (
+              <div className="space-y-1.5">
+                <label htmlFor="create-user-member-address" className="label">
+                  {t('auth.memberAddress')} <span className="text-xs text-muted">({t('common.optional')})</span>
+                </label>
+                <input
+                  id="create-user-member-address"
+                  placeholder={t('auth.memberAddressPlaceholder')}
+                  value={form.member_address ?? ''}
+                  onChange={(e) => setForm({ ...form, member_address: e.target.value || null })}
+                  className="input-field w-full"
+                  disabled={submitting}
+                />
+              </div>
+            )}
 
             <div className="flex items-end pb-2">
               <label className="relative inline-flex items-center cursor-pointer gap-3 group">

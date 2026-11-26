@@ -53,6 +53,11 @@ class MemberProfileController extends Controller
                     'role_label' => $member->role?->label(),
                     'is_active' => $member->is_active,
                     'class_id' => $member->class_id,
+                    'stage_id' => $member->stage_id,
+                    'stage' => $member->stage ? [
+                        'id' => $member->stage->id,
+                        'name' => $member->stage->name,
+                    ] : null,
                     'classe' => $member->classe ? [
                         'id' => $member->classe->id,
                         'name' => $member->classe->name,

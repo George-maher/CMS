@@ -8,7 +8,7 @@ import type { Stage } from '@/types'
 import { listStructureClasses } from '@/api/structure'
 import { listStages, createStage, updateStage, deleteStage, bulkCreateStages } from '@/api/stages'
 import { useAuth } from '@/hooks/useAuth'
-import { structureBasePath } from '@/lib/roles'
+import { structureBasePath, canManageStages } from '@/lib/roles'
 import { logCatch } from '@/lib/debug'
 
 const BULK_MIN = 1
@@ -19,6 +19,7 @@ export default function StructureManagement() {
   const navigate = useNavigate()
   const { user } = useAuth()
   const basePath = structureBasePath(user?.role)
+  const canManageStageRecords = canManageStages(user?.role)
   const [stages, setStages] = useState<Stage[]>([])
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
@@ -190,19 +191,21 @@ export default function StructureManagement() {
           <p className="text-sm text-secondary mt-1">{t('structure.subtitle')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {stages.length === 0 && !loading && !loadError && (
+          {canManageStageRecords && stages.length === 0 && !loading && !loadError && (
             <button onClick={() => setShowWizard(true)} className="btn-secondary btn-md">
               <Layers className="h-4 w-4" /> {t('structure.setupWizard')}
             </button>
           )}
-          <button onClick={openCreate} aria-label={t('structure.addStage')} className="btn-primary btn-md shrink-0">
-            <Plus className="h-4 w-4" /> {t('structure.addStage')}
-          </button>
+          {canManageStageRecords && (
+            <button onClick={openCreate} aria-label={t('structure.addStage')} className="btn-primary btn-md shrink-0">
+              <Plus className="h-4 w-4" /> {t('structure.addStage')}
+            </button>
+          )}
         </div>
       </div>
 
       {/* Setup Wizard */}
-      {stages.length === 0 && !loading && !loadError && !showWizard && (
+      {canManageStageRecords && stages.length === 0 && !loading && !loadError && !showWizard && (
         <div className="card p-8 text-center">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
             <Layers className="h-8 w-8 text-primary-600 dark:text-primary-400" />
@@ -285,12 +288,16 @@ export default function StructureManagement() {
                   <button onClick={() => openStage(stage.id)} className="btn-sm btn-ghost gap-1.5 flex-1">
                     <BookOpen className="h-3.5 w-3.5" /> {t('structure.openStage')}
                   </button>
-                  <button onClick={(e) => openEdit(e, stage)} className="btn-sm btn-ghost gap-1.5" title={t('common.edit')} aria-label={t('common.edit')}>
-                    <Pencil className="h-3.5 w-3.5" />
-                  </button>
-                  <button onClick={(e) => handleDelete(e, stage.id)} className="btn-sm btn-ghost gap-1.5 text-danger hover:bg-red-50 dark:hover:bg-red-900/20" title={t('common.delete')} aria-label={t('common.delete')}>
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  {canManageStageRecords && (
+                    <>
+                      <button onClick={(e) => openEdit(e, stage)} className="btn-sm btn-ghost gap-1.5" title={t('common.edit')} aria-label={t('common.edit')}>
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button onClick={(e) => handleDelete(e, stage.id)} className="btn-sm btn-ghost gap-1.5 text-danger hover:bg-red-50 dark:hover:bg-red-900/20" title={t('common.delete')} aria-label={t('common.delete')}>
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             </div>

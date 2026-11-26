@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Contracts\AuthServiceInterface;
 use App\Contracts\EmailVerificationServiceInterface;
+use App\Contracts\FileUploadServiceInterface;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\LoginRequest;
 use App\Http\Requests\RegisterRequest;
@@ -66,7 +67,12 @@ class AuthController extends Controller
 
     public function register(RegisterRequest $request): JsonResponse
     {
-        $result = $this->authService->register($request->validated());
+        $data = $request->validated();
+        if ($request->hasFile('avatar')) {
+            $fileUploadService = app(FileUploadServiceInterface::class);
+            $data['avatar'] = $fileUploadService->uploadProfileImage($request->file('avatar'));
+        }
+        $result = $this->authService->register($data);
 
         return response()->json([
             'message' => $result['message'],

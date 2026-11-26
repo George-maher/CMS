@@ -4,84 +4,66 @@ namespace App\Policies;
 
 use App\Models\Event;
 use App\Models\User;
+use App\Services\EventAuthorizationService;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
+/**
+ * Gate-facing view of {@see EventAuthorizationService}.
+ *
+ * The service owns the actual rules; this policy only converts the service's
+ * exceptions into booleans so `Gate`/`$this->authorize()` users (and future
+ * call sites) can never disagree with the middleware and controllers.
+ */
 class EventPolicy
 {
+    public function __construct(
+        private readonly EventAuthorizationService $authorization,
+    ) {}
+
     public function viewAny(User $user): bool
     {
-        return true;
+        return $this->authorization->canViewAny($user);
     }
 
     public function view(User $user, Event $event): bool
     {
-        if ($user->isAdmin()) {
-            return true;
-        }
-        if ($user->isServant() && (! $event->class_year_id || $this->eventTargetsServantsClass($user, $event))) {
-            return true;
-        }
-        if ($user->isMember() && $event->is_active) {
-            return true;
+        if (! $this->passes(fn () => $this->authorization->assertCanAccess($user, $event))) {
+            return false;
         }
 
-        return false;
+        // Members only ever see published events; every other allowed role
+        // keeps its existing behaviour.
+        if ($user->isMember()) {
+            return (bool) $event->is_active;
+        }
+
+        return true;
     }
 
     public function create(User $user): bool
     {
-        return $user->isAdmin() || $user->isServant();
+        return $this->passes(fn () => $this->authorization->assertCanCreateEvents($user));
     }
 
     public function update(User $user, Event $event): bool
     {
-        if ($user->isAdmin()) {
-            return true;
-        }
-        if ($user->isServant() && $this->eventTargetsServantsClass($user, $event)) {
-            return true;
-        }
-        if ($event->responsible_servant_id && $event->responsible_servant_id === $user->id && $event->church_id === $user->church_id) {
-            return true;
-        }
-
-        return false;
+        return $this->passes(fn () => $this->authorization->assertCanUpdateEvents($user, $event));
     }
 
     public function delete(User $user, Event $event): bool
     {
-        if ($user->isAdmin()) {
-            return true;
-        }
-        if ($user->isServant() && $this->eventTargetsServantsClass($user, $event)) {
-            return true;
-        }
-        if ($event->responsible_servant_id && $event->responsible_servant_id === $user->id && $event->church_id === $user->church_id) {
-            return true;
-        }
-
-        return false;
+        return $this->passes(fn () => $this->authorization->assertCanDeleteEvents($user, $event));
     }
 
-    /**
-     * Does this event target the class the servant actually belongs to?
-     *
-     * `events.class_year_id` is a legacy column name that now holds a
-     * `classes.id` — every event FK was repointed at `classes` by
-     * 2026_06_18_000002 / 2026_06_22_000001.
-     *
-     * `users.class_year_id` was NOT repointed: it is the one remaining
-     * `class_year_id` still foreign-keyed to the deprecated `class_years`
-     * table. Comparing the two compares ids from two different tables, so a
-     * servant whose legacy `class_year_id` happened to equal some other
-     * church's `classes.id` was granted update and delete on that event.
-     *
-     * The comparison therefore uses `class_id` on both sides, which is what
-     * `EventAuthorizationService::allowedClassIds` already resolves against.
-     */
-    private function eventTargetsServantsClass(User $user, Event $event): bool
+    /** @param callable(): void $assertion */
+    private function passes(callable $assertion): bool
     {
-        return $event->class_year_id !== null
-            && $user->class_id !== null
-            && (int) $event->class_year_id === (int) $user->class_id;
+        try {
+            $assertion();
+
+            return true;
+        } catch (AccessDeniedHttpException) {
+            return false;
+        }
     }
 }

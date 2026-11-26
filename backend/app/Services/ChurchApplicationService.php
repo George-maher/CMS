@@ -28,19 +28,33 @@ class ChurchApplicationService implements ChurchApplicationServiceInterface
 
     public function findByEmail(string $email): ?ChurchApplication
     {
-        return ChurchApplication::where('contact_email', $email)->first();
+        $normalized = strtolower(trim($email));
+
+        return ChurchApplication::whereRaw('LOWER(TRIM(contact_email)) = ?', [$normalized])->first();
     }
 
     /** @param array<string, mixed> $data */
     /** @return array<string, mixed> */
     public function submit(array $data, ?UploadedFile $frontId, ?UploadedFile $backId, string $email, string $password, ?UploadedFile $churchPermissionDoc = null, ?int $authUserId = null): array
     {
+        $email = strtolower(trim($email));
+
         $existing = $this->findByEmail($email);
 
         if ($existing) {
             $this->authorizeApplicationUpdate($existing, $password, $authUserId);
 
             return $this->updateExisting($existing, $data, $frontId, $backId, $churchPermissionDoc);
+        }
+
+        // Do not create a duplicate user/account when the email is already
+        // registered anywhere in the system. Fail with a clear validation
+        // error instead of a misleading success or a 500 from the unique
+        // constraint.
+        if (User::where('email', $email)->exists()) {
+            throw ValidationException::withMessages([
+                'email' => [__('application.email_in_use')],
+            ]);
         }
 
         return $this->createNew($data, $frontId, $backId, $email, $password, $churchPermissionDoc);
@@ -108,7 +122,7 @@ class ChurchApplicationService implements ChurchApplicationServiceInterface
 
             $user = User::create([
                 'church_application_id' => $application->id,
-                'name' => $priestName,
+                'name' => $mainServantName,
                 'email' => $email,
                 'password' => Hash::make($password),
                 'role' => UserRole::Admin,
@@ -145,6 +159,8 @@ class ChurchApplicationService implements ChurchApplicationServiceInterface
             $churchName = $data['church_name'];
             /** @var string $priestName */
             $priestName = $data['priest_name'];
+            /** @var string|null $mainServantName */
+            $mainServantName = $data['main_servant_name'] ?? $application->main_servant_name;
             /** @var string $address */
             $address = $data['address'];
 
@@ -183,6 +199,10 @@ class ChurchApplicationService implements ChurchApplicationServiceInterface
             );
 
             $user = User::where('church_application_id', $application->id)->first();
+
+            if ($user) {
+                $user->update(['name' => $mainServantName ?: $user->name]);
+            }
 
             return [
                 'application' => $application->fresh(),

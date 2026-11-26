@@ -91,6 +91,23 @@ export async function getEventNotViewedUsers(
   return data.data
 }
 
+export async function getEventRecipients(
+  id: number,
+  params?: { status?: string; class_id?: number; search?: string; page?: number; per_page?: number },
+): Promise<{ data: EventViewer[]; meta: PaginationMeta; summary: { event_id: number; total_views: number; total_target_members: number; view_percentage: number; not_viewed_count: number } }> {
+  const { data } = await client.get(`/events/${id}/analytics/recipients`, { params })
+  return data as { data: EventViewer[]; meta: PaginationMeta; summary: { event_id: number; total_views: number; total_target_members: number; view_percentage: number; not_viewed_count: number } }
+}
+
+export async function getEventReactions(id: number): Promise<{
+  total: number
+  by_type: Record<string, number>
+  items: { id: number; user: { id: number; name: string; member_id?: string; class_year?: { id: number; name: string } | null } | null; reaction_type: string; reacted_at: string }[]
+}> {
+  const { data } = await client.get<{ data: { total: number; by_type: Record<string, number>; items: { id: number; user: { id: number; name: string; member_id?: string; class_year?: { id: number; name: string } | null } | null; reaction_type: string; reacted_at: string }[] } }>(`/events/${id}/analytics/reactions`)
+  return data.data
+}
+
 export async function getMyAssignedEvents(
   params?: Record<string, string | number>,
 ): Promise<{ data: Event[]; meta: PaginationMeta }> {

@@ -134,13 +134,29 @@ class ScopeResolver implements ScopeResolverInterface
      */
     private function stageIdForUser(User $user): ?int
     {
-        if (! $user->isStageAdmin() || $user->church_id === null || $user->stage_id === null) {
+        if (! $user->isStageAdmin() || $user->church_id === null) {
+            return null;
+        }
+
+        // Stage Secretaries are linked through `stages.stage_secretary_id` as
+        // well as (redundantly) `users.stage_id`. Prefer the explicit user
+        // assignment, but fall back to the stage-side link so a secretary whose
+        // user row lacks stage_id still resolves its stage.
+        $candidateStageId = $user->stage_id;
+        if ($candidateStageId === null && $user->isStageSecretary()) {
+            $candidateStageId = Stage::query()
+                ->where('church_id', $user->church_id)
+                ->where('stage_secretary_id', $user->id)
+                ->value('id');
+        }
+
+        if ($candidateStageId === null) {
             return null;
         }
 
         $stageId = Stage::query()
             ->where('church_id', $user->church_id)
-            ->whereKey($user->stage_id)
+            ->whereKey($candidateStageId)
             ->value('id');
 
         return is_numeric($stageId) ? (int) $stageId : null;

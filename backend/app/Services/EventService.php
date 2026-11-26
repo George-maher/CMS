@@ -17,6 +17,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -26,41 +27,26 @@ class EventService implements EventServiceInterface
         private readonly EventRepositoryInterface $eventRepository,
         private readonly NotificationServiceInterface $notificationService,
         private readonly CacheService $cacheService,
+        private readonly EventAuthorizationService $eventAuthorization,
         private readonly ScopeResolverInterface $scopeResolver,
     ) {}
 
     /** @param array<string, mixed> $filters */
     /** @return array<string, mixed> */
-    public function list(int $perPage = 15, array $filters = [], ?int $userId = null, ?string $userRole = null): array
+    public function list(int $perPage = 15, array $filters = [], ?User $actor = null): array
     {
         $queryFilters = $filters;
 
-        if ($userRole === UserRole::Servant->value && $userId) {
-            $user = User::find($userId);
-            $classIds = $user?->getServantClassIds();
-
-            if (! empty($classIds)) {
-                $queryFilters['class_year_ids'] = $classIds;
-            } else {
-                $queryFilters['class_year_ids'] = [0];
-            }
-        }
-
-        if ($userRole === UserRole::StageAdmin->value && $userId) {
-            $stageAdmin = User::find($userId);
-            if ($stageAdmin) {
-                /** @var array<int, int> $stageClassIds */
-                $stageClassIds = $this->scopeResolver->allowedClassIds($stageAdmin) ?? [];
-                $queryFilters['class_year_ids'] = $stageClassIds === [] ? [0] : $stageClassIds;
-            }
-        }
-
-        if ($userRole === UserRole::Member->value) {
-            $queryFilters['active_only'] = true;
-            if ($userId) {
-                $user = User::find($userId);
-                if ($user?->class_id) {
-                    $queryFilters['member_class_id'] = $user->class_id;
+        if ($actor !== null) {
+            if ($this->eventAuthorization->isStageScoped($actor)) {
+                // Stage-scoped actors see exactly their authorized stage.
+                // Legacy rows with a NULL stage are excluded by this filter;
+                // they are never guessed into a stage.
+                $queryFilters['stage_id'] = $this->eventAuthorization->authorizedStageId($actor) ?? 0;
+            } elseif ($actor->isMember()) {
+                $queryFilters['active_only'] = true;
+                if ($actor->class_id) {
+                    $queryFilters['member_class_id'] = $actor->class_id;
                 }
             }
         }
@@ -71,7 +57,7 @@ class EventService implements EventServiceInterface
 
         return $this->cacheService->rememberEventList(
             $churchId,
-            md5(serialize([$perPage, $queryFilters, $userRole])),
+            md5(serialize([$perPage, $queryFilters, $actor?->role->value])),
             function () use ($perPage, $queryFilters) {
                 $paginator = $this->eventRepository->paginate($perPage, $queryFilters);
 
@@ -91,7 +77,7 @@ class EventService implements EventServiceInterface
     }
 
     /** @return ?array<string, mixed> */
-    public function findById(int $id, ?int $userId = null, ?string $userRole = null): ?array
+    public function findById(int $id, ?User $actor = null): ?array
     {
         $event = $this->eventRepository->findById($id);
 
@@ -99,8 +85,20 @@ class EventService implements EventServiceInterface
             return null;
         }
 
-        if ($userRole && in_array($userRole, [UserRole::Admin->value, UserRole::AssistantAdmin->value, UserRole::StageAdmin->value, UserRole::Servant->value], true)) {
-            $event->load(['views.user.classe', 'targets.classe', 'responsibleServant', 'rooms.cells.accommodation.registration.user']);
+        $staffRoles = [UserRole::Admin->value, UserRole::AssistantAdmin->value, UserRole::StageAdmin->value, UserRole::Servant->value];
+
+        if ($actor !== null && in_array($actor->role->value, $staffRoles, true)) {
+            $relations = ['targets.classe', 'responsibleServant', 'rooms.cells.accommodation.registration.user'];
+
+            if ($this->eventAuthorization->isStageScoped($actor)) {
+                $classIds = $this->scopeResolver->allowedClassIds($actor) ?? [];
+                $viewUserIds = $this->audienceQuery($event, $classIds)->pluck('users.id')->all();
+                $event->load($relations);
+                $views = $event->views()->whereIn('user_id', $viewUserIds)->with('user.classe')->get();
+                $event->setRelation('views', $views);
+            } else {
+                $event->load(['views.user.classe', ...$relations]);
+            }
         }
 
         $resource = new EventResource($event);
@@ -400,29 +398,22 @@ class EventService implements EventServiceInterface
             ]);
         }
 
-        $event->loadCount('views');
-        $totalViews = $event->views_count;
+        $audience = $this->audienceQuery($event, $servantClassIds);
+        $totalTarget = (clone $audience)->count();
 
-        $targetUsers = $this->targetUsers($event);
-
-        if ($servantClassIds !== null) {
-            $servantClassIds = is_array($servantClassIds) ? $servantClassIds : [$servantClassIds];
-            $targetUsers = $targetUsers->whereIn('class_id', $servantClassIds);
-        }
-
-        $totalTarget = $targetUsers->count();
-
-        if ($servantClassIds !== null) {
-            $targetViewIds = $targetUsers->pluck('id')->toArray();
-            $totalViews = $event->views()->whereIn('user_id', $targetViewIds)->count();
+        $viewedCount = 0;
+        if ($totalTarget > 0) {
+            $viewedCount = (clone $audience)
+                ->whereIn('users.id', $event->views()->select('user_id'))
+                ->count();
         }
 
         return [
             'event_id' => $eventId,
-            'total_views' => $totalViews,
+            'total_views' => $viewedCount,
             'total_target_members' => $totalTarget,
-            'view_percentage' => $totalTarget > 0 ? round(($totalViews / $totalTarget) * 100, 2) : 0,
-            'not_viewed_count' => max(0, $totalTarget - $totalViews),
+            'view_percentage' => $totalTarget > 0 ? round(($viewedCount / $totalTarget) * 100, 2) : 0,
+            'not_viewed_count' => max(0, $totalTarget - $viewedCount),
         ];
     }
 
@@ -439,43 +430,12 @@ class EventService implements EventServiceInterface
             ]);
         }
 
-        $viewedUserIds = $event->views()->pluck('user_id');
+        /** @var array<string, mixed> $filters */
+        $query = $this->withViewState($this->audienceQuery($event, $servantClassIds, $filters), $eventId)
+            ->whereNotNull('event_views.id')
+            ->with('classe');
 
-        if ($viewedUserIds->isEmpty()) {
-            return new Collection;
-        }
-
-        $query = User::query()->byChurch()->whereIn('id', $viewedUserIds)->with(['classe', 'church', 'createdBy']);
-
-        if ($servantClassIds !== null) {
-            $servantClassIds = is_array($servantClassIds) ? $servantClassIds : [$servantClassIds];
-            $query->whereIn('class_id', $servantClassIds);
-        }
-
-        if (! empty($filters['class_id'])) {
-            $query->where('class_id', $filters['class_id']);
-        }
-
-        if (! empty($filters['search'])) {
-            /** @var string $searchTerm */
-            $searchTerm = $filters['search'];
-            $query->where('name', 'like', '%'.$searchTerm.'%');
-        }
-
-        $users = $query->get();
-
-        $viewedUserIds = $users->pluck('id')->toArray();
-        $viewedAtMap = [];
-        if (! empty($viewedUserIds)) {
-            $views = $event->views()->whereIn('user_id', $viewedUserIds)->get(['user_id', 'viewed_at']);
-            foreach ($views as $view) {
-                $viewedAtMap[$view->user_id] = $view->viewed_at;
-            }
-        }
-
-        foreach ($users as $user) {
-            $user->viewed_at = $viewedAtMap[$user->id] ?? null;
-        }
+        $users = $query->orderBy('users.name')->get();
 
         return $users;
     }
@@ -483,7 +443,7 @@ class EventService implements EventServiceInterface
     /** @param array<string, mixed> $filters */
     /** @param array<int>|int|null $servantClassIds */
     /** @return Collection<int, User> */
-    public function notViewedUsers(int $eventId, ?int $churchId = null, array $filters = [], array|int|null $servantClassIds = null): Collection
+    public function notViewedUsers(int $eventId, array $filters = [], array|int|null $servantClassIds = null): Collection
     {
         $event = $this->eventRepository->findById($eventId);
 
@@ -493,34 +453,68 @@ class EventService implements EventServiceInterface
             ]);
         }
 
-        $targetUsers = $this->targetUsers($event);
-        $viewedUserIds = $event->views()->pluck('user_id')->toArray();
+        /** @var array<string, mixed> $filters */
+        $query = $this->withViewState($this->audienceQuery($event, $servantClassIds, $filters), $eventId)
+            ->whereNull('event_views.id')
+            ->with('classe');
 
-        $query = $targetUsers->whereNotIn('id', $viewedUserIds);
+        $users = $query->orderBy('users.name')->get();
 
-        if ($servantClassIds !== null) {
-            $servantClassIds = is_array($servantClassIds) ? $servantClassIds : [$servantClassIds];
-            $query = $query->whereIn('class_id', $servantClassIds);
+        return $users;
+    }
+
+    /** @param array<string, mixed> $filters */
+    /** @param array<int>|int|null $classScope */
+    /** @return array<string, mixed> */
+    public function recipients(int $eventId, array $filters = [], array|int|null $classScope = null, int $perPage = 20): array
+    {
+        $event = $this->eventRepository->findById($eventId);
+
+        if (! $event) {
+            throw ValidationException::withMessages([
+                'event' => ['Event not found.'],
+            ]);
         }
 
-        if (! empty($filters['class_id'])) {
-            $query = $query->where('class_id', $filters['class_id']);
+        $perPage = max(1, min($perPage, 100));
+
+        /** @var array<string, mixed> $filters */
+        $status = is_string($filters['status'] ?? null) ? $filters['status'] : 'all';
+
+        $query = $this->withViewState($this->audienceQuery($event, $classScope, $filters), $eventId)
+            ->with('classe');
+
+        if ($status === 'viewed') {
+            $query->whereNotNull('event_views.id');
+        } elseif ($status === 'not_viewed') {
+            $query->whereNull('event_views.id');
         }
 
-        if (! empty($filters['search'])) {
-            /** @var string $searchTerm */
-            $searchTerm = $filters['search'];
-            $query = $query->filter(function (User $user) use ($searchTerm) {
-                return stripos($user->name, $searchTerm) !== false;
-            });
-        }
+        $paginator = $query->orderBy('users.name')->paginate($perPage);
 
-        $query->loadMissing('classe');
+        $items = $paginator->getCollection()->map(function (User $user) {
+            $viewedAt = $user->getAttribute('viewed_at');
 
-        /** @var Collection<int, User> $result */
-        $result = $query->values();
+            return [
+                'id' => $user->id,
+                'name' => $user->name,
+                'member_id' => $user->member_id,
+                'classe' => $user->classe ? ['id' => $user->classe->id, 'name' => $user->classe->name] : null,
+                'viewed_at' => $viewedAt,
+                'has_viewed' => $viewedAt !== null,
+            ];
+        })->all();
 
-        return $result;
+        return [
+            'data' => $items,
+            'meta' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+            ],
+            'summary' => $this->viewSummary($eventId, $classScope),
+        ];
     }
 
     public function trackView(int $eventId, int $userId, ?string $ipAddress = null, ?string $userAgent = null): void
@@ -536,24 +530,83 @@ class EventService implements EventServiceInterface
         $event->trackView($userId, $ipAddress, $userAgent);
     }
 
-    /** @return Collection<int, User> */
-    private function targetUsers(Event $event): Collection
+    /**
+     * @param  array<mixed>|int|null  $classScope
+     */
+    private function normalizeClassScope(array|int|null $classScope): ?array
     {
-        $query = User::query()->byChurch()->byRole(UserRole::Member)->active();
-
-        /** @var array<int, int> $targetClassIds */
-        $targetClassIds = $event->targets()->where('is_all_classes', false)->pluck('class_id')->filter()->values()->toArray();
-        $hasAllClasses = $event->targets()->where('is_all_classes', true)->exists();
-
-        if ($hasAllClasses) {
-            // All members
-        } elseif (! empty($targetClassIds)) {
-            $query->whereIn('class_id', $targetClassIds);
-        } elseif ($event->class_year_id) {
-            $query->where('class_year_id', $event->class_year_id);
+        if ($classScope === null) {
+            return null;
         }
 
-        return $query->get();
+        return is_array($classScope) ? $classScope : [$classScope];
+    }
+
+    /**
+     * @param  array<mixed>|int|null  $classScope
+     * @param  array<string, mixed>  $filters
+     * @return Builder<User>
+     */
+    private function audienceQuery(Event $event, array|int|null $classScope, array $filters = []): Builder
+    {
+        $query = User::query()
+            ->byChurch($event->church_id)
+            ->byRole(UserRole::Member)
+            ->active();
+
+        $targetClassIds = $event->targets()
+            ->where('is_all_classes', false)
+            ->pluck('class_id')
+            ->filter()
+            ->map(fn ($id): int => is_numeric($id) ? (int) $id : 0)
+            ->values()
+            ->all();
+        $hasAllClasses = $event->targets()->where('is_all_classes', true)->exists();
+
+        if (! $hasAllClasses) {
+            if ($targetClassIds !== []) {
+                $query->whereIn('users.class_id', $targetClassIds);
+            } elseif ($event->class_year_id !== null) {
+                $query->where('users.class_id', (int) $event->class_year_id);
+            }
+        }
+
+        $classIds = $this->normalizeClassScope($classScope);
+        if ($classIds !== null) {
+            $query->whereIn('users.class_id', $classIds);
+        }
+
+        if (! empty($filters['class_id'])) {
+            $query->where('users.class_id', is_numeric($filters['class_id']) ? (int) $filters['class_id'] : 0);
+        }
+
+        if (! empty($filters['search'])) {
+            $rawSearch = $filters['search'];
+            $search = is_string($rawSearch) ? $rawSearch : (is_scalar($rawSearch) ? strval($rawSearch) : '');
+            $query->where('users.name', 'like', '%'.$search.'%');
+        }
+
+        return $query;
+    }
+
+    /**
+     * @return Builder<User>
+     */
+    /**
+     * @param  Builder<User>  $query
+     * @return Builder<User>
+     */
+    private function withViewState(Builder $query, int $eventId): Builder
+    {
+        /** @var Builder<User> $result */
+        $result = $query
+            ->leftJoin('event_views', function (JoinClause $join) use ($eventId): void {
+                $join->on('event_views.user_id', '=', 'users.id')
+                    ->where('event_views.event_id', '=', $eventId);
+            })
+            ->select('users.*', 'event_views.viewed_at as viewed_at', 'event_views.id as view_id');
+
+        return $result;
     }
 
     /**
@@ -561,9 +614,9 @@ class EventService implements EventServiceInterface
      *
      * @return array<string, mixed>
      */
-    public function myAssignedEvents(int $userId, int $perPage = 15): array
+    public function myAssignedEvents(int $userId, int $perPage = 15, ?int $stageId = null): array
     {
-        $paginator = Event::query()
+        $query = Event::query()
             ->where('responsible_servant_id', $userId)
             ->withCount([
                 'registrations as pending_count' => function (Builder $q) {
@@ -579,8 +632,15 @@ class EventService implements EventServiceInterface
             ->with(['rooms.cells' => function (Relation $q) {
                 $q->where('type', 'member');
             }])
-            ->orderByDesc('event_date')
-            ->paginate($perPage);
+            ->orderByDesc('event_date');
+
+        if ($stageId !== null) {
+            // A servant's assigned events are still bounded by their
+            // authorized stage; an event outside it is not theirs to see.
+            $query->where('stage_id', $stageId);
+        }
+
+        $paginator = $query->paginate($perPage);
 
         $data = collect($paginator->items())->map(function (Event $event) {
             /** @var array<string, mixed> $resourceData */

@@ -4,6 +4,7 @@ namespace App\Repositories;
 
 use App\Contracts\AttendanceContextRepositoryInterface;
 use App\Models\AttendanceContext;
+use App\Models\Scopes\ChurchScope;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Schema;
@@ -113,7 +114,10 @@ class AttendanceContextRepository implements AttendanceContextRepositoryInterfac
      */
     public function getActiveForChurch(int $churchId): Collection
     {
-        return AttendanceContext::query()
+        // Bypass the global ChurchScope: it would restrict the query to a
+        // single church_id and silently drop the shared (church_id IS NULL)
+        // contexts that are valid for every tenant.
+        return AttendanceContext::withoutGlobalScope(ChurchScope::class)
             ->where(function ($q) use ($churchId) {
                 $q->where('church_id', $churchId)
                     ->orWhereNull('church_id');

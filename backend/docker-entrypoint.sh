@@ -28,8 +28,12 @@ mkdir -p /var/www/storage/framework/cache/data \
     /var/www/storage/logs \
     /var/www/bootstrap/cache
 
-chown -R www-data:www-data /var/www/storage /var/www/bootstrap/cache
-chmod -R 775 /var/www/storage /var/www/bootstrap/cache
+# Ownership can only be changed by root. When the container is started with a
+# non-root `user:` the directories are expected to be writable already.
+if [ "$(id -u)" = "0" ]; then
+    chown -R www-data:www-data /var/www/storage /var/www/bootstrap/cache
+    chmod -R 775 /var/www/storage /var/www/bootstrap/cache
+fi
 
 # Production configuration comes from Railway. Never create a development
 # environment file in the production image.
@@ -182,13 +186,36 @@ fi
 
 # Nginx serves public storage through its alias and Laravel has a safe fallback
 # route. A symlink failure is therefore reported but is not a boot blocker.
-if [ ! -L /var/www/public/storage ] && [ ! -e /var/www/public/storage ]; then
-    if ! php /var/www/artisan storage:link >/dev/null 2>&1; then
+#
+# A link whose target is unreachable still satisfies `-L`, which is exactly how
+# a link created inside the container against a bind-mounted tree becomes
+# permanently broken on the host (for example a Windows junction pointing at
+# /var/www/storage/app/public). `-e` follows the link, so test that instead and
+# rebuild with --force: a stale entry shadows both the nginx alias and the
+# Laravel /storage fallback, which makes every stored image 404.
+if [ ! -e /var/www/public/storage ]; then
+    if ! php /var/www/artisan storage:link --force >/dev/null 2>&1; then
         printf '%s\n' '[BOOT][WARN] Storage symlink could not be created; public storage will use the configured fallback.' >&2
     fi
 fi
 
 if [ "$PRODUCTION_MODE" -eq 1 ]; then
+    # Default CORS/FRONTEND origins so a forgotten Railway variable never
+    # silently breaks cross-origin access. Operators can still override.
+    if [ -z "${CORS_ALLOWED_ORIGINS:-}" ]; then
+        if [ -n "${FRONTEND_URL:-}" ]; then
+            export CORS_ALLOWED_ORIGINS="${FRONTEND_URL}"
+        else
+            export CORS_ALLOWED_ORIGINS="https://cms-flame-eta.vercel.app"
+            export FRONTEND_URL="https://cms-flame-eta.vercel.app"
+        fi
+        printf '%s\n' '[BOOT][WARN] CORS_ALLOWED_ORIGINS was unset; defaulted to '"${CORS_ALLOWED_ORIGINS}"'.' >&2
+    fi
+    if [ -z "${FRONTEND_URL:-}" ]; then
+        export FRONTEND_URL="${CORS_ALLOWED_ORIGINS%%,*}"
+        printf '%s\n' '[BOOT][WARN] FRONTEND_URL was unset; defaulted to '"${FRONTEND_URL}"'.' >&2
+    fi
+
     log_stage "Configuring Nginx for Railway PORT ${PORT:-8080}..."
 
     PORT="${PORT:-8080}"
@@ -221,6 +248,36 @@ fi
 
 if [ "$#" -eq 0 ]; then
     fail_stage "No foreground process was supplied; refusing to start an empty container."
+fi
+
+# ---------------------------------------------------------------------------
+# Storage ownership after the root boot phase
+# ---------------------------------------------------------------------------
+# Every artisan command above (migrate, tinker, db:seed, storage:link,
+# config:cache, ...) runs as root and therefore leaves root-owned files in the
+# shared storage volume: cache entries under storage/framework/cache/data and
+# storage/logs/laravel.log.
+#
+# PHP-FPM serves requests as www-data. A request whose file-cache key hashes to
+# a root-owned directory (or any request that needs to log an exception) then
+# fails with "Failed to open stream: Permission denied". The handler cannot log
+# that failure either, so Laravel returns an empty 500 with no entry in
+# laravel.log — which is exactly how this bug hid itself.
+#
+# Re-asserting ownership after the last root PHP process removes that landmine.
+if [ "$(id -u)" = "0" ]; then
+    chown -R www-data:www-data /var/www/storage /var/www/bootstrap/cache
+    chmod -R 775 /var/www/storage /var/www/bootstrap/cache
+fi
+
+# Long-running artisan processes (queue worker, scheduler) write to the same
+# storage volume while they run. Starting them as root would recreate the
+# root-owned cache/log files that break PHP-FPM, so drop privileges first.
+# setpriv is used instead of su because it preserves the container environment
+# (DB_*, APP_KEY, ...) and needs no shell quoting.
+if [ "$(id -u)" = "0" ] && [ "${1:-}" = "php" ] && [ "${2:-}" = "artisan" ]; then
+    log_stage "Starting artisan process as www-data..."
+    exec setpriv --reuid=www-data --regid=www-data --init-groups -- "$@"
 fi
 
 log_stage "Starting Supervisor..."

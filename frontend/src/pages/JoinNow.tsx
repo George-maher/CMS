@@ -7,6 +7,7 @@ import { Church, Upload, ArrowLeft, Loader2, Eye, EyeOff, FileText, AlertTriangl
 import { submitChurchApplication, lookupApplicationByEmail } from '@/api/churchApplications'
 import type { ChurchApplication } from '@/types'
 import { validatePhone as validatePhoneUtil, filterPhoneInput } from '@/lib/phoneValidation'
+import { getApiErrorMessage } from '@/lib/apiError'
 import { logCatch } from '@/lib/debug'
 
 const ACCEPTED_FORMATS = '.jpg,.jpeg,.png,.pdf'
@@ -32,7 +33,6 @@ export default function JoinNow() {
   const [lookupMessage, setLookupMessage] = useState('')
   const [form, setForm] = useState({
     church_name: '',
-    service_name: '',
     priest_name: '',
     main_servant_name: '',
     phone: '',
@@ -86,7 +86,6 @@ export default function JoinNow() {
         setLookupMessage(result.message || '')
         setForm({
           church_name: result.application.church_name || '',
-          service_name: result.application.service_name || '',
           priest_name: result.application.priest_name || '',
           main_servant_name: result.application.main_servant_name || '',
           phone: result.application.priest_phone?.replace(/[^0-9]/g, '').slice(0, 11) || result.application.phone?.replace(/[^0-9]/g, '').slice(0, 11) || '',
@@ -98,11 +97,10 @@ export default function JoinNow() {
         setIdType(result.application.id_type === 'church_permission' ? 'church_permission' : 'national_id')
       } else {
         setExistingApp(null)
-        // The backend answers identically for "no application" and "an
-        // application exists but you are not signed in as its owner", so the
-        // generic sign-in hint must still be surfaced without an application
-        // body.
-        setLookupMessage(result.message || '')
+        // Do not surface the generic "existing application" hint when no
+        // application actually exists for this email — that message is only
+        // meaningful for a real, owner-mismatched record.
+        setLookupMessage('')
       }
     } catch (e) {
       logCatch('JoinNow.lookupByEmail', e)
@@ -111,7 +109,7 @@ export default function JoinNow() {
     }
   }
 
-  const handleEmailBlur = () => lookupEmail(form.email)
+  const handleEmailBlur = () => lookupEmail(form.email.trim())
 
   useEffect(() => {
     const urlEmail = searchParams.get('email')
@@ -127,7 +125,6 @@ export default function JoinNow() {
             setLookupMessage(result.message || '')
             setForm({
               church_name: result.application.church_name || '',
-              service_name: result.application.service_name || '',
               priest_name: result.application.priest_name || '',
               main_servant_name: result.application.main_servant_name || '',
               phone: result.application.priest_phone?.replace(/[^0-9]/g, '').slice(0, 11) || result.application.phone?.replace(/[^0-9]/g, '').slice(0, 11) || '',
@@ -139,9 +136,7 @@ export default function JoinNow() {
             setIdType(result.application.id_type === 'church_permission' ? 'church_permission' : 'national_id')
           } else {
             setExistingApp(null)
-            // Same response for "no application" and "not the owner": show the
-            // generic sign-in hint, never an existence signal.
-            setLookupMessage(result.message || '')
+            setLookupMessage('')
           }
         }).catch(() => {}).finally(() => setIsLookingUp(false))
       }
@@ -198,7 +193,6 @@ export default function JoinNow() {
     try {
       const fd = new FormData()
       fd.append('church_name', form.church_name)
-      if (form.service_name) fd.append('service_name', form.service_name)
       fd.append('priest_name', form.priest_name)
       fd.append('main_servant_name', form.main_servant_name)
       fd.append('phone', form.phone)
@@ -226,16 +220,8 @@ export default function JoinNow() {
       }
     } catch (err: unknown) {
       logCatch('JoinNow.submit', err)
-      const axiosErr = err as { response?: { data?: Record<string, unknown> } }
-      const responseData = axiosErr?.response?.data
-      if (responseData?.errors && typeof responseData.errors === 'object') {
-        const messages = Object.values(responseData.errors as Record<string, string[]>).flat()
-        messages.forEach(msg => toast.error(msg))
-      } else if (responseData?.message) {
-        toast.error(String(responseData.message))
-      } else {
-        toast.error(t('common.saving'))
-      }
+      const msg = getApiErrorMessage(err, t('common.saving'))
+      toast.error(msg)
     } finally {
       setSubmitting(false)
     }
@@ -335,10 +321,6 @@ export default function JoinNow() {
               <div className="sm:col-span-2">
                 <label className="label">{t('join.churchName')} <span className="text-danger">*</span></label>
                 <input value={form.church_name} onChange={(e) => setForm({ ...form, church_name: e.target.value })} required className="input-field" placeholder={t('join.churchNamePlaceholder')} />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="label">{t('join.serviceName')}</label>
-                <input value={form.service_name} onChange={(e) => setForm({ ...form, service_name: e.target.value })} className="input-field" placeholder={t('join.serviceNamePlaceholder')} />
               </div>
               <div>
                 <label className="label">{t('join.priestName')} <span className="text-danger">*</span></label>

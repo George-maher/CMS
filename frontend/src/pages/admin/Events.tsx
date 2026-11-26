@@ -18,19 +18,30 @@ import { listEvents, getEvent, createEvent, updateEvent, deleteEvent } from '@/a
 import { listAllClasses } from '@/api/structure'
 import { getServants } from '@/api/users'
 import { logCatch } from '@/lib/debug'
+import { canManageEvents, eventManagementPath } from '@/lib/roles'
 import EventActiveStatus from '@/components/events/EventActiveStatus'
 
 interface RoomGroup { count: number; capacity: number }
 interface BusEntry { capacity: number }
 
-interface EventForm { name: string; type: string; image: string | File; description: string; event_date: string; location: string; class_id: string; is_active: boolean; is_all_classes: boolean; target_class_ids: number[]; responsible_servant_id: string; total_rooms: string; room_groups: RoomGroup[]; bus_config: BusEntry[]; church_id: number }
+/**
+ * Tenant and stage ownership are never part of the form: the backend derives
+ * them from the authenticated actor and rejects both keys outright.
+ * `is_all_classes` is always false because a church-wide event is outside a
+ * stage actor's authority.
+ */
+interface EventForm { name: string; type: string; image: string | File; description: string; event_date: string; location: string; class_id: string; is_active: boolean; target_class_ids: number[]; responsible_servant_id: string; total_rooms: string; room_groups: RoomGroup[]; bus_config: BusEntry[] }
 
-const emptyForm: EventForm = { name: '', type: 'service', image: '', description: '', event_date: '', location: '', class_id: '', is_active: true, is_all_classes: false, target_class_ids: [], responsible_servant_id: '', total_rooms: '', room_groups: [], bus_config: [], church_id: 0 }
+const emptyForm: EventForm = { name: '', type: 'service', image: '', description: '', event_date: '', location: '', class_id: '', is_active: true, target_class_ids: [], responsible_servant_id: '', total_rooms: '', room_groups: [], bus_config: [] }
 
 export default function AdminEvents() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { user } = useAuth()
+  // The General Secretary has no event functionality; the backend rejects every
+  // event endpoint for those roles. This guard only prevents the page from
+  // rendering (and from firing requests) if the route is ever reached.
+  const canManage = canManageEvents(user?.role)
   const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list')
 
   const columns: Column<Event>[] = [
@@ -74,12 +85,14 @@ export default function AdminEvents() {
   }
 
   const fetchEvents = useCallback(async (page = 1, showSpinner = false) => {
+    if (!canManageEvents(user?.role)) return
     if (showSpinner) setLoading(true)
     try { const res = await listEvents({ page, per_page: 15, upcoming: false }); setEvents(res.data); setMeta(res.meta) }
     finally { setLoading(false); hasLoadedRef.current = true }
-  }, [])
+  }, [user?.role])
 
   useEffect(() => {
+    if (!canManage) return
     fetchEvents()
     listAllClasses().then(setClasses).catch((e) => logCatch('AdminEvents.listAllClasses', e))
     getServants().then(servants => {
@@ -92,11 +105,11 @@ export default function AdminEvents() {
       logCatch('AdminEvents.getServants', e)
       setServantsLoading(false)
     })
-  }, [user?.church_id, fetchEvents])
+  }, [canManage, user?.church_id, fetchEvents])
 
   const openCreate = () => {
     setEditing(null)
-    setForm({ ...emptyForm, event_date: new Date().toISOString().slice(0, 16), church_id: user?.church_id ?? 0 }); setSaveError(''); setShowModal(true); setServantSearch('')
+    setForm({ ...emptyForm, event_date: new Date().toISOString().slice(0, 16) }); setSaveError(''); setShowModal(true); setServantSearch('')
   }
 
   const openEdit = (event: Event) => {
@@ -112,13 +125,11 @@ export default function AdminEvents() {
       location: event.location ?? '',
       class_id: event.class_id?.toString() ?? '',
       is_active: event.is_active,
-      is_all_classes: event.is_all_classes ?? false,
       target_class_ids: event.target_classes?.map(c => c.id) ?? [],
       responsible_servant_id: event.responsible_servant_id?.toString() ?? '',
       total_rooms: '',
       room_groups: [],
       bus_config: [],
-      church_id: eventChurchId,
     })
     setFilteredServants(eventServants)
     setSaveError(''); setShowModal(true); setServantSearch('')
@@ -131,15 +142,26 @@ export default function AdminEvents() {
     }
     setSaving(true); setSaveError('')
     try {
-      const payload: Record<string, unknown> = { name: form.name, type: form.type, description: form.description, location: form.location || null, class_id: form.class_id ? Number(form.class_id) : null, is_active: form.is_active, is_all_classes: form.is_all_classes, church_id: form.church_id }
-      if (form.is_all_classes) {
-        payload.target_class_ids = []
-      } else if (form.target_class_ids.length > 0) {
+      const payload: Record<string, unknown> = { name: form.name, type: form.type, description: form.description, location: form.location || null, class_id: form.class_id ? Number(form.class_id) : null, is_active: form.is_active, is_all_classes: false }
+      if (form.target_class_ids.length > 0) {
         payload.target_class_ids = form.target_class_ids
       }
       if (form.event_date) payload.event_date = new Date(form.event_date).toISOString()
-      if (form.image instanceof File) { payload.image = form.image }
-      else if (editing && (form.image === '' || form.image === null)) { payload.remove_image = true }
+      // Handle image inclusion properly
+      if (form.image instanceof File) {
+        // User selected a new image file — include it in the payload
+        payload.image = form.image
+      } else if (editing && form.image === '') {
+        // User cleared the image during editing — mark for removal
+        payload.remove_image = true
+      } else if (!editing && form.image === '') {
+        // Creating a new event with no image — explicitly omit image
+        // (backend will leave image column null)
+      }
+      // If editing and form.image is a non-empty string (existing key),
+      // we do NOT include image in the payload: the backend update path
+      // preserves the existing image when no new file is uploaded and
+      // remove_image is not set.
       if (form.responsible_servant_id) {
         payload.responsible_servant_id = Number(form.responsible_servant_id)
       }
@@ -190,6 +212,11 @@ export default function AdminEvents() {
     }
   }
 
+  // Defence in depth: the route guard already redirects the General Secretary
+  // and the backend rejects every event endpoint for that role, but this page
+  // must not render for them either.
+  if (!canManage) return null
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -216,12 +243,12 @@ export default function AdminEvents() {
       </div>
 
       {viewMode === 'calendar' ? (
-        <EventsCalendar events={events} onOpenEvent={(id) => navigate(`/admin/events/${id}`)} />
+        <EventsCalendar events={events} onOpenEvent={(id) => navigate(eventManagementPath(user?.role, id))} />
       ) : (
         <>
           <DataTable columns={[...columns, { key: 'actions', header: '', render: (e) => (
             <div className="flex gap-2">
-              <button onClick={() => navigate(`/admin/events/${e.id}`)} className="btn-icon btn-ghost">{t('eventMgmt.tabOverview')}</button>
+              <button onClick={() => navigate(eventManagementPath(user?.role, e.id))} className="btn-icon btn-ghost">{t('eventMgmt.tabOverview')}</button>
               <button onClick={() => handleView(e.id)} disabled={viewLoading} className="btn-icon btn-ghost">{t('common.view')}</button>
               <button onClick={() => openEdit(e)} className="btn-icon btn-ghost">{t('common.edit')}</button>
               {e.responsible_servant_id && (
@@ -260,12 +287,19 @@ export default function AdminEvents() {
             <input placeholder={t('events.location')} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} className="input-field" />
           </div>
           <label className="block text-sm font-medium">{t('events.target')}</label>
-          <label className="flex items-center gap-2 text-sm mb-2">
-            <input type="checkbox" checked={form.is_all_classes} onChange={(e) => setForm({ ...form, is_all_classes: e.target.checked, target_class_ids: [] })} />
-            {t('events.allClasses')}
-          </label>
-          {!form.is_all_classes && classes.length > 0 ? (
-            <div className="space-y-1 max-h-32 overflow-y-auto border border-border rounded-lg p-2">
+          {/* A church-wide ("all classes") event is outside a stage actor's
+              authority, so the option is not offered. The backend rejects it. */}
+          {classes.length > 0 ? (
+            <div className="space-y-2">
+               <div className="flex gap-2">
+                 <button type="button" className="btn-secondary btn-sm" onClick={() => setForm({ ...form, target_class_ids: [...new Set(classes.map((c) => c.id))] })}>
+                   {t('events.selectAllClasses')}
+                 </button>
+                 <button type="button" className="btn-secondary btn-sm" onClick={() => setForm({ ...form, target_class_ids: [] })}>
+                   {t('events.deselectAllClasses')}
+                 </button>
+               </div>
+               <div className="space-y-1 max-h-32 overflow-y-auto border border-border rounded-lg p-2">
               {classes.map((c) => (
                 <label key={c.id} className="flex items-center gap-2 text-sm py-0.5">
                   <input type="checkbox" checked={form.target_class_ids.includes(c.id)}
@@ -280,9 +314,10 @@ export default function AdminEvents() {
                 </label>
               ))}
             </div>
-          ) : !form.is_all_classes ? (
+            </div>
+          ) : (
             <p className="text-sm text-secondary">{t('structure.noClasses')}</p>
-          ) : null}
+          )}
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} />
             {t('common.active')}

@@ -42,6 +42,17 @@ export async function lookupByToken(qrToken: string): Promise<{ member?: User; a
   return data.data
 }
 
+export async function searchMembers(
+  search: string,
+  perPage = 15,
+): Promise<{ data: User[]; meta: PaginationMeta }> {
+  const { data } = await client.get<{ data: User[]; meta: PaginationMeta }>(
+    '/attendances/search-members',
+    { params: { search, per_page: perPage } },
+  )
+  return data
+}
+
 export async function lookupByMemberId(memberId: string): Promise<{ member: User }> {
   const { data } = await client.get<{ data: { member: User } }>(`/attendances/lookup-member-id/${memberId}`)
   return data.data

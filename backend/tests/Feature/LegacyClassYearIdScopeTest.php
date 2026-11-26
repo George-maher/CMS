@@ -337,7 +337,7 @@ class LegacyClassYearIdScopeTest extends TestCase
     // GET /events/{id} — servant class targeting
     // ---------------------------------------------------------------------
 
-    public function test_event_access_compares_the_servants_class_not_the_legacy_id(): void
+    public function test_event_access_compares_the_servants_stage_not_the_legacy_id(): void
     {
         // The servant's legacy column points at a `class_years` row whose id
         // equals classTwo.id — the collision that used to decide access.
@@ -360,24 +360,29 @@ class LegacyClassYearIdScopeTest extends TestCase
 
         $ownClassEvent = Event::factory()->create([
             'church_id' => $this->church->id,
+            'stage_id' => $this->stageOne->id,
             'class_year_id' => $this->classOne->id,
             'is_all_classes' => false,
             'created_by' => $this->stageAdmin->id,
         ]);
 
+        // The event lives in the OTHER stage. The servant's legacy
+        // `class_year_id` collides with that stage's class id, so a class-based
+        // comparison would wrongly grant access; stage ownership must refuse it.
         $otherClassEvent = Event::factory()->create([
             'church_id' => $this->church->id,
+            'stage_id' => $this->stageTwo->id,
             'class_year_id' => $this->classTwo->id,
             'is_all_classes' => false,
             'created_by' => $this->stageAdmin->id,
         ]);
 
-        // Own class: allowed (the legacy column must not deny it).
+        // Own stage: allowed (the legacy column must not deny it).
         $this->actingAs($servant)
             ->getJson('/api/v1/events/'.$ownClassEvent->id)
             ->assertOk();
 
-        // Other class: refused (the legacy column must not grant it).
+        // Other stage: refused (the legacy column must not grant it).
         $this->actingAs($servant)
             ->getJson('/api/v1/events/'.$otherClassEvent->id)
             ->assertStatus(403);

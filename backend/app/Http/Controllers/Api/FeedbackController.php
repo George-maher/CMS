@@ -3,11 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Contracts\FeedbackServiceInterface;
-use App\Contracts\ScopeResolverInterface;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\FeedbackRequest;
 use App\Models\Feedback;
 use App\Models\User;
+use App\Services\FeedbackScopeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -17,7 +17,7 @@ class FeedbackController extends Controller
 {
     public function __construct(
         private readonly FeedbackServiceInterface $feedbackService,
-        private readonly ScopeResolverInterface $scopeResolver,
+        private readonly FeedbackScopeService $feedbackScope,
     ) {}
 
     public function submit(FeedbackRequest $request): JsonResponse
@@ -67,31 +67,21 @@ class FeedbackController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        $classYearIds = null;
-        if ($user->isServant()) {
-            $classYearIds = $user->getServantClassIds();
-            if (empty($classYearIds)) {
-                return response()->json([
-                    'data' => [],
-                    'meta' => ['current_page' => 1, 'last_page' => 1, 'per_page' => 15, 'total' => 0],
-                    'unresolved_count' => 0,
-                ]);
-            }
-        } elseif ($user->isStageAdmin()) {
-            $classYearIds = $this->scopeResolver->allowedClassIds($user) ?? [];
-            if (empty($classYearIds)) {
-                return response()->json([
-                    'data' => [],
-                    'meta' => ['current_page' => 1, 'last_page' => 1, 'per_page' => 15, 'total' => 0],
-                    'unresolved_count' => 0,
-                ]);
-            }
+        $scope = $this->feedbackScope->resolve($user);
+        if ($scope['deny']) {
+            return $this->emptyPage();
+        }
+
+        if ($scope['class_ids'] !== null) {
+            $filters['class_year_ids'] = $scope['class_ids'];
+        }
+        if ($scope['stage_id'] !== null) {
+            $filters['scope_stage_id'] = $scope['stage_id'];
         }
 
         $result = $this->feedbackService->list(
             perPage: $request->integer('per_page', 15),
             filters: $filters,
-            classYearIds: $classYearIds
         );
 
         return response()->json([
@@ -106,16 +96,7 @@ class FeedbackController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        // Servants/Stage admins: verify the feedback belongs to their scope
-        if ($this->isScopedReviewer($user)) {
-            $feedback = Feedback::byChurch()->find($id);
-            $scopeClassIds = $this->scopedReviewerClassIds($user);
-            if (! $feedback || ! in_array($feedback->class_year_id, $scopeClassIds, true)) {
-                throw ValidationException::withMessages([
-                    'feedback' => ['Feedback not found.'],
-                ]);
-            }
-        }
+        $this->assertWithinScope($user, $id);
 
         $result = $this->feedbackService->markAsResolved($id);
 
@@ -131,16 +112,7 @@ class FeedbackController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        // Servants/Stage admins: verify the feedback belongs to their scope
-        if ($this->isScopedReviewer($user)) {
-            $feedback = Feedback::byChurch()->find($id);
-            $scopeClassIds = $this->scopedReviewerClassIds($user);
-            if (! $feedback || ! in_array($feedback->class_year_id, $scopeClassIds, true)) {
-                throw ValidationException::withMessages([
-                    'feedback' => ['Feedback not found.'],
-                ]);
-            }
-        }
+        $this->assertWithinScope($user, $id);
 
         /** @var int $userId */
         $userId = $user->id;
@@ -175,14 +147,16 @@ class FeedbackController extends Controller
         $user = $request->user();
         $filters = ['id' => $id];
 
-        if ($this->isScopedReviewer($user)) {
-            $scopeClassIds = $this->scopedReviewerClassIds($user);
-            if (empty($scopeClassIds)) {
-                throw ValidationException::withMessages([
-                    'feedback' => ['Feedback not found.'],
-                ]);
-            }
-            $filters['class_year_ids'] = $scopeClassIds;
+        $scope = $this->feedbackScope->resolve($user);
+        if ($scope['deny']) {
+            $this->throwNotFound();
+        }
+
+        if ($scope['class_ids'] !== null) {
+            $filters['class_year_ids'] = $scope['class_ids'];
+        }
+        if ($scope['stage_id'] !== null) {
+            $filters['scope_stage_id'] = $scope['stage_id'];
         }
 
         $result = $this->feedbackService->list(
@@ -194,9 +168,7 @@ class FeedbackController extends Controller
         $feedbackCollection = $result['data'];
         $feedback = $feedbackCollection->first();
         if (! $feedback) {
-            throw ValidationException::withMessages([
-                'feedback' => ['Feedback not found.'],
-            ]);
+            $this->throwNotFound();
         }
 
         return response()->json([
@@ -204,23 +176,35 @@ class FeedbackController extends Controller
         ]);
     }
 
-    private function isScopedReviewer(User $user): bool
+    /**
+     * Refuse a write (resolve/reply) on a record outside the actor's scope.
+     *
+     * The 422 validation shape is kept for backward compatibility with the
+     * existing contract: a forbidden record and a missing one are
+     * indistinguishable, so this cannot be used to enumerate feedback ids.
+     */
+    private function assertWithinScope(User $user, int $id): void
     {
-        return $user->isServant() || $user->isStageAdmin();
+        $feedback = Feedback::byChurch()->find($id);
+
+        if (! $feedback || ! $this->feedbackScope->allows($user, $feedback)) {
+            $this->throwNotFound();
+        }
     }
 
-    /**
-     * @return array<int, int>
-     */
-    private function scopedReviewerClassIds(User $user): array
+    private function throwNotFound(): never
     {
-        if ($user->isStageAdmin()) {
-            return $this->scopeResolver->allowedClassIds($user) ?? [];
-        }
+        throw ValidationException::withMessages([
+            'feedback' => ['Feedback not found.'],
+        ]);
+    }
 
-        /** @var array<int, int> $servantClassIds */
-        $servantClassIds = $user->getServantClassIds() ?? [];
-
-        return $servantClassIds;
+    private function emptyPage(): JsonResponse
+    {
+        return response()->json([
+            'data' => [],
+            'meta' => ['current_page' => 1, 'last_page' => 1, 'per_page' => 15, 'total' => 0],
+            'unresolved_count' => 0,
+        ]);
     }
 }

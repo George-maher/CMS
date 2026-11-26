@@ -4,29 +4,33 @@ namespace App\Policies;
 
 use App\Models\Feedback;
 use App\Models\User;
+use App\Services\FeedbackScopeService;
 
+/**
+ * Declarative counterpart of the checks performed by FeedbackController.
+ *
+ * The scope itself (class-bound records plus classless records routed to the
+ * sender's stage) lives in FeedbackScopeService so the controller, the policy
+ * and any future caller cannot drift apart.
+ */
 class FeedbackPolicy
 {
+    public function __construct(
+        private readonly FeedbackScopeService $feedbackScope,
+    ) {}
+
     public function viewAny(User $user): bool
     {
-        return $user->isAdmin() || $user->isServant();
+        return $user->isAdmin() || $user->isStageAdmin() || $user->isServant();
     }
 
     public function view(User $user, Feedback $feedback): bool
     {
-        if ($user->isAdmin()) {
-            return true;
-        }
-        if ($user->isServant()) {
-            $classIds = $user->getServantClassIds();
-
-            return $classIds !== null && in_array($feedback->class_year_id, $classIds, true);
-        }
-        if ($user->isMember() && $user->id === $feedback->user_id) {
-            return true;
+        if ($user->isMember()) {
+            return $user->id === $feedback->user_id;
         }
 
-        return false;
+        return $this->feedbackScope->allows($user, $feedback);
     }
 
     public function create(User $user): bool
@@ -36,29 +40,11 @@ class FeedbackPolicy
 
     public function resolve(User $user, Feedback $feedback): bool
     {
-        if ($user->isAdmin()) {
-            return true;
-        }
-        if ($user->isServant()) {
-            $classIds = $user->getServantClassIds();
-
-            return $classIds !== null && in_array($feedback->class_year_id, $classIds, true);
-        }
-
-        return false;
+        return $this->feedbackScope->allows($user, $feedback);
     }
 
     public function reply(User $user, Feedback $feedback): bool
     {
-        if ($user->isAdmin()) {
-            return true;
-        }
-        if ($user->isServant()) {
-            $classIds = $user->getServantClassIds();
-
-            return $classIds !== null && in_array($feedback->class_year_id, $classIds, true);
-        }
-
-        return false;
+        return $this->feedbackScope->allows($user, $feedback);
     }
 }

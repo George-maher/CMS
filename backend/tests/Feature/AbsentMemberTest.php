@@ -8,6 +8,7 @@ use App\Models\AttendanceContext;
 use App\Models\Church;
 use App\Models\Classe;
 use App\Models\Permission;
+use App\Models\Stage;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -24,6 +25,8 @@ class AbsentMemberTest extends TestCase
     private Classe $classe;
 
     private User $admin;
+
+    private Stage $stage;
 
     private User $servant;
 
@@ -43,9 +46,14 @@ class AbsentMemberTest extends TestCase
 
         $this->classe = Classe::factory()->create(['church_id' => $this->church->id]);
 
+        $this->stage = Stage::factory()->create(['church_id' => $this->church->id]);
+        $this->classe->stage_id = $this->stage->id;
+        $this->classe->save();
+
         $this->admin = User::factory()->create([
-            'role' => UserRole::Admin,
+            'role' => UserRole::StageAdmin,
             'church_id' => $this->church->id,
+            'stage_id' => $this->stage->id,
             'application_status' => 'approved',
         ]);
 

@@ -34,6 +34,20 @@ class UserResource extends JsonResource
             $classe = $classeData;
         }
 
+        // A servant is assigned to a stage directly through `users.stage_id`,
+        // which is a different relationship from class membership. Prefer the
+        // explicit stage relation and fall back to the class's stage so
+        // class-bound members keep the payload they already had.
+        $stage = null;
+        if ($this->relationLoaded('stage') && $this->stage !== null) {
+            $stage = [
+                'id' => $this->stage->id,
+                'name' => $this->stage->name,
+            ];
+        } elseif ($classe !== null) {
+            $stage = $classe['stage'] ?? null;
+        }
+
         $church = null;
         if ($this->relationLoaded('church') && $this->church !== null) {
             $church = [
@@ -71,7 +85,8 @@ class UserResource extends JsonResource
             'age' => $this->age,
             'role' => $this->role?->value,
             'role_label' => $this->role?->label(),
-            'stage' => $classe !== null ? ($classe['stage'] ?? null) : null,
+            'stage_id' => $this->stage_id,
+            'stage' => $stage,
             'classe' => $classe,
             'class_id' => $this->class_id,
             'servant' => $this->when($servant !== null, fn () => $servant),

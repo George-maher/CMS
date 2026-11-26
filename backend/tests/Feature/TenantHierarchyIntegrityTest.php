@@ -135,17 +135,18 @@ class TenantHierarchyIntegrityTest extends TestCase
 
         $this->withHeader('Authorization', 'Bearer '.$this->token($adminA))
             ->postJson('/api/v1/users', [
-                'name' => 'Own Member',
-                'email' => 'own-member@test.com',
+                'name' => 'Own Servant',
+                'email' => 'own-servant@test.com',
                 'password' => self::PASSWORD,
                 'password_confirmation' => self::PASSWORD,
-                'role' => UserRole::Member->value,
-                'class_id' => $ownClass->id,
+                'role' => UserRole::Servant->value,
+                'stage_id' => $stageA->id,
             ])->assertStatus(201);
 
-        $member = User::where('email', 'own-member@test.com')->firstOrFail();
-        $this->assertSame($churchA->id, $member->church_id);
-        $this->assertSame($ownClass->id, $member->class_id);
+        $servant = User::where('email', 'own-servant@test.com')->firstOrFail();
+        $this->assertSame($churchA->id, $servant->church_id);
+        $this->assertSame($stageA->id, $servant->stage_id);
+        $this->assertNull($servant->class_id, 'Stage assignment must not create class membership.');
     }
 
     /** A stage admin cannot bind a user to a class in a different stage. */

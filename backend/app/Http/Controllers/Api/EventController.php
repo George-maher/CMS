@@ -5,17 +5,20 @@ namespace App\Http\Controllers\Api;
 use App\Contracts\EventLifecycleServiceInterface;
 use App\Contracts\EventServiceInterface;
 use App\Contracts\FileUploadServiceInterface;
-use App\Contracts\ScopeResolverInterface;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\EventRequest;
 use App\Http\Resources\EventResource;
 use App\Models\Classe;
 use App\Models\Event;
+use App\Models\Stage;
 use App\Models\User;
+use App\Services\EventAuthorizationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 class EventController extends Controller
 {
@@ -23,7 +26,7 @@ class EventController extends Controller
         private readonly EventServiceInterface $eventService,
         private readonly EventLifecycleServiceInterface $lifecycleService,
         private readonly FileUploadServiceInterface $fileUploadService,
-        private readonly ScopeResolverInterface $scopeResolver,
+        private readonly EventAuthorizationService $eventAuthorization,
     ) {}
 
     /*
@@ -69,9 +72,7 @@ class EventController extends Controller
         /** @var Event $eventModel */
         $eventModel = $existing['data']->resource;
 
-        if ($this->cannotAccessEvent($user, $eventModel)) {
-            return response()->json(['message' => 'Forbidden.'], 403);
-        }
+        $this->eventAuthorization->assertCanManageEvent($user, $eventModel);
 
         /** @var int $creatorId */
         $creatorId = $user->id;
@@ -99,9 +100,7 @@ class EventController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        if ($this->cannotAccessEvent($user, $event)) {
-            return response()->json(['message' => 'Forbidden.'], 403);
-        }
+        $this->eventAuthorization->assertCanManageEvent($user, $event);
 
         $updated = $action($event);
 
@@ -115,18 +114,17 @@ class EventController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
+        $this->eventAuthorization->assertRoleMayUseEvents($user);
+
         /** @var array<string, mixed> $filters */
         $filters = $request->only(['upcoming', 'active_only', 'class_year_id', 'search', 'class_id']);
         /** @var int $perPage */
         $perPage = $request->integer('per_page', 15);
-        /** @var int $userId */
-        $userId = $user->id;
 
         $result = $this->eventService->list(
             perPage: $perPage,
             filters: $filters,
-            userId: $userId,
-            userRole: $user->role->value,
+            actor: $user,
         );
 
         return response()->json([
@@ -139,13 +137,47 @@ class EventController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
+
+        $this->eventAuthorization->assertCanCreateEvents($user);
+
         /** @var array<string, mixed> $data */
         $data = $request->validated();
+
+        // Ownership is derived from the actor, never from the payload. The
+        // request also rejects both keys outright; this is defence in depth.
+        unset($data['church_id'], $data['stage_id']);
+
+        $stageId = $this->eventAuthorization->authorizedStageId($user);
+        if ($stageId === null) {
+            throw new AccessDeniedHttpException('Forbidden.');
+        }
+
+        /** @var Stage|null $stage */
+        $stage = Stage::query()
+            ->where('church_id', $user->church_id)
+            ->find($stageId);
+
+        if ($stage === null) {
+            throw new AccessDeniedHttpException('Forbidden.');
+        }
+
+        $data['stage_id'] = (int) $stage->id;
+        $data['church_id'] = (int) $stage->church_id;
+
+        // A church-wide event is outside a stage actor's authority.
+        if (! empty($data['is_all_classes'])) {
+            throw new AccessDeniedHttpException('Forbidden.');
+        }
+
+        // Resolve the audience selector before class validation so `stage`
+        // always becomes the authoritative list of classes of the actor's own
+        // stage, regardless of any class ids in the payload.
+        $data = $this->applyAudienceScope($user, $data, (int) $stage->id);
 
         if ($request->hasFile('image')) {
             /** @var UploadedFile $imageFile */
             $imageFile = $request->file('image');
-            $data['image'] = $this->fileUploadService->upload($imageFile, 'uploads/events');
+            $data['image'] = $this->fileUploadService->uploadEventImage($imageFile);
         } else {
             unset($data['image']);
         }
@@ -158,18 +190,20 @@ class EventController extends Controller
         // A class id is validated only for structural validity
         // (`exists:classes,id`), which is global. Ownership is therefore
         // resolved from the persisted Class row, exactly as on update().
-        if (! $user->isPlatformAdmin() && ! $this->targetsWithinScope($user, $data)) {
-            return response()->json(['message' => 'Forbidden.'], 403);
-        }
+        /** @var array<int, int> $requestedClassIds */
+        $requestedClassIds = $this->requestedClassIds($data);
+        $this->eventAuthorization->assertCanTargetClasses($user, $requestedClassIds);
 
-        if ($user->isStageAdmin() && ! $this->stageAdminTargetsInScope($user, $data)) {
-            return response()->json(['message' => 'Forbidden.'], 403);
+        // Servants default to a class they serve, but only when that class
+        // belongs to the stage that owns the event.
+        $defaultClassId = $this->defaultClassIdForActor($user, $stageId);
+
+        if ($user->isServant() && $requestedClassIds === [] && $defaultClassId !== null) {
+            $data['class_year_id'] = $defaultClassId;
         }
 
         /** @var int $creatorId */
         $creatorId = $user->id;
-        /** @var array<int, int>|null $servantClassIds */
-        $servantClassIds = $user->getServantClassIds();
         $result = $this->eventService->create(
             data: $data,
             creatorId: $creatorId,
@@ -177,8 +211,8 @@ class EventController extends Controller
             // `$user->class_id` only: `users.class_year_id` still references the
             // deprecated `class_years` table (see EventPolicy), so it is not a
             // valid `classes.id` and must not become an event target.
-            creatorClassYearId: $user->role === UserRole::Servant
-                ? ($servantClassIds[0] ?? null)
+            creatorClassYearId: $user->isServant()
+                ? $defaultClassId
                 : $user->class_id,
         );
 
@@ -192,9 +226,7 @@ class EventController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
-        /** @var int $userId */
-        $userId = $user->id;
-        $result = $this->eventService->findById($id, $userId, $user->role->value);
+        $result = $this->eventService->findById($id, $user);
 
         if (! $result) {
             return response()->json(['message' => 'Event not found.'], 404);
@@ -204,9 +236,7 @@ class EventController extends Controller
         /** @var Event $eventModel */
         $eventModel = $result['data']->resource;
 
-        if ($this->cannotAccessEvent($user, $eventModel)) {
-            return response()->json(['message' => 'Forbidden.'], 403);
-        }
+        $this->eventAuthorization->assertCanAccess($user, $eventModel);
 
         if ($user->role === UserRole::Member && ! $eventModel->is_active) {
             return response()->json(['message' => 'Forbidden.'], 403);
@@ -229,12 +259,27 @@ class EventController extends Controller
         /** @var Event $eventModel */
         $eventModel = $existing['data']->resource;
 
-        if ($this->cannotAccessEvent($user, $eventModel)) {
-            return response()->json(['message' => 'Forbidden.'], 403);
-        }
+        $this->eventAuthorization->assertCanUpdateEvents($user, $eventModel);
 
         /** @var array<string, mixed> $data */
         $data = $request->validated();
+
+        // Stage and tenant are immutable through the API: moving an event
+        // between stages is exactly the escape hatch this feature closes.
+        unset($data['church_id'], $data['stage_id']);
+
+        if (! empty($data['is_all_classes'])) {
+            throw new AccessDeniedHttpException('Forbidden.');
+        }
+
+        // Stage ownership is immutable through the API, so the audience of a
+        // stage-wide event is resolved from the event's persisted stage (which
+        // `assertCanUpdateEvents` has already proven is the actor's stage).
+        $data = $this->applyAudienceScope(
+            $user,
+            $data,
+            $eventModel->stage_id !== null ? (int) $eventModel->stage_id : null,
+        );
 
         if (isset($data['class_id']) && ! isset($data['class_year_id'])) {
             $data['class_year_id'] = $data['class_id'];
@@ -242,15 +287,11 @@ class EventController extends Controller
         unset($data['class_id']);
 
         // Tenant + stage boundary for retargeting: the exists:classes rule is
-        // global, so without this a foreign-church class id would be accepted
-        // and persisted on the event, creating a cross-tenant relationship.
-        if (! $user->isPlatformAdmin() && ! $this->targetsWithinScope($user, $data)) {
-            return response()->json(['message' => 'Forbidden.'], 403);
-        }
-
-        if ($user->isStageAdmin() && ! $this->stageAdminTargetsInScope($user, $data)) {
-            return response()->json(['message' => 'Forbidden.'], 403);
-        }
+        // global, so without this a foreign-church or foreign-stage class id
+        // would be accepted and persisted on the event.
+        /** @var array<int, int> $requestedClassIds */
+        $requestedClassIds = $this->requestedClassIds($data);
+        $this->eventAuthorization->assertCanTargetClasses($user, $requestedClassIds);
 
         if ($request->hasFile('image')) {
             if ($eventModel->image ?? null) {
@@ -258,7 +299,7 @@ class EventController extends Controller
             }
             /** @var UploadedFile $uploadedImage */
             $uploadedImage = $request->file('image');
-            $data['image'] = $this->fileUploadService->upload($uploadedImage, 'uploads/events');
+            $data['image'] = $this->fileUploadService->uploadEventImage($uploadedImage);
         } elseif ($request->boolean('remove_image')) {
             if ($eventModel->image ?? null) {
                 $this->fileUploadService->delete($eventModel->image);
@@ -290,9 +331,7 @@ class EventController extends Controller
         /** @var Event $eventModel */
         $eventModel = $existing['data']->resource;
 
-        if ($this->cannotAccessEvent($user, $eventModel)) {
-            return response()->json(['message' => 'Forbidden.'], 403);
-        }
+        $this->eventAuthorization->assertCanDeleteEvents($user, $eventModel);
 
         $this->eventService->delete($id);
 
@@ -301,148 +340,107 @@ class EventController extends Controller
         ]);
     }
 
-    private function servantCannotAccessEvent(User $user, Event $event): bool
+    /**
+     * Resolve the `audience_scope` selector into concrete target class ids.
+     *
+     * `stage` is expanded server-side from the actor's authorized stage, so a
+     * manipulated payload cannot target a class outside it. In that mode any
+     * client-supplied `class_id` / `target_class_ids` are deliberately ignored.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function applyAudienceScope(User $user, array $data, ?int $stageId): array
     {
-        if ($user->role !== UserRole::Servant) {
-            return false;
+        /** @var mixed $scope */
+        $scope = $data['audience_scope'] ?? null;
+        unset($data['audience_scope']);
+
+        if ($scope !== 'stage') {
+            return $data;
         }
 
-        $hasAccess = $event->is_all_classes || $event->targets()->where('is_all_classes', true)->exists();
-        /** @var array<int, int> $servantClassIds */
-        $servantClassIds = $user->classes()->pluck('classes.id')->toArray();
-        /** @var array<int, int> $targetClassIds */
-        $targetClassIds = $event->targets()->where('is_all_classes', false)->pluck('class_id')->filter()->toArray();
-        $overlap = ! empty($targetClassIds) && ! empty(array_intersect($servantClassIds, $targetClassIds));
-
-        // `events.class_year_id` holds a `classes.id`, but `users.class_year_id`
-        // still references the deprecated `class_years` table (see
-        // EventPolicy::eventTargetsServantsClass()). Comparing them granted a
-        // servant access to another class's event whenever the two independent
-        // id sequences happened to collide, so the comparison uses `class_id`.
-        $classMismatch = $event->class_year_id !== null
-            && (int) $event->class_year_id !== (int) $user->class_id;
-
-        return ! $hasAccess && ! $overlap && $classMismatch;
-    }
-
-    private function stageAdminCannotAccessEvent(User $user, Event $event): bool
-    {
-        $hasAllClasses = $event->is_all_classes
-            || $event->targets()->where('is_all_classes', true)->exists();
-
-        if ($hasAllClasses) {
-            return false;
+        if ($stageId === null || $user->church_id === null) {
+            throw new AccessDeniedHttpException('Forbidden.');
         }
 
-        /** @var array<int, int> $allowedClassIds */
-        $allowedClassIds = $this->scopeResolver->allowedClassIds($user) ?? [];
-        /** @var array<int, int> $targetClassIds */
-        $targetClassIds = $event->targets()->where('is_all_classes', false)->pluck('class_id')->filter()->values()->toArray();
-        $overlap = ! empty($allowedClassIds) && ! empty($targetClassIds) && ! empty(array_intersect($allowedClassIds, $targetClassIds));
+        /** @var array<int, int> $classIds */
+        $classIds = [];
 
-        if ($overlap) {
-            return false;
+        foreach (Classe::query()
+            ->where('church_id', $user->church_id)
+            ->where('stage_id', $stageId)
+            ->pluck('id')
+            ->toArray() as $id) {
+            if (is_numeric($id)) {
+                $classIds[] = (int) $id;
+            }
         }
 
-        return $event->class_year_id !== null && ! in_array((int) $event->class_year_id, $allowedClassIds, true);
+        if ($classIds === []) {
+            throw ValidationException::withMessages([
+                'audience_scope' => [__('events.no_classes_in_stage')],
+            ]);
+        }
+
+        $data['target_class_ids'] = $classIds;
+        $data['class_year_id'] = null;
+        unset($data['class_id']);
+
+        return $data;
     }
 
     /**
-     * Whether every class referenced by the event payload is one the actor is
-     * allowed to target.
-     *
-     * `exists:classes,id` in EventRequest is a global structural check, so on
-     * its own it lets a class belonging to another church through and the id
-     * is then persisted on the event, linking two tenants. Each class is
-     * therefore resolved through the tenant scope and compared against the
-     * actor's effective authority:
-     *
-     *  - a class outside the actor's church does not resolve at all (Classe
-     *    carries ChurchScope), and
-     *  - a class inside the church still has to satisfy the actor's scope, so
-     *    a stage admin cannot widen into another stage and a servant cannot
-     *    retarget outside their own classes.
+     * Class ids referenced by a validated event payload.
      *
      * @param  array<string, mixed>  $data
+     * @return array<int, int>
      */
-    private function targetsWithinScope(User $user, array $data): bool
+    private function requestedClassIds(array $data): array
     {
-        /** @var array<int, int> $requestedClassIds */
-        $requestedClassIds = [];
+        /** @var array<int, int> $classIds */
+        $classIds = [];
 
         if (is_numeric($data['class_year_id'] ?? null)) {
-            $requestedClassIds[] = (int) $data['class_year_id'];
+            $classIds[] = (int) $data['class_year_id'];
         }
 
         if (is_array($data['target_class_ids'] ?? null)) {
             foreach ($data['target_class_ids'] as $targetClassId) {
                 if (is_numeric($targetClassId)) {
-                    $requestedClassIds[] = (int) $targetClassId;
+                    $classIds[] = (int) $targetClassId;
                 }
             }
         }
 
-        foreach (array_unique($requestedClassIds) as $classId) {
-            /** @var Classe|null $classe */
-            $classe = Classe::query()->find($classId);
-
-            if ($classe === null || ! $this->scopeResolver->canAccessClass($user, $classe)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private function cannotAccessEvent(User $user, Event $event): bool
-    {
-        if ($user->isServant()) {
-            return $this->servantCannotAccessEvent($user, $event);
-        }
-
-        if ($user->isStageAdmin()) {
-            return $this->stageAdminCannotAccessEvent($user, $event);
-        }
-
-        return false;
+        return array_values(array_unique($classIds));
     }
 
     /**
-     * Stage admins may only create events targeting classes inside their own
-     * stage. Church-wide (is_all_classes) events stay admin/assistant-only.
+     * A class the actor serves that also belongs to the authorized stage.
      *
-     * @param  array<string, mixed>  $data
+     * Servants may serve classes across stages; defaulting to an arbitrary
+     * class would place the event's target outside its owning stage.
      */
-    private function stageAdminTargetsInScope(User $stageAdmin, array $data): bool
+    private function defaultClassIdForActor(User $user, int $stageId): ?int
     {
-        if (! empty($data['is_all_classes'])) {
-            return false;
+        if (! $user->isServant()) {
+            return null;
         }
 
-        /** @var array<int, int> $allowedClassIds */
-        $allowedClassIds = $this->scopeResolver->allowedClassIds($stageAdmin) ?? [];
-        /** @var list<int> $targetIds */
-        $targetIds = [];
+        /** @var array<int, int> $servantClassIds */
+        $servantClassIds = $user->getServantClassIds() ?? [];
 
-        if (isset($data['target_class_ids']) && is_array($data['target_class_ids'])) {
-            foreach ($data['target_class_ids'] as $classId) {
-                if (is_numeric($classId)) {
-                    $targetIds[] = (int) $classId;
-                }
+        foreach ($servantClassIds as $classId) {
+            /** @var Classe|null $classe */
+            $classe = Classe::query()->find($classId);
+
+            if ($classe !== null && (int) $classe->stage_id === $stageId) {
+                return (int) $classe->id;
             }
         }
 
-        if (is_numeric($data['class_year_id'] ?? null)) {
-            $targetIds[] = (int) $data['class_year_id'];
-        }
-
-        foreach ($targetIds as $classId) {
-            if (! in_array($classId, $allowedClassIds, true)) {
-                return false;
-            }
-        }
-
-        return true;
+        return null;
     }
 
     /**
@@ -455,7 +453,13 @@ class EventController extends Controller
         /** @var int $perPage */
         $perPage = $request->integer('per_page', 15);
 
-        $result = $this->eventService->myAssignedEvents((int) $user->id, $perPage);
+        // Stage-scoped actors only see their own stage; 0 matches no stage and
+        // therefore fails closed when the assignment is missing or invalid.
+        $stageId = $this->eventAuthorization->isStageScoped($user)
+            ? ($this->eventAuthorization->authorizedStageId($user) ?? 0)
+            : null;
+
+        $result = $this->eventService->myAssignedEvents((int) $user->id, $perPage, $stageId);
 
         return response()->json($result);
     }

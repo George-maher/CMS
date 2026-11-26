@@ -165,7 +165,7 @@ jobs:
         run: npm ci --legacy-peer-deps
 
       - name: TypeScript
-        run: npx tsc --noEmit
+        run: npm run typecheck
 
       - name: ESLint
         run: npm run lint

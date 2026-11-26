@@ -14,6 +14,7 @@ use App\Models\Church;
 use App\Models\Classe;
 use App\Models\QRInvite;
 use App\Models\Scopes\ChurchScope;
+use App\Models\Stage;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\DB;
@@ -87,7 +88,17 @@ class AuthService implements AuthServiceInterface
             throw new LoginFailedException(LoginFailureCode::AccountInactive);
         }
 
-        if (! $user->email_verified_at) {
+        // A pending/rejected church applicant must be able to authenticate in
+        // order to track their own application. Their address is deliberately
+        // left unverified until a Platform Admin approves the church (see
+        // ChurchApplicationService::approve(), the trusted provisioning path),
+        // so applying the verification gate here locked every applicant out:
+        // there is no delivery channel that could ever verify them first, and
+        // the /application/status endpoint is unreachable without a token.
+        // Restricted access is enforced server-side by EnsureApproval.
+        $isApplicantTrackingApplication = $user->isPending() || $user->isRejected();
+
+        if (! $isApplicantTrackingApplication && ! $user->email_verified_at) {
             throw new LoginFailedException(LoginFailureCode::EmailNotVerified);
         }
 
@@ -109,6 +120,9 @@ class AuthService implements AuthServiceInterface
         // resource never lazy-loads, so a missing key means a null field.
         $user->load([
             'classe' => static fn (Relation $query) => $query->withoutGlobalScope(ChurchScope::class),
+            // Stage Admins have no class; load their stage so the UI can show
+            // the assigned stage name immediately after login.
+            'stage' => static fn (Relation $query) => $query->withoutGlobalScope(ChurchScope::class),
             'servant',
             'church',
             'churchApplication',
@@ -199,7 +213,7 @@ class AuthService implements AuthServiceInterface
         $token = $user->createToken('auth-token', [$user->role->value])->plainTextToken;
 
         return [
-            'user' => $user->load(['classe', 'createdBy', 'invite', 'servant', 'church']),
+            'user' => $user->load(['classe', 'stage', 'createdBy', 'invite', 'servant', 'church']),
             'token' => $token,
             'token_type' => 'Bearer',
         ];
@@ -213,7 +227,7 @@ class AuthService implements AuthServiceInterface
         $user->currentAccessToken()->delete();
     }
 
-    /** @param array{password: string, invite_token?: string, class_id?: int, email?: string, name?: string} $data */
+    /** @param array{password: string, invite_token?: string, stage_id?: int|string|null, class_id?: int|string|null, email?: string, name?: string} $data */
     public function register(array $data): array
     {
         /** @var string|null $inviteToken */
@@ -252,15 +266,21 @@ class AuthService implements AuthServiceInterface
                 ]);
             }
 
+            // Re-resolve the role from the locked row. A pre-transaction
+            // snapshot must never decide the role: the Stage Admin integrity
+            // checks (live creator, stage, single use) have to hold inside the
+            // same lock that consumes the invite.
+            $role = $this->qrInviteService->resolveInviteRole($freshInvite);
+
             /** @var string $password */
             $password = $data['password'];
             $data['password'] = Hash::make($password);
             $data['role'] = $role->value;
             $data['is_active'] = true;
             $data['application_status'] = 'approved';
-            $data['created_by'] = $invite->created_by;
-            $data['invite_id'] = $invite->id;
-            $data['church_id'] = $invite->church_id;
+            $data['created_by'] = $freshInvite->created_by;
+            $data['invite_id'] = $freshInvite->id;
+            $data['church_id'] = $freshInvite->church_id;
 
             // The QR invitation IS the proof of email ownership for this
             // tenant, and the only onboarding path that has one:
@@ -279,38 +299,145 @@ class AuthService implements AuthServiceInterface
             $data['email_verified_at'] = now();
 
             if ($role === UserRole::Member) {
-                $data['servant_id'] = $invite->created_by;
+                $data['servant_id'] = $freshInvite->created_by;
+
+                // Whatever the invitation already pins is authoritative and can
+                // never be overridden by the invitee's payload. The invitation's
+                // own class binding is re-validated on the locked row (church,
+                // stage consistency and existence) rather than trusted blindly.
+                $inviteClasse = $this->qrInviteService->resolveInviteClass($freshInvite);
+                $inviteStageId = $freshInvite->stage_id !== null ? (int) $freshInvite->stage_id : null;
+                if ($inviteStageId === null && $inviteClasse?->stage_id !== null) {
+                    $inviteStageId = (int) $inviteClasse->stage_id;
+                }
+
+                // A pinned stage or class may only be chosen by the server.
+                $clientStageId = $freshInvite->stage_id === null && $freshInvite->class_id === null
+                    ? $this->toNullableInt($data['stage_id'] ?? null)
+                    : null;
+                $clientClassId = $inviteClasse === null
+                    ? $this->toNullableInt($data['class_id'] ?? null)
+                    : null;
+
+                // A client-supplied stage must exist inside the invitation's
+                // church. The church id always comes from the invitation row.
+                if ($clientStageId !== null) {
+                    $stageExists = Stage::withoutGlobalScope(ChurchScope::class)
+                        ->where('id', $clientStageId)
+                        ->where('church_id', (int) $freshInvite->church_id)
+                        ->exists();
+
+                    if (! $stageExists) {
+                        throw ValidationException::withMessages([
+                            'stage_id' => [__('invite.stage_mismatch')],
+                        ]);
+                    }
+                }
+
+                // A client-supplied class must exist, belong to the invitation's
+                // church, and sit inside the stage that governs this member —
+                // the selected stage when there is one, otherwise the stage the
+                // invitation pins.
+                $classe = $inviteClasse;
+                if ($clientClassId !== null) {
+                    $classe = Classe::withoutGlobalScope(ChurchScope::class)
+                        ->where('id', $clientClassId)
+                        ->first();
+
+                    if ($classe === null) {
+                        throw ValidationException::withMessages([
+                            'class_id' => [__('invite.class_not_found')],
+                        ]);
+                    }
+
+                    if ((int) $classe->church_id !== (int) $freshInvite->church_id) {
+                        throw ValidationException::withMessages([
+                            'class_id' => [__('invite.class_mismatch')],
+                        ]);
+                    }
+
+                    $expectedStageId = $clientStageId ?? $inviteStageId;
+                    if ($expectedStageId !== null
+                        && ($classe->stage_id === null || (int) $classe->stage_id !== $expectedStageId)) {
+                        throw ValidationException::withMessages([
+                            'class_id' => [__('invite.class_stage_mismatch')],
+                        ]);
+                    }
+                }
+
+                // Server-derived values win; client input is only a fallback
+                // when the invitation leaves the decision open.
+                $data['stage_id'] = $inviteStageId
+                    ?? $clientStageId
+                    ?? ($classe?->stage_id !== null ? (int) $classe->stage_id : null);
+                $data['class_id'] = $classe?->id;
+                $data['scope'] = UserScope::Self->value;
+            } else {
+                // Existing logic for StageAdmin, StageSecretary, and other roles
+                $classe = $this->qrInviteService->resolveInviteClass($freshInvite);
+
+                if ($role === UserRole::StageAdmin) {
+                    // Stage Admin is stage-scoped: exactly the invite's stage, no
+                    // class, no church-wide scope. The stage id is server-derived.
+                    if ($freshInvite->stage_id === null) {
+                        throw ValidationException::withMessages([
+                            'invite_token' => [__('invite.stage_required')],
+                        ]);
+                    }
+
+                    $data['class_id'] = null;
+                    $data['stage_id'] = (int) $freshInvite->stage_id;
+                    $data['scope'] = UserScope::Stage->value;
+                } elseif ($role === UserRole::StageSecretary) {
+                    // Stage Secretary is stage-scoped: exactly the invite's stage, no
+                    // class, no church-wide scope. The stage id is server-derived.
+                    if ($freshInvite->stage_id === null) {
+                        throw ValidationException::withMessages([
+                            'invite_token' => [__('invite.stage_required')],
+                        ]);
+                    }
+
+                    $data['class_id'] = null;
+                    $data['stage_id'] = (int) $freshInvite->stage_id;
+                    $data['scope'] = UserScope::Stage->value;
+                } else {
+                    $resolvedStageId = $freshInvite->stage_id !== null
+                        ? (int) $freshInvite->stage_id
+                        : ($classe?->stage_id !== null ? (int) $classe->stage_id : null);
+
+                    $data['class_id'] = $classe?->id;
+                    $data['stage_id'] = $resolvedStageId;
+                    $data['scope'] = UserScope::ClassScope->value;
+                }
             }
 
-            $resolvedStageId = $invite->stage_id !== null ? (int) $invite->stage_id : null;
-
-            if (! empty($data['class_id'])) {
-                /** @var int $classId */
-                $classId = $data['class_id'];
-                // Explicitly church-bound: safe to bypass the fail-closed scope
-                // (public request context) because the church filter is kept.
-                $classe = Classe::withoutGlobalScope(ChurchScope::class)
-                    ->where('id', $classId)
-                    ->where('church_id', $invite->church_id)
-                    ->first();
-                if (! $classe) {
-                    throw ValidationException::withMessages([
-                        'class_id' => [__('invite.class_not_found')],
-                    ]);
-                }
-                $classStageId = $classe->stage_id !== null ? (int) $classe->stage_id : null;
-                if ($invite->stage_id !== null && $classStageId !== null && $classStageId !== (int) $invite->stage_id) {
-                    throw ValidationException::withMessages([
-                        'class_id' => [__('invite.class_stage_mismatch')],
-                    ]);
-                }
-                $resolvedStageId ??= $classStageId;
+            // Fail with a clear duplicate-email error instead of letting the
+            // unique constraint surface as a 500.
+            if (User::where('email', $data['email'])->exists()) {
+                throw ValidationException::withMessages([
+                    'email' => [__('auth.email_in_use')],
+                ]);
             }
-
-            $data['stage_id'] = $resolvedStageId;
-            $data['scope'] = $role === UserRole::Member ? UserScope::Self->value : UserScope::ClassScope->value;
 
             $user = $this->userRepository->create($data);
+
+            // A Stage Secretary registration also records the assignment on the
+            // stage row, so the link is discoverable from both sides.
+            if ($role === UserRole::StageSecretary && $freshInvite->stage_id !== null) {
+                Stage::withoutGlobalScope(ChurchScope::class)
+                    ->where('id', (int) $freshInvite->stage_id)
+                    ->where('church_id', (int) $freshInvite->church_id)
+                    ->update(['stage_secretary_id' => $user->id]);
+            }
+
+            // Servants are attached to the invitation's exact class through
+            // the same pivot the assignment endpoints use. syncWithoutDetaching
+            // is idempotent thanks to the (class_id, user_id) primary key.
+            // Stage Admins and Stage Secretaries are stage-scoped and not
+            // attached to a specific class.
+            if ($role === UserRole::Servant && $classe !== null) {
+                $user->classes()->syncWithoutDetaching([(int) $classe->id]);
+            }
 
             /** @var int $userId */
             $userId = $user->id;
@@ -325,15 +452,34 @@ class AuthService implements AuthServiceInterface
                 'invite_id' => $freshInvite->id,
                 'user_id' => $user->id,
                 'role' => $role->value,
+                'stage_id' => $freshInvite->stage_id,
             ]);
 
             return [
                 'user' => $user->load([
                     'classe' => static fn (Relation $query) => $query->withoutGlobalScope(ChurchScope::class),
+                    // Stage Admins have no class; the stage must be eager-loaded
+                    // so UserResource can expose the assigned stage.
+                    'stage' => static fn (Relation $query) => $query->withoutGlobalScope(ChurchScope::class),
                 ]),
                 'message' => 'Registration successful. You can now log in with your credentials.',
             ];
         });
+    }
+
+    /**
+     * Normalise an optional numeric payload value.
+     *
+     * Returns null for anything that is not numeric so a malformed value can
+     * never be coerced into `0` and accidentally match a real row.
+     */
+    private function toNullableInt(mixed $value): ?int
+    {
+        if ($value === null || $value === '' || ! is_numeric($value)) {
+            return null;
+        }
+
+        return (int) $value;
     }
 
     /** @return array<string, mixed> */
@@ -343,12 +489,12 @@ class AuthService implements AuthServiceInterface
         $userId = $user->id;
 
         $freshUser = $this->cacheService->rememberUserAuth($userId, function () use ($userId) {
-            return User::with(['classe', 'createdBy', 'invite', 'servant', 'church'])->find($userId);
+            return User::with(['classe', 'stage', 'createdBy', 'invite', 'servant', 'church'])->find($userId);
         });
 
         if (! $freshUser) {
             return [
-                'user' => $user->load(['classe', 'createdBy', 'invite', 'servant', 'church']),
+                'user' => $user->load(['classe', 'stage', 'createdBy', 'invite', 'servant', 'church']),
             ];
         }
 

@@ -12,7 +12,7 @@ class StoreProfileUpdateRequest extends FormRequest
     {
         $user = $this->user();
 
-        return $user && ($user->isMember() || $user->isServant());
+        return $user && $user->isMember();
     }
 
     /** @return array<string, mixed> */

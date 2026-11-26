@@ -63,35 +63,35 @@ class EventRegistrationResource extends JsonResource
             ),
             'notes' => $this->notes,
             'booking_with' => $this->when(
-                $currentUser !== null && in_array($currentUser->role, [UserRole::Admin, UserRole::AssistantAdmin, UserRole::Servant], true),
+                $currentUser !== null && in_array($currentUser->role, [UserRole::Admin, UserRole::AssistantAdmin, UserRole::StageAdmin, UserRole::Servant], true),
                 fn () => $this->booking_with,
             ),
             // Medical notes are ONLY visible to the participant and authorized management.
             'medical_notes' => $this->when(
                 $currentUser !== null && (
                     $currentUser->getAuthIdentifier() === $this->user_id
-                    || in_array($currentUser->role, [UserRole::Admin, UserRole::AssistantAdmin], true)
+                    || in_array($currentUser->role, [UserRole::Admin, UserRole::AssistantAdmin, UserRole::StageAdmin], true)
                 ),
                 fn () => $this->medical_notes,
             ),
             'medication_time' => $this->when(
                 $currentUser !== null && (
                     $currentUser->getAuthIdentifier() === $this->user_id
-                    || in_array($currentUser->role, [UserRole::Admin, UserRole::AssistantAdmin], true)
+                    || in_array($currentUser->role, [UserRole::Admin, UserRole::AssistantAdmin, UserRole::StageAdmin], true)
                 ),
                 fn () => $this->medication_time,
             ),
             'medication_name' => $this->when(
                 $currentUser !== null && (
                     $currentUser->getAuthIdentifier() === $this->user_id
-                    || in_array($currentUser->role, [UserRole::Admin, UserRole::AssistantAdmin], true)
+                    || in_array($currentUser->role, [UserRole::Admin, UserRole::AssistantAdmin, UserRole::StageAdmin], true)
                 ),
                 fn () => $this->medication_name,
             ),
             'rejection_reason' => $this->when(
                 $currentUser !== null && (
                     $currentUser->getAuthIdentifier() === $this->user_id
-                    || in_array($currentUser->role, [UserRole::Admin, UserRole::AssistantAdmin, UserRole::Servant], true)
+                    || in_array($currentUser->role, [UserRole::Admin, UserRole::AssistantAdmin, UserRole::StageAdmin, UserRole::Servant], true)
                 ),
                 fn () => $this->rejection_reason,
             ),

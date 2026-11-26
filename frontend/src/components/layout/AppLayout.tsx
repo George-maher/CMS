@@ -1,10 +1,11 @@
 import { Suspense, useCallback, useState } from 'react'
-import { Navigate, Outlet } from 'react-router-dom'
+import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import Sidebar from './Sidebar'
 import Header from './Header'
 import { PageSkeleton } from '@/components/common/Skeleton'
 import { roleDashboardPath } from '@/lib/roles'
+import { isRouteHiddenFromGeneralSecretary } from '@/lib/generalSecretaryAccess'
 
 interface Props {
   allowedRoles: string[]
@@ -12,6 +13,7 @@ interface Props {
 
 export default function AppLayout({ allowedRoles }: Props) {
   const { user, isAuthenticated, isLoading } = useAuth()
+  const { pathname } = useLocation()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const closeSidebar = useCallback(() => setSidebarOpen(false), [])
 
@@ -22,6 +24,17 @@ export default function AppLayout({ allowedRoles }: Props) {
   if (user?.application_status === 'pending' || user?.application_status === 'rejected') return <Navigate to="/application-status" replace />
 
   if (user && !allowedRoles.includes(user.role)) {
+    return <Navigate to={roleDashboardPath(user.role)} replace />
+  }
+
+  /*
+   * The General Secretary (`admin`/`assistant_admin`) must not reach the
+   * hidden features even by typing the URL, refreshing or navigating
+   * internally. Hiding the sidebar link is not enough, so the decision is made
+   * here, on every resolved route, from the same policy the sidebar uses.
+   * Other roles never match the policy and keep their normal access.
+   */
+  if (user && isRouteHiddenFromGeneralSecretary(user.role, pathname)) {
     return <Navigate to={roleDashboardPath(user.role)} replace />
   }
 

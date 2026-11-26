@@ -13,17 +13,31 @@ import Modal from '@/components/common/Modal'
 import { useAuth } from '@/hooks/useAuth'
 import type { Column } from '@/components/common/DataTable'
 import type { Event } from '@/types'
-import { getMyAssignedEvents, getEvent, createEvent, updateEvent, deleteEvent } from '@/api/events'
+import { listEvents, getEvent, createEvent, updateEvent, deleteEvent } from '@/api/events'
 import { getMyClasses } from '@/api/structure'
 import { logCatch } from '@/lib/debug'
+import { canManageEvents, eventManagementPath } from '@/lib/roles'
 
-interface EventForm { name: string; type: string; image: string | File; description: string; event_date: string; location: string; class_id: string; is_all_classes: boolean; target_class_ids: number[] }
-const emptyForm: EventForm = { name: '', type: 'service', image: '', description: '', event_date: '', location: '', class_id: '', is_all_classes: false, target_class_ids: [] }
+/**
+ * Audience selector for stage-scoped actors.
+ *
+ * - `own`   → the classes the servant is explicitly responsible for.
+ * - `stage` → every class of the servant's stage. The backend resolves the
+ *             class list from the authenticated actor; this screen never sends
+ *             class ids for it, so the audience cannot be widened client-side.
+ */
+type AudienceScope = 'own' | 'stage'
+
+interface EventForm { name: string; type: string; image: string | File; description: string; event_date: string; location: string; class_id: string; target_class_ids: number[]; audience: AudienceScope }
+const emptyForm: EventForm = { name: '', type: 'service', image: '', description: '', event_date: '', location: '', class_id: '', target_class_ids: [], audience: 'own' }
 
 export default function ServantEvents() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { user } = useAuth()
+  // The backend rejects every event endpoint for roles outside the stage tier;
+  // this guard only keeps the page from rendering (and from firing requests).
+  const canManage = canManageEvents(user?.role)
 
   const columns: Column<Event>[] = [
     { key: 'image', header: '', render: (e) => e.image ? (
@@ -56,42 +70,81 @@ export default function ServantEvents() {
   }
 
   const fetch = useCallback(async (page = 1, showSpinner = false) => {
+    if (!canManageEvents(user?.role)) return
     if (showSpinner) setLoading(true)
-    try { const res = await getMyAssignedEvents({ page, per_page: 15 }); setEvents(res.data); setMeta(res.meta) }
+    // Stage-wide list: the backend filters by the servant's authorized stage,
+    // so this shows every event of the stage, not only the ones where the
+    // servant is the responsible servant (that stays at /servant/my-assigned-events).
+    try { const res = await listEvents({ page, per_page: 15, upcoming: false }); setEvents(res.data); setMeta(res.meta) }
     finally { setLoading(false); hasLoadedRef.current = true }
-  }, [])
+  }, [user?.role])
 
   useEffect(() => {
+    if (!canManage) return
     fetch()
-    getMyClasses().then(setClasses).catch((e) => logCatch('ServantEvents.getMyClasses', e))
-  }, [fetch])
+    // The servant's own classes: the "own" audience can only ever contain
+    // these. A stage-wide audience deliberately does not need this list — the
+    // backend resolves every class of the actor's stage itself.
+    getMyClasses()
+      .then(setClasses)
+      .catch((e) => logCatch('ServantEvents.getMyClasses', e))
+  }, [canManage, fetch])
+
+  const ownClassIds = classes.map((c) => c.id)
+
+  /**
+   * Restore the audience mode of an existing event. If it targets a class the
+   * servant does not personally serve, it was a stage-wide (or stage-admin)
+   * audience; otherwise it is an "own classes" event.
+   */
+  const audienceFor = (event: Event): AudienceScope => {
+    const targetIds = event.target_classes?.map((c) => c.id) ?? []
+    if (targetIds.length === 0) return 'own'
+    return targetIds.every((id) => ownClassIds.includes(id)) ? 'own' : 'stage'
+  }
 
   const openCreate = () => {
     setEditing(null)
     const now = new Date(); now.setMinutes(now.getMinutes() - now.getTimezoneOffset())
-    setForm({ ...emptyForm, event_date: now.toISOString().slice(0, 16) }); setError(''); setShowModal(true)
+    setForm({ ...emptyForm, event_date: now.toISOString().slice(0, 16), target_class_ids: [...ownClassIds] })
+    setError(''); setShowModal(true)
   }
 
   const openEdit = (event: Event) => {
     setEditing(event)
-    setForm({ name: event.name, type: event.type, image: event.image ?? '', description: event.description ?? '', event_date: event.event_date ? event.event_date.slice(0, 16) : '', location: event.location ?? '', class_id: event.class_id?.toString() ?? '', is_all_classes: event.is_all_classes ?? false, target_class_ids: event.target_classes?.map(c => c.id) ?? [] })
+    setForm({
+      name: event.name,
+      type: event.type,
+      image: event.image ?? '',
+      description: event.description ?? '',
+      event_date: event.event_date ? event.event_date.slice(0, 16) : '',
+      location: event.location ?? '',
+      class_id: event.class_id?.toString() ?? '',
+      target_class_ids: event.target_classes?.map(c => c.id) ?? [],
+      audience: audienceFor(event),
+    })
     setError(''); setShowModal(true)
   }
 
   const handleSave = async () => {
     setSaving(true); setError('')
     try {
-      const payload: Record<string, unknown> = { name: form.name, type: form.type, description: form.description, location: form.location || null, class_id: form.class_id ? Number(form.class_id) : null, is_active: true, is_all_classes: form.is_all_classes }
+      // Ownership is server-derived; a church-wide event is outside a stage
+      // actor's authority and the backend rejects it.
+      const payload: Record<string, unknown> = { name: form.name, type: form.type, description: form.description, location: form.location || null, is_active: true, is_all_classes: false }
       // The backend requires a Responsible Servant for Conference/Trip events.
       // A servant creating an event is responsible for it themselves.
       if (['conference', 'trip'].includes(form.type)) {
         if (!user?.id) { setError(t('eventMgmt.responsibleServantRequired')); return }
         payload.responsible_servant_id = user.id
       }
-      if (form.is_all_classes) {
-        payload.target_class_ids = []
-      } else if (form.target_class_ids.length > 0) {
-        payload.target_class_ids = form.target_class_ids
+      if (form.audience === 'stage') {
+        // The server expands this to every class of the actor's own stage.
+        payload.audience_scope = 'stage'
+      } else {
+        payload.audience_scope = 'own'
+        payload.class_id = form.class_id ? Number(form.class_id) : null
+        if (form.target_class_ids.length > 0) payload.target_class_ids = form.target_class_ids
       }
       if (form.event_date) payload.event_date = new Date(form.event_date).toISOString()
       if (form.image instanceof File) { payload.image = form.image }
@@ -111,6 +164,10 @@ export default function ServantEvents() {
     }
   }
 
+  // Defence in depth: the backend rejects every event endpoint for non-stage
+  // roles, and this page simply does not render for them.
+  if (!canManage) return null
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -122,7 +179,7 @@ export default function ServantEvents() {
 
       <DataTable columns={[...columns, { key: 'actions', header: '', render: (e) => (
         <div className="flex gap-2">
-          <button onClick={() => navigate(`/servant/events/${e.id}`)} className="btn-ghost btn-sm text-primary-500">{t('eventMgmt.tabOverview')}</button>
+          <button onClick={() => navigate(eventManagementPath(user?.role, e.id))} className="btn-ghost btn-sm text-primary-500">{t('eventMgmt.tabOverview')}</button>
           <button onClick={() => handleView(e.id)} disabled={viewLoading} className="btn-ghost btn-sm">{t('common.view')}</button>
           <button onClick={() => openEdit(e)} className="btn-ghost btn-sm text-primary-500">{t('common.edit')}</button>
           <button onClick={() => handleDelete(e.id)} className="btn-ghost btn-sm text-red-500">{t('common.delete')}</button>
@@ -165,30 +222,67 @@ export default function ServantEvents() {
             <input placeholder={t('events.location')} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })}
               className="input-field" />
           </div>
-          <label className="label">{t('events.target')}</label>
-          <label className="flex items-center gap-2 text-sm mb-2">
-            <input type="checkbox" checked={form.is_all_classes} onChange={(e) => setForm({ ...form, is_all_classes: e.target.checked, target_class_ids: [] })} />
-            {t('events.allClasses')}
-          </label>
-          {!form.is_all_classes && classes.length > 0 ? (
-            <div className="space-y-1 max-h-32 overflow-y-auto border border-border rounded-lg p-2">
-              {classes.map((c) => (
-                <label key={c.id} className="flex items-center gap-2 text-sm py-0.5">
-                  <input type="checkbox" checked={form.target_class_ids.includes(c.id)}
-                    onChange={(e) => {
-                      if (e.target.checked) {
-                        setForm({ ...form, target_class_ids: [...form.target_class_ids, c.id] })
-                      } else {
-                        setForm({ ...form, target_class_ids: form.target_class_ids.filter(id => id !== c.id) })
-                      }
-                    }} />
-                  {c.name}
-                </label>
-              ))}
+          <fieldset>
+            <legend className="label">{t('events.target')}</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className={`flex cursor-pointer items-start gap-2 rounded-lg border p-3 transition-colors ${form.audience === 'own' ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20' : 'border-border'}`}>
+                <input type="radio" name="audience" value="own" className="mt-0.5"
+                  checked={form.audience === 'own'}
+                  onChange={() => setForm({ ...form, audience: 'own', target_class_ids: form.target_class_ids.filter(id => ownClassIds.includes(id)) })} />
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium">{t('events.audienceOwn')}</span>
+                  <span className="block text-xs text-secondary">{t('events.audienceOwnDesc')}</span>
+                </span>
+              </label>
+              <label className={`flex cursor-pointer items-start gap-2 rounded-lg border p-3 transition-colors ${form.audience === 'stage' ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20' : 'border-border'}`}>
+                <input type="radio" name="audience" value="stage" className="mt-0.5"
+                  checked={form.audience === 'stage'}
+                  onChange={() => setForm({ ...form, audience: 'stage', target_class_ids: [] })} />
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium">{t('events.audienceStage')}</span>
+                  <span className="block text-xs text-secondary">{t('events.audienceStageDesc')}</span>
+                </span>
+              </label>
             </div>
-          ) : !form.is_all_classes ? (
-            <p className="text-sm text-secondary">{t('structure.noClasses')}</p>
-          ) : null}
+          </fieldset>
+
+          {form.audience === 'own' && (
+            classes.length > 0 ? (
+              <div className="space-y-2">
+                <div className="flex gap-2">
+                  <button type="button" className="btn-secondary btn-sm" onClick={() => setForm({ ...form, target_class_ids: [...new Set(classes.map((c) => c.id))] })}>
+                    {t('events.selectAllClasses')}
+                  </button>
+                  <button type="button" className="btn-secondary btn-sm" onClick={() => setForm({ ...form, target_class_ids: [] })}>
+                    {t('events.deselectAllClasses')}
+                  </button>
+                </div>
+                <div className="space-y-1 max-h-32 overflow-y-auto border border-border rounded-lg p-2">
+                  {classes.map((c) => (
+                    <label key={c.id} className="flex items-center gap-2 text-sm py-0.5">
+                      <input type="checkbox" checked={form.target_class_ids.includes(c.id)}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setForm({ ...form, target_class_ids: [...form.target_class_ids, c.id] })
+                          } else {
+                            setForm({ ...form, target_class_ids: form.target_class_ids.filter(id => id !== c.id) })
+                          }
+                        }} />
+                      {c.name}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <p className="text-sm text-secondary">{t('structure.noClasses')}</p>
+            )
+          )}
+
+          {form.audience === 'stage' && (
+            <p className="rounded-lg bg-blue-50 dark:bg-blue-900/20 p-2 text-xs text-secondary">
+              {t('events.audienceStageHint')}
+            </p>
+          )}
           {error && <div className="form-error">{error}</div>}
         </div>
       </Modal>

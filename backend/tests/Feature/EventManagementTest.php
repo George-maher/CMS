@@ -9,12 +9,14 @@ use App\Enums\EventType;
 use App\Enums\RegistrationStatus;
 use App\Enums\UserRole;
 use App\Models\Church;
+use App\Models\Classe;
 use App\Models\Event;
 use App\Models\EventAccommodation;
 use App\Models\EventRegistration;
 use App\Models\EventRoom;
 use App\Models\EventRoomCell;
 use App\Models\Permission;
+use App\Models\Stage;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -29,14 +31,64 @@ class EventManagementTest extends TestCase
         parent::setUp();
         $this->seed(PermissionSeeder::class);
         Permission::clearCache();
+
+        // Events now carry an explicit owning stage. The suite predates that
+        // column, so any event created without one is attached to the church's
+        // stage. This keeps the existing scenarios intact while exercising the
+        // real stage-scoped authorization instead of bypassing it.
+        Event::creating(function (Event $event): void {
+            if ($event->stage_id !== null || $event->church_id === null) {
+                return;
+            }
+
+            $stage = Stage::query()->where('church_id', $event->church_id)->first()
+                ?? Stage::factory()->create(['church_id' => $event->church_id]);
+
+            $event->stage_id = $stage->id;
+        });
     }
 
+    private function stageFor(Church $church): Stage
+    {
+        return Stage::query()->where('church_id', $church->id)->first()
+            ?? Stage::factory()->create(['church_id' => $church->id]);
+    }
+
+    private function classeFor(Church $church): Classe
+    {
+        return Classe::query()->where('church_id', $church->id)->first()
+            ?? Classe::factory()->create([
+                'church_id' => $church->id,
+                'stage_id' => $this->stageFor($church)->id,
+            ]);
+    }
+
+    /**
+     * Event management belongs to the stage tier: an "admin" actor in these
+     * scenarios is represented by a Stage Admin explicitly assigned to the
+     * church's stage. The General Secretary is covered separately by
+     * EventGeneralSecretaryAccessTest.
+     */
     private function makeUser(Church $church, UserRole $role): User
     {
-        return User::factory()->create([
-            'role' => $role,
-            'church_id' => $church->id,
-        ]);
+        $attributes = ['role' => $role, 'church_id' => $church->id];
+
+        if ($role === UserRole::Admin || $role === UserRole::AssistantAdmin) {
+            $attributes['role'] = UserRole::StageAdmin;
+            $role = UserRole::StageAdmin;
+        }
+
+        if ($role === UserRole::StageAdmin || $role === UserRole::Servant) {
+            $attributes['stage_id'] = $this->stageFor($church)->id;
+        }
+
+        if ($role === UserRole::Servant || $role === UserRole::Member) {
+            // Stage resolution for classes and participants relies on a real
+            // class row inside the stage, never on an inferred one.
+            $attributes['class_id'] = $this->classeFor($church)->id;
+        }
+
+        return User::factory()->create($attributes);
     }
 
     private function token(User $user): string
@@ -54,7 +106,7 @@ class EventManagementTest extends TestCase
         return $this->withHeader('Authorization', 'Bearer '.$this->token($user));
     }
 
-    public function test_admin_can_create_trip_event_with_details(): void
+    public function test_stage_admin_can_create_trip_event_with_details(): void
     {
         $church = Church::factory()->create();
         $admin = $this->makeUser($church, UserRole::Admin);
@@ -86,7 +138,7 @@ class EventManagementTest extends TestCase
         ]);
     }
 
-    public function test_admin_can_update_event(): void
+    public function test_stage_admin_can_update_event(): void
     {
         $church = Church::factory()->create();
         $event = Event::factory()->create(['church_id' => $church->id, 'max_capacity' => 50]);
@@ -141,7 +193,7 @@ class EventManagementTest extends TestCase
         $this->assertSame(EventStatus::Open, $event->fresh()->status);
     }
 
-    public function test_admin_can_register_member_for_event(): void
+    public function test_stage_admin_can_register_member_for_event(): void
     {
         $church = Church::factory()->create();
         $event = Event::factory()->create(['church_id' => $church->id]);
@@ -408,7 +460,7 @@ class EventManagementTest extends TestCase
             ->assertStatus(422);
     }
 
-    public function test_admin_can_approve_and_reject_reservation(): void
+    public function test_stage_admin_can_approve_and_reject_reservation(): void
     {
         $church = Church::factory()->create();
         $event = Event::factory()->create(['church_id' => $church->id, 'status' => EventStatus::Open->value]);
@@ -506,7 +558,7 @@ class EventManagementTest extends TestCase
             ->assertStatus(422);
     }
 
-    public function test_admin_can_create_conference_with_rooms(): void
+    public function test_stage_admin_can_create_conference_with_rooms(): void
     {
         $church = Church::factory()->create();
         $admin = $this->makeUser($church, UserRole::Admin);
@@ -879,7 +931,7 @@ class EventManagementTest extends TestCase
         $this->assertSame(1, $count);
     }
 
-    public function test_admin_can_list_event_registrations(): void
+    public function test_stage_admin_can_list_event_registrations(): void
     {
         // Regression: the participants list previously used MySQL-only
         // FIELD() ordering, which crashed with a 500 on PostgreSQL.

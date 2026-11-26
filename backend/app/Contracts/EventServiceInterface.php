@@ -2,16 +2,17 @@
 
 namespace App\Contracts;
 
+use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 
 interface EventServiceInterface
 {
     /** @param array<string, mixed> $filters */
     /** @return array<string, mixed> */
-    public function list(int $perPage, array $filters = [], ?int $userId = null, ?string $userRole = null): array;
+    public function list(int $perPage, array $filters = [], ?User $actor = null): array;
 
     /** @return array<string, mixed>|null */
-    public function findById(int $id, ?int $userId = null, ?string $userRole = null): ?array;
+    public function findById(int $id, ?User $actor = null): ?array;
 
     /** @param array<string, mixed> $data */
     /** @return array<string, mixed> */
@@ -33,7 +34,12 @@ interface EventServiceInterface
 
     /** @param array<string, mixed> $filters */
     /** @param array<int, int>|int|null $servantClassIds */
-    public function notViewedUsers(int $eventId, ?int $churchId = null, array $filters = [], array|int|null $servantClassIds = null): Collection;
+    public function notViewedUsers(int $eventId, array $filters = [], array|int|null $servantClassIds = null): Collection;
+
+    /** @param array<string, mixed> $filters */
+    /** @param array<int, int>|int|null $classScope */
+    /** @return array<string, mixed> */
+    public function recipients(int $eventId, array $filters = [], array|int|null $classScope = null, int $perPage = 20): array;
 
     public function trackView(int $eventId, int $userId, ?string $ipAddress = null, ?string $userAgent = null): void;
 
@@ -42,5 +48,5 @@ interface EventServiceInterface
      *
      * @return array<string, mixed>
      */
-    public function myAssignedEvents(int $userId, int $perPage = 15): array;
+    public function myAssignedEvents(int $userId, int $perPage = 15, ?int $stageId = null): array;
 }

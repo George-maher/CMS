@@ -10,7 +10,7 @@ import { getStage, getStageClasses } from '@/api/stages'
 import { bulkCreateClasses, createClasse, updateClasse, deleteClasse } from '@/api/classes'
 import { listUsers, promoteToStageAdmin, demoteFromAdmin } from '@/api/users'
 import { useAuth } from '@/hooks/useAuth'
-import { structureBasePath } from '@/lib/roles'
+import { structureBasePath, canManageStages } from '@/lib/roles'
 import { logCatch } from '@/lib/debug'
 
 export default function StageDetail() {
@@ -19,6 +19,7 @@ export default function StageDetail() {
   const navigate = useNavigate()
   const { user } = useAuth()
   const basePath = structureBasePath(user?.role)
+  const canManageStageRecords = canManageStages(user?.role)
   const [stage, setStage] = useState<Stage | null>(null)
   const [classes, setClasses] = useState<Classe[]>([])
   const [loading, setLoading] = useState(true)
@@ -278,10 +279,12 @@ export default function StageDetail() {
             )}
           </div>
         </div>
-        <button onClick={openAssignModal} className="btn-sm btn-ghost gap-1.5 sm:ml-auto shrink-0">
-          <UserCheck className="h-3.5 w-3.5" />
-          {t(currentAdmin ? 'structure.changeStageAdmin' : 'structure.assignStageAdmin')}
-        </button>
+        {canManageStageRecords && (
+          <button onClick={openAssignModal} className="btn-sm btn-ghost gap-1.5 sm:ml-auto shrink-0">
+            <UserCheck className="h-3.5 w-3.5" />
+            {t(currentAdmin ? 'structure.changeStageAdmin' : 'structure.assignStageAdmin')}
+          </button>
+        )}
       </div>
 
       {/* Search */}

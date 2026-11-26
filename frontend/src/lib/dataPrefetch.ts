@@ -46,7 +46,10 @@ export function preheatData(role: UserRole | string): void {
     tasks.push(() => listUsers({ page: 1, per_page: 15 }))
     tasks.push(() => listStages())
     tasks.push(() => listStructureClasses())
-    tasks.push(() => listEvents({ page: 1, per_page: 15, upcoming: false }))
+    // No event preheat for the General Secretary: the backend rejects every
+    // /events endpoint for `admin` / `assistant_admin` with 403, and the route
+    // guard hides those pages. Preheating here only produced a guaranteed
+    // failed request on every login.
     tasks.push(() => listQRInvites({ page: 1, per_page: 15 }))
     tasks.push(() => listPasswordResetRequests({ page: 1, per_page: 15 }))
     tasks.push(() => listPasswordResetRequests({ page: 1, per_page: 15, status: 'pending' }))

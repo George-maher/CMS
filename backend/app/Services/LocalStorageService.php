@@ -15,6 +15,14 @@ class LocalStorageService implements StorageServiceInterface
     /** @var array<int, string> */
     protected array $allowedImageMimes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
+    /** @var array<string, string> MIME type => extension used in the storage key. */
+    protected array $imageExtensions = [
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/gif' => 'gif',
+        'image/webp' => 'webp',
+    ];
+
     /** @var array<int, string> */
     protected array $allowedDocumentMimes = [
         'application/pdf',
@@ -38,6 +46,16 @@ class LocalStorageService implements StorageServiceInterface
         /** @var int $maxDocumentSize */
         $maxDocumentSize = config('supabase-storage.max_document_size', 10240);
         $this->maxDocumentSize = $maxDocumentSize;
+
+        // The accepted image MIME types and the extension used for each key
+        // come from config so validation, this driver and the Supabase driver
+        // can never disagree about what an upload accepts.
+        /** @var array<string, string> $imageTypes */
+        $imageTypes = config('supabase-storage.image_types', $this->imageExtensions);
+        if ($imageTypes !== []) {
+            $this->imageExtensions = $imageTypes;
+            $this->allowedImageMimes = array_keys($imageTypes);
+        }
 
         $this->disk = $diskDefault === 'local' ? 'public' : $diskDefault;
     }
@@ -134,7 +152,24 @@ class LocalStorageService implements StorageServiceInterface
 
     public function generatePublicUrl(string $key, string $bucket): string
     {
-        return Storage::disk($this->disk)->url($key);
+        $key = ltrim($key, '/');
+
+        try {
+            $url = Storage::disk($this->disk)->url($key);
+        } catch (\RuntimeException $e) {
+            // A disk whose `url` is not configured (a testing disk, for
+            // example) must never break the endpoint that serialises the
+            // resource. A root-relative path is still a valid <img src> and
+            // resolves against whatever origin served the API response.
+            Log::warning('Public disk has no configured URL; returning a relative media path', [
+                'key' => $key,
+                'error' => $e->getMessage(),
+            ]);
+
+            return '/storage/'.$key;
+        }
+
+        return $url !== '' ? $url : '/storage/'.$key;
     }
 
     public function getBucketUrl(string $bucket): string
@@ -198,11 +233,11 @@ class LocalStorageService implements StorageServiceInterface
      */
     protected function extensionForMime(?string $mime): ?string
     {
+        if ($mime !== null && isset($this->imageExtensions[$mime])) {
+            return $this->imageExtensions[$mime];
+        }
+
         return match ($mime) {
-            'image/jpeg' => 'jpg',
-            'image/png' => 'png',
-            'image/gif' => 'gif',
-            'image/webp' => 'webp',
             'application/pdf' => 'pdf',
             'application/msword' => 'doc',
             'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',

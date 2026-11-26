@@ -6,7 +6,7 @@ import toast from 'react-hot-toast'
 import { Church, Eye, EyeOff, Loader2 } from 'lucide-react'
 import PublicLayout from '@/components/layout/PublicLayout'
 import client from '@/api/client'
-import { logCatch } from '@/lib/debug'
+
 import { roleDashboardPath } from '@/lib/roles'
 
 export default function Login() {
@@ -44,7 +44,8 @@ export default function Login() {
 
       navigate(roleDashboardPath(result.user.role))
     } catch (err: unknown) {
-      logCatch('Login.login', err)
+      // Expected authentication failures are handled below; do not duplicate
+      // the interceptor's (suppressed) logging here.
       const axiosErr = err as {
         response?: {
           data?: {

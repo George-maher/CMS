@@ -40,9 +40,9 @@ class MigrationRollbackTest extends TestCase
     /**
      * The newest migrations, newest first, down to and including
      * 2026_09_13_000002 — the qr_invites stage_id migration whose down() was
-     * broken.
+     * broken. Bump this whenever a migration newer than that one is added.
      */
-    private const ROLLBACK_STEPS = 5;
+    private const ROLLBACK_STEPS = 11;
 
     public function test_tenant_migrations_roll_back_and_re_apply_cleanly(): void
     {
@@ -84,10 +84,14 @@ class MigrationRollbackTest extends TestCase
 
     public function test_composite_tenant_constraints_can_be_dropped_and_recreated(): void
     {
+        // Roll back the newest migration plus every migration layered above the
+        // composite-tenant-constraint migration, so that migration is undone.
+        // Five now: events.stage_id, purpose, servant_assignment,
+        // class_secretary, composite.
         $this->assertSame(
             0,
-            Artisan::call('migrate:rollback', ['--step' => 2, '--force' => true]),
-            'rolling back the two newest migrations must succeed.'
+            Artisan::call('migrate:rollback', ['--step' => 8, '--force' => true]),
+            'rolling back the five newest migrations must succeed.'
         );
 
         $this->assertSame(

@@ -8,7 +8,7 @@ import { getRouteImport } from '@/lib/routeImports'
 import {
   LayoutDashboard, Users, Calendar, MessageSquare,
   ClipboardList, QrCode,
-  BookMarked, Camera, Star, Trophy,
+  Camera, Star, Trophy,
   Church, Moon, Sun, Languages, X, UserX, Layers, Trash2, Clock, User, UserCheck, Sparkles,
 } from 'lucide-react'
 
@@ -24,18 +24,20 @@ const platformNav: NavItem[] = [
   { labelKey: 'nav.deletedChurches', path: '/platform/churches/deleted-history', icon: <Clock className="h-5 w-5" /> },
 ]
 
+/*
+ * General Secretary navigation (`admin` and `assistant_admin`).
+ *
+ * Events, leaderboard, attendance (including attendance contexts), feedback,
+ * daily verse and absent members are intentionally absent: those features are
+ * hidden from this role in the UI (see `@/lib/generalSecretaryAccess`, which
+ * also guards direct URLs). Do not re-add them here without an explicit
+ * product decision.
+ */
 const adminNav: NavItem[] = [
   { labelKey: 'nav.dashboard', path: '/admin', icon: <LayoutDashboard className="h-5 w-5 text-gold-400" /> },
   { labelKey: 'nav.users', path: '/admin/users', icon: <Users className="h-5 w-5 text-gold-400" /> },
   { labelKey: 'nav.structure', path: '/admin/structure', icon: <Layers className="h-5 w-5 text-gold-400" /> },
-  { labelKey: 'nav.events', path: '/admin/events', icon: <Calendar className="h-5 w-5 text-gold-400" /> },
-  { labelKey: 'nav.leaderboard', path: '/admin/leaderboard', icon: <Trophy className="h-5 w-5 text-gold-400" /> },
-  { labelKey: 'nav.attendance', path: '/admin/attendance', icon: <ClipboardList className="h-5 w-5 text-gold-400" /> },
   { labelKey: 'nav.qr', path: '/admin/qr', icon: <QrCode className="h-5 w-5 text-gold-400" /> },
-  { labelKey: 'nav.feedback', path: '/admin/feedback', icon: <MessageSquare className="h-5 w-5 text-gold-400" /> },
-  { labelKey: 'nav.dailyVerse', path: '/admin/verses', icon: <BookMarked className="h-5 w-5 text-gold-400" /> },
-  { labelKey: 'nav.absentMembers', path: '/admin/absent-members', icon: <UserX className="h-5 w-5 text-gold-400" /> },
-  { labelKey: 'nav.attendanceContexts', path: '/admin/attendance-contexts', icon: <Layers className="h-5 w-5 text-gold-400" /> },
   { labelKey: 'nav.passwordResetRequests', path: '/admin/password-reset-requests', icon: <ClipboardList className="h-5 w-5 text-gold-400" /> },
   { labelKey: 'nav.profileUpdateRequests', path: '/admin/profile-update-requests', icon: <UserCheck className="h-5 w-5 text-gold-400" /> },
   { labelKey: 'nav.profile', path: '/admin/profile', icon: <User className="h-5 w-5 text-gold-400" /> },
@@ -45,6 +47,7 @@ const stageNav: NavItem[] = [
   { labelKey: 'nav.dashboard', path: '/stage', icon: <LayoutDashboard className="h-5 w-5 text-gold-400" /> },
   { labelKey: 'nav.structure', path: '/stage/structure', icon: <Layers className="h-5 w-5 text-gold-400" /> },
   { labelKey: 'nav.users', path: '/stage/users', icon: <Users className="h-5 w-5 text-gold-400" /> },
+  { labelKey: 'nav.feedback', path: '/stage/feedback', icon: <MessageSquare className="h-5 w-5 text-gold-400" /> },
   { labelKey: 'nav.events', path: '/stage/events', icon: <Calendar className="h-5 w-5 text-gold-400" /> },
   { labelKey: 'nav.leaderboard', path: '/stage/leaderboard', icon: <Trophy className="h-5 w-5 text-gold-400" /> },
   { labelKey: 'nav.attendance', path: '/stage/attendance', icon: <ClipboardList className="h-5 w-5 text-gold-400" /> },
@@ -99,13 +102,14 @@ export default function Sidebar({ isOpen, onClose }: Props) {
     admin: 'users.roleAdmin',
     assistant_admin: 'users.roleAssistantAdmin',
     stage_admin: 'users.roleStageAdmin',
+    stage_secretary: 'users.roleStageSecretary',
     servant: 'users.roleServant',
     member: 'users.roleMember',
   }
 
   const navItems = user?.role === 'platform_admin' ? platformNav
     : (user?.role === 'admin' || user?.role === 'assistant_admin') ? adminNav
-    : user?.role === 'stage_admin' ? stageNav
+    : user?.role === 'stage_admin' || user?.role === 'stage_secretary' ? stageNav
     : user?.role === 'servant' ? servantNav
     : memberNav
 

@@ -2,8 +2,10 @@ import { fmtDateTime } from '@/lib/dates'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router-dom'
+import { canManageEvents, canManageEventPayments, eventsBasePath } from '@/lib/roles'
 import toast from 'react-hot-toast'
 import Badge from '@/components/common/Badge'
+import ErrorState from '@/components/common/ErrorState'
 import ImageWithFallback from '@/components/common/ImageWithFallback'
 import Modal from '@/components/common/Modal'
 import EventOverviewTab from '@/components/events/EventOverviewTab'
@@ -26,11 +28,12 @@ import {
   reportUrl,
 } from '@/api/eventRegistrations'
 import { getEvent } from '@/api/events'
+import ActivityManagement from '@/pages/ActivityManagement'
 import type { Event, EventDashboardStats } from '@/types'
 import { useAuth } from '@/hooks/useAuth'
 import { logCatch } from '@/lib/debug'
 
-type Tab = 'overview' | 'participants' | 'payments' | 'buses' | 'schedule' | 'checkin' | 'accommodation' | 'requests'
+type Tab = 'overview' | 'participants' | 'payments' | 'buses' | 'schedule' | 'checkin' | 'accommodation' | 'requests' | 'audience'
 
 const tabs: { key: Tab; labelKey: string }[] = [
   { key: 'overview', labelKey: 'eventMgmt.tabOverview' },
@@ -41,6 +44,7 @@ const tabs: { key: Tab; labelKey: string }[] = [
   { key: 'checkin', labelKey: 'eventMgmt.tabCheckIn' },
   { key: 'accommodation', labelKey: 'eventMgmt.tabAccommodation' },
   { key: 'requests', labelKey: 'eventMgmt.tabRequests' },
+  { key: 'audience', labelKey: 'eventMgmt.tabAudience' },
 ]
 
 export default function EventDetail() {
@@ -49,37 +53,65 @@ export default function EventDetail() {
   const { user } = useAuth()
   const params = useParams()
   const eventId = Number(params.id)
+  const isValidId = Number.isInteger(eventId) && eventId > 0
 
   const [event, setEvent] = useState<Event | null>(null)
   const [stats, setStats] = useState<EventDashboardStats | null>(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<'not_found' | 'error' | null>(null)
   const [tab, setTab] = useState<Tab>('overview')
   const [confirmAction, setConfirmAction] = useState<'cancel' | 'complete' | null>(null)
   const [busy, setBusy] = useState(false)
 
   const isTrip = event?.type === 'trip'
   const isConference = event?.type === 'conference'
-  const isAdmin = user?.role === 'admin' || user?.role === 'assistant_admin'
-  const canManage = user?.role === 'admin' || user?.role === 'assistant_admin' || user?.role === 'servant'
+  // The General Secretary has no event functionality at all; stage admins and
+  // servants manage events. Payments stay with the stage-admin tier, matching
+  // the backend `manage_event_payments` permission.
+  const canManage = canManageEvents(user?.role)
+  const canManagePayments = canManageEventPayments(user?.role)
 
-  const fetchAll = useCallback(async () => {
-    if (!Number.isFinite(eventId)) return
+  const fetchEvent = useCallback(async () => {
+    if (!isValidId) {
+      setLoadError('not_found')
+      setLoading(false)
+      return
+    }
     setLoading(true)
+    setLoadError(null)
     try {
-      const [e, s] = await Promise.all([getEvent(eventId), getEventDashboard(eventId)])
+      const e = await getEvent(eventId)
       setEvent(e)
-      setStats(s)
     } catch (err) {
       logCatch('EventDetail.load', err)
-      toast.error(t('common.loading'))
+      const status = (err as { response?: { status?: number } })?.response?.status
+      setLoadError(status === 403 || status === 404 ? 'not_found' : 'error')
+      setEvent(null)
     } finally {
       setLoading(false)
     }
-  }, [eventId, t])
+  }, [eventId, isValidId])
+
+  const fetchStats = useCallback(async () => {
+    if (!isValidId) return
+    try {
+      setStats(await getEventDashboard(eventId))
+    } catch (err) {
+      logCatch('EventDetail.stats', err)
+    }
+  }, [eventId, isValidId])
+
+  const reload = useCallback(async () => {
+    await Promise.all([fetchEvent(), fetchStats()])
+  }, [fetchEvent, fetchStats])
 
   useEffect(() => {
-    void Promise.resolve().then(fetchAll)
-  }, [fetchAll])
+    void fetchEvent()
+  }, [fetchEvent])
+
+  useEffect(() => {
+    void fetchStats()
+  }, [fetchStats])
 
   // Derive the effective tab: schedule only exists for conferences, accommodation only for conference/trip.
   const activeTab: Tab = tab === 'schedule' && !isConference ? 'overview' : tab === 'accommodation' && !event?.has_accommodation ? 'overview' : tab
@@ -89,7 +121,7 @@ export default function EventDetail() {
     try {
       await action()
       toast.success(successMsg)
-      fetchAll()
+      reload()
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
       toast.error(msg || t('eventMgmt.actionFailed'))
@@ -99,7 +131,7 @@ export default function EventDetail() {
     }
   }
 
-  if (loading) {
+  if (loading && !event) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary-400 border-t-transparent" />
@@ -107,8 +139,19 @@ export default function EventDetail() {
     )
   }
 
-  if (!event) {
-    return <p className="py-10 text-center text-sm text-secondary">{t('events.noEvents')}</p>
+  if (loadError || !event) {
+    return (
+      <div className="space-y-4">
+        <ErrorState
+          title={t('events.notFound')}
+          message={t('events.notFoundDescription')}
+          onRetry={loadError === 'error' ? () => void reload() : undefined}
+        />
+        <div className="flex justify-center">
+          <button onClick={() => navigate(`${eventsBasePath(user?.role)}/events`)} className="btn-secondary btn-md">{t('common.back')}</button>
+        </div>
+      </div>
+    )
   }
 
   const status = event.status ?? 'draft'
@@ -133,7 +176,7 @@ export default function EventDetail() {
             </p>
           </div>
         </div>
-        <button onClick={() => navigate(-1)} className="btn-secondary btn-md shrink-0 self-start">{t('common.back')}</button>
+        <button onClick={() => navigate(`${eventsBasePath(user?.role)}/events`)} className="btn-secondary btn-md shrink-0 self-start">{t('common.back')}</button>
       </div>
 
       {/* Quick actions */}
@@ -164,7 +207,7 @@ export default function EventDetail() {
               {t('eventMgmt.completeEvent')}
             </button>
           ) : null}
-          {isAdmin ? (
+          {canManage ? (
             <button
               disabled={busy}
               onClick={() =>
@@ -185,12 +228,16 @@ export default function EventDetail() {
       <div className="overflow-x-auto -mx-1 px-1">
         <nav className="flex gap-1 border-b border-border pb-px">
           {tabs
+            // Booking/registration surfaces are only relevant for Trip and Conference.
+            // Meetings (and Seminars, if introduced) use audience tracking only.
+            .filter((tb) => (tb.key === 'participants' ? (isTrip || isConference) : true))
             .filter((tb) => (tb.key === 'buses' ? isTrip : true))
             .filter((tb) => (tb.key === 'schedule' ? isConference : true))
-            // Payments endpoint requires manage_event_payments (admin-only).
-            .filter((tb) => (tb.key === 'payments' ? isAdmin : true))
+            // Payments endpoint requires manage_event_payments (stage-admin tier).
+            .filter((tb) => (tb.key === 'payments' ? (canManagePayments && (isTrip || isConference)) : true))
             .filter((tb) => (tb.key === 'accommodation' ? event?.has_accommodation : true))
             .filter((tb) => (tb.key === 'requests' ? event?.has_accommodation : true))
+            .filter((tb) => (tb.key === 'audience' ? canManage : true))
             .map((tb) => (
               <button
                 key={tb.key}
@@ -214,6 +261,7 @@ export default function EventDetail() {
       {activeTab === 'checkin' ? <EventCheckInTab eventId={eventId} /> : null}
       {activeTab === 'accommodation' && event?.has_accommodation ? <EventAccommodationTab eventId={eventId} /> : null}
       {activeTab === 'requests' && event?.has_accommodation ? <EventReservationRequestsTab eventId={eventId} /> : null}
+{activeTab === 'audience' ? <ActivityManagement eventId={eventId} /> : null}
 
       {/* Reports */}
       {canManage ? (
@@ -226,7 +274,7 @@ export default function EventDetail() {
             <a href={reportUrl(eventId, 'attendance')} className="btn-secondary btn-sm" target="_blank" rel="noreferrer">
               {t('eventMgmt.attendanceReport')}
             </a>
-            {isAdmin ? (
+            {canManagePayments ? (
               <a href={reportUrl(eventId, 'financial')} className="btn-secondary btn-sm" target="_blank" rel="noreferrer">
                 {t('eventMgmt.financialReport')}
               </a>

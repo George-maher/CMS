@@ -8,6 +8,7 @@ enum UserRole: string
     case Admin = 'admin';
     case AssistantAdmin = 'assistant_admin';
     case StageAdmin = 'stage_admin';
+    case StageSecretary = 'stage_secretary';
     case Servant = 'servant';
     case Member = 'member';
 
@@ -18,6 +19,7 @@ enum UserRole: string
             self::Admin => 'Church Admin',
             self::AssistantAdmin => 'Assistant Admin',
             self::StageAdmin => 'Stage Admin',
+            self::StageSecretary => 'Stage Secretary',
             self::Servant => 'Servant',
             self::Member => 'Member',
         };

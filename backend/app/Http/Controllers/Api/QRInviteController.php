@@ -14,6 +14,7 @@ use App\Models\AttendanceContext;
 use App\Models\Classe;
 use App\Models\QRInvite;
 use App\Models\Scopes\ChurchScope;
+use App\Models\Stage;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\JsonResponse;
@@ -45,26 +46,91 @@ class QRInviteController extends Controller
         /** @var array<string, mixed> $data */
         $data = $request->validated();
 
-        if (! $user->isAdmin() && ! $user->isPlatformAdmin()) {
-            // The stage is derived server-side from the authenticated user's
-            // scope. Any client-supplied stage_id is ignored for stage-scoped
-            // roles, and the class (if any) must belong to that scope as well.
-            /** @var int|null $stageId */
-            $stageId = $this->scopeResolver->userStageId($user);
-            if ($stageId === null) {
+        if ($user->isAdminOrAssistantAdmin()) {
+            // General Secretary: servant registration only, scoped to their own
+            // church and never class-bound. Selecting a stage makes the invitee
+            // a Stage Admin for exactly that stage; leaving it empty creates an
+            // ordinary servant. Both are derived server-side by the service.
+            if ($type !== QRInviteType::AdminToServantInvite) {
                 throw ValidationException::withMessages([
-                    'stage_id' => [__('invite.stage_required')],
+                    'type' => [__('invite.general_secretary_servant_only')],
                 ]);
             }
-            $data['stage_id'] = $stageId;
 
-            /** @var int|null $classId */
-            $classId = isset($data['class_id']) && is_numeric($data['class_id']) ? (int) $data['class_id'] : null;
-            if ($classId !== null) {
-                $allowedClasses = $this->scopeResolver->allowedClassIds($user);
-                if ($allowedClasses === null || ! in_array($classId, $allowedClasses, true)) {
+            if (isset($data['class_id'])) {
+                throw ValidationException::withMessages([
+                    'class_id' => [__('invite.general_secretary_no_class')],
+                ]);
+            }
+
+            if ($user->church_id === null) {
+                throw ValidationException::withMessages([
+                    'church_id' => [__('invite.church_required')],
+                ]);
+            }
+
+            // Tenant, purpose and assignment mode are server-derived; never
+            // trusted from the client. `validated()` cannot contain these (they
+            // are prohibited) but assigning them explicitly keeps the invariant
+            // independent of the FormRequest. The service derives the purpose
+            // from whether a stage was selected.
+            $data['church_id'] = (int) $user->church_id;
+            $data['class_id'] = null;
+
+            /** @var int|null $stageId */
+            $stageId = isset($data['stage_id']) && is_numeric($data['stage_id']) ? (int) $data['stage_id'] : null;
+            if ($stageId !== null) {
+                /** @var Stage|null $stage */
+                $stage = Stage::withoutGlobalScope(ChurchScope::class)
+                    ->where('id', $stageId)
+                    ->where('church_id', $user->church_id)
+                    ->first();
+
+                if ($stage === null) {
                     throw ValidationException::withMessages([
-                        'class_id' => [__('invite.class_stage_mismatch')],
+                        'stage_id' => [__('invite.stage_mismatch')],
+                    ]);
+                }
+
+                $stageId = (int) $stage->id;
+            }
+            $data['stage_id'] = $stageId;
+        } else {
+            if (! $user->isPlatformAdmin()) {
+                // The stage is derived server-side from the authenticated user's
+                // scope. Any client-supplied stage_id is ignored for stage-scoped
+                // roles, and the class (if any) must belong to that scope as well.
+                /** @var int|null $stageId */
+                $stageId = $this->scopeResolver->userStageId($user);
+                if ($stageId === null) {
+                    throw ValidationException::withMessages([
+                        'stage_id' => [__('invite.stage_required')],
+                    ]);
+                }
+                $data['stage_id'] = $stageId;
+
+                /** @var int|null $classId */
+                $classId = isset($data['class_id']) && is_numeric($data['class_id']) ? (int) $data['class_id'] : null;
+                if ($classId !== null) {
+                    $allowedClasses = $this->scopeResolver->allowedClassIds($user);
+                    if ($allowedClasses === null || ! in_array($classId, $allowedClasses, true)) {
+                        throw ValidationException::withMessages([
+                            'class_id' => [__('invite.class_stage_mismatch')],
+                        ]);
+                    }
+                }
+            }
+
+            // Every non-General-Secretary servant invitation must name the exact
+            // class the servant will be assigned to. The FormRequest enforces
+            // this too; this guard keeps the rule true for any caller that
+            // bypasses it.
+            if ($type === QRInviteType::AdminToServantInvite) {
+                /** @var int|null $servantClassId */
+                $servantClassId = isset($data['class_id']) && is_numeric($data['class_id']) ? (int) $data['class_id'] : null;
+                if ($servantClassId === null) {
+                    throw ValidationException::withMessages([
+                        'class_id' => [__('invite.class_required')],
                     ]);
                 }
             }
@@ -101,14 +167,67 @@ class QRInviteController extends Controller
             'stage' => $unscope,
             'classe' => $unscope,
             'classe.stage' => $unscope,
+            'church' => $unscope,
         ]);
+        // A bound class means the invitee has nothing to choose. Only the
+        // legacy member flow without a class may receive a candidate list.
+        $includeClasses = $invite->type === QRInviteType::ServantToMemberInvite && $invite->class_id === null;
         $classesQuery = Classe::withoutGlobalScope(ChurchScope::class)
             ->where('church_id', $invite->church_id);
         if ($invite->stage_id !== null) {
             // Only classes inside the invitation's stage are selectable.
             $classesQuery->where('stage_id', $invite->stage_id);
         }
-        $classes = $classesQuery->orderBy('name')->get(['id', 'name']);
+        $classes = $includeClasses
+            ? $classesQuery->orderBy('name')->get(['id', 'name', 'stage_id'])
+            : collect();
+
+        // Church-scoped stage list for the dependent stage/class picker. The
+        // token authorizes it; the register endpoint re-validates every value.
+        $stages = ($includeClasses && $invite->church_id !== null)
+            ? Stage::withoutGlobalScope(ChurchScope::class)
+                ->where('church_id', $invite->church_id)
+                ->orderBy('name')
+                ->get(['id', 'name'])
+            : collect();
+
+        $classErrorCode = null;
+        $role = null;
+
+        // Role integrity is part of invite validity: a Stage Admin invitation
+        // whose stage, assignment marker, single-use flag or live creator no
+        // longer holds must not be offered to the invitee. Attendance QRs are
+        // not onboarding invites and have no target role, so they skip this.
+        if ($invite->type->isInvite()) {
+            try {
+                $role = $this->qrInviteService->resolveInviteRole($invite);
+            } catch (ValidationException $e) {
+                $classErrorCode = $invite->isStageAdminRegistration() && $invite->stage_id === null
+                    ? 'stage_invalid'
+                    : 'role_invalid';
+            }
+        }
+
+        if ($classErrorCode === null && $invite->requiresClass() && $invite->class_id === null) {
+            // Legacy classless servant invites are ambiguous and must never be
+            // silently treated as stage invitations.
+            $classErrorCode = 'class_required';
+        } elseif ($classErrorCode === null && $invite->class_id !== null && (
+            $invite->classe === null
+            || (int) $invite->classe->church_id !== (int) $invite->church_id
+            || ($invite->stage_id !== null && (int) $invite->classe->stage_id !== (int) $invite->stage_id)
+            || $invite->isStageAssignedServantInvite()
+        )) {
+            $classErrorCode = 'class_invalid';
+        }
+
+        // A stage carried by the invitation must belong to the invitation's own
+        // church. This is a data-integrity guard, not a client-trusted value.
+        if ($classErrorCode === null && $invite->stage_id !== null) {
+            if ($invite->stage === null || (int) $invite->stage->church_id !== (int) $invite->church_id) {
+                $classErrorCode = 'stage_invalid';
+            }
+        }
 
         // Resolve the attendance context explicitly, bound to the invite's
         // church: a foreign-church context id (data anomaly) resolves to null.
@@ -122,12 +241,21 @@ class QRInviteController extends Controller
         $invite->setRelation('attendanceContext', $attendanceContext);
 
         $data = [
-            'valid' => $result['valid'],
+            'valid' => $result['valid'] && $classErrorCode === null,
             'type' => $result['type']->value,
+            'purpose' => $invite->purpose?->value,
+            'role' => $role?->value,
+            'role_label' => $role?->label(),
             'invite' => new QRInviteResource($invite),
+            'church_id' => $invite->church_id,
+            'church_name' => $invite->church?->name,
+            'class_id' => $invite->class_id,
+            'class_name' => $invite->classe?->name,
+            'error_code' => $classErrorCode,
             'stage_id' => $invite->stage_id,
             'stage_name' => $invite->stage?->name,
             'classes' => $classes->toArray(),
+            'stages' => $stages->toArray(),
             'attendance_context_id' => $attendanceContext?->id,
             'attendance_context' => $attendanceContext ? [
                 'id' => $attendanceContext->id,
@@ -149,7 +277,7 @@ class QRInviteController extends Controller
 
     public function details(string $token): JsonResponse
     {
-        /** @var array{valid: bool, invite: QRInvite, type: QRInviteType, type_label: string, role: UserRole|null, role_label: string|null, creator_name: string|null, creator_class_id: int|null, creator_class_name: string|null, class_id: int|null, class_name: string|null, stage_id: int|null, stage_name: string|null, classes: array<int, array<string, mixed>>, expires_at: mixed, is_expired: bool, is_used: bool, is_revoked: bool} $result */
+        /** @var array{valid: bool, invite: QRInvite, type: QRInviteType, type_label: string, purpose: string|null, role: UserRole|null, role_label: string|null, creator_name: string|null, creator_class_id: int|null, creator_class_name: string|null, class_id: int|null, class_name: string|null, stage_id: int|null, stage_name: string|null, classes: array<int, array<string, mixed>>, stages: array<int, array<string, mixed>>, error_code: string|null, error_message: string|null, expires_at: mixed, is_expired: bool, is_used: bool, is_revoked: bool} $result */
         $result = $this->qrInviteService->getInviteDetails($token);
 
         /** @var QRInvite $invite */
@@ -160,16 +288,22 @@ class QRInviteController extends Controller
                 'valid' => $result['valid'],
                 'type' => $result['type']->value,
                 'type_label' => $result['type_label'],
+                'purpose' => $result['purpose'] ?? null,
                 'role' => $result['role']?->value,
                 'role_label' => $result['role_label'] ?? null,
                 'creator_name' => $result['creator_name'] ?? null,
                 'creator_class_id' => $result['creator_class_id'] ?? null,
                 'creator_class_name' => $result['creator_class_name'] ?? null,
+                'church_id' => $result['church_id'] ?? null,
+                'church_name' => $result['church_name'] ?? null,
                 'class_id' => $result['class_id'] ?? null,
                 'class_name' => $result['class_name'] ?? null,
+                'error_code' => $result['error_code'] ?? null,
+                'error_message' => $result['error_message'] ?? null,
                 'stage_id' => $result['stage_id'],
                 'stage_name' => $result['stage_name'],
                 'classes' => $result['classes'] ?? [],
+                'stages' => $result['stages'] ?? [],
                 'expires_at' => $result['expires_at'] ?? null,
                 'is_expired' => $result['is_expired'] ?? false,
                 'is_used' => $result['is_used'] ?? false,
@@ -193,14 +327,12 @@ class QRInviteController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
-        $classId = $request->integer('class_id') ?: null;
         /** @var int $userId */
         $userId = (int) $user->id;
         /** @var array{message: string, user: User, role: UserRole} $result */
         $result = $this->qrInviteService->acceptInvite(
             token: $token,
             userId: $userId,
-            classId: $classId,
         );
 
         return response()->json([
@@ -322,6 +454,11 @@ class QRInviteController extends Controller
      */
     private function allowedInviteTypesFor(User $user): array
     {
+        if ($user->isAdminOrAssistantAdmin()) {
+            // The General Secretary may only generate servant registration QRs.
+            return [QRInviteType::AdminToServantInvite->value];
+        }
+
         if ($user->isStageAdmin()) {
             return [
                 QRInviteType::AdminToServantInvite->value,
@@ -346,6 +483,10 @@ class QRInviteController extends Controller
 
     private function inviteTypeRestrictionMessage(User $user): string
     {
+        if ($user->isAdminOrAssistantAdmin()) {
+            return __('invite.general_secretary_servant_only');
+        }
+
         if ($user->isStageAdmin()) {
             return 'Stage admins can only create member, servant, or attendance invitations within their stage.';
         }

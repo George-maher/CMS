@@ -20,9 +20,11 @@ return [
 
     'allowed_methods' => ['*'],
 
-    'allowed_origins' => array_filter(array_map('trim', explode(',', (string) env(
-        'CORS_ALLOWED_ORIGINS',
-        env('FRONTEND_URL', 'http://localhost:3000')
+    // Fall back through CORS_ALLOWED_ORIGINS -> FRONTEND_URL -> localhost so a
+    // missing variable never silently yields an empty allow-list. `?:` guards
+    // against an explicitly empty string (env() returns '' rather than null).
+    'allowed_origins' => array_filter(array_map('trim', explode(',', (string) (
+        env('CORS_ALLOWED_ORIGINS') ?: env('FRONTEND_URL') ?: 'http://localhost:3000'
     )))),
 
     'allowed_origins_patterns' => [],

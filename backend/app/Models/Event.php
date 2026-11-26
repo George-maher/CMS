@@ -44,6 +44,8 @@ use Illuminate\Support\Carbon;
  * @property bool $is_all_classes
  * @property int|null $class_year_id
  * @property int|null $church_id
+ * @property int|null $stage_id
+ * @property-read Stage|null $stage
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read User|null $creator
@@ -95,6 +97,7 @@ class Event extends Model
         'is_all_classes',
         'class_year_id',
         'church_id',
+        'stage_id',
     ];
 
     protected function casts(): array
@@ -127,6 +130,20 @@ class Event extends Model
         return $this->belongsTo(Classe::class, 'class_year_id');
     }
 
+    /**
+     * The stage that owns this event.
+     *
+     * NULL means a legacy event created before stage ownership existed. It is
+     * never inferred from class targets: stage-scoped actors must not be able
+     * to claim an event by retargeting a class.
+     *
+     * @return BelongsTo<Stage, $this>
+     */
+    public function stage(): BelongsTo
+    {
+        return $this->belongsTo(Stage::class, 'stage_id');
+    }
+
     /** @return HasMany<EventTarget, $this> */
     public function targets(): HasMany
     {
@@ -137,6 +154,12 @@ class Event extends Model
     public function views(): HasMany
     {
         return $this->hasMany(EventView::class);
+    }
+
+    /** @return HasMany<EventReaction, $this> */
+    public function reactions(): HasMany
+    {
+        return $this->hasMany(EventReaction::class);
     }
 
     /** @return HasMany<EventSession, $this> */

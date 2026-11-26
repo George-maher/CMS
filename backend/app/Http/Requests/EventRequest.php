@@ -41,6 +41,19 @@ class EventRequest extends FormRequest
             'target_class_ids' => ['sometimes', 'array'],
             'target_class_ids.*' => ['integer', 'exists:classes,id'],
 
+            // Audience selector used by stage-scoped actors (Servants).
+            // `own`   → the classes the actor is explicitly responsible for.
+            // `stage` → every class of the actor's authorized stage, resolved
+            //           server-side; any client-supplied class ids are ignored
+            //           in that mode so a request cannot widen the audience.
+            'audience_scope' => ['sometimes', Rule::in(['own', 'stage'])],
+
+            // Tenant and stage ownership are derived from the authenticated
+            // actor's authorized assignment. Both keys are rejected outright so
+            // a manipulated request cannot widen or relocate an event.
+            'church_id' => ['prohibited'],
+            'stage_id' => ['prohibited'],
+
             // Conference-specific
             'theme' => ['nullable', 'string', 'max:255'],
             'target_age_group' => ['nullable', 'string', 'max:100'],
@@ -141,21 +154,42 @@ class EventRequest extends FormRequest
             if (! $value instanceof UploadedFile) {
                 return;
             }
-            $ext = strtolower($value->getClientOriginalExtension());
-            $allowed = ['jpg', 'jpeg', 'jpe', 'png', 'gif', 'webp', 'avif'];
-            if (! in_array($ext, $allowed, true)) {
-                $fail("The {$attribute} must be a file of type: jpeg, png, jpg, gif, webp.");
+
+            /** @var array<string, string> $imageTypes */
+            $imageTypes = config('supabase-storage.image_types', [
+                'image/jpeg' => 'jpg',
+                'image/png' => 'png',
+                'image/gif' => 'gif',
+                'image/webp' => 'webp',
+            ]);
+
+            // The extension is only a fast, friendly pre-check. The content
+            // MIME type below is the authoritative gate, and it is the same
+            // list the storage drivers enforce, so an accepted upload can
+            // never be rejected later with a 500.
+            $allowedExtensions = array_values(array_unique(array_merge(array_values($imageTypes), ['jpeg', 'jpe'])));
+            $extension = strtolower($value->getClientOriginalExtension());
+
+            // Use the translated field label in the message; falling back to
+            // the raw attribute name keeps the message readable if a locale
+            // has no `validation.attributes.*` entry for it.
+            $labelKey = 'validation.attributes.'.$attribute;
+            $label = __($labelKey);
+            if (! is_string($label) || $label === $labelKey) {
+                $label = $attribute;
             }
-            $allowedMimes = [
-                'image/jpeg',
-                'image/png',
-                'image/gif',
-                'image/webp',
-                'image/avif',
-            ];
-            $mime = $value->getMimeType();
-            if (! in_array($mime, $allowedMimes, true)) {
-                $fail("The {$attribute} has an invalid file type.");
+
+            if (! in_array($extension, $allowedExtensions, true)) {
+                $fail(__('validation.image_extension', [
+                    'attribute' => $label,
+                    'formats' => implode(', ', $allowedExtensions),
+                ]));
+
+                return;
+            }
+
+            if (! in_array((string) $value->getMimeType(), array_keys($imageTypes), true)) {
+                $fail(__('validation.image_mime', ['attribute' => $label]));
             }
         };
     }

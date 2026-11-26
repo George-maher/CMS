@@ -7,8 +7,10 @@ use App\Enums\EventType;
 use App\Enums\RegistrationStatus;
 use App\Enums\UserRole;
 use App\Models\Church;
+use App\Models\Classe;
 use App\Models\Event;
 use App\Models\Permission;
+use App\Models\Stage;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -28,14 +30,58 @@ class ResponsibleServantFlowTest extends TestCase
         parent::setUp();
         $this->seed(PermissionSeeder::class);
         Permission::clearCache();
+
+        // Events now carry an explicit owning stage; the helper keeps these
+        // pre-existing scenarios stage-scoped instead of bypassing the gate.
+        Event::creating(function (Event $event): void {
+            if ($event->stage_id !== null || $event->church_id === null) {
+                return;
+            }
+
+            $stage = Stage::query()->where('church_id', $event->church_id)->first()
+                ?? Stage::factory()->create(['church_id' => $event->church_id]);
+
+            $event->stage_id = $stage->id;
+        });
     }
 
+    private function stageFor(Church $church): Stage
+    {
+        return Stage::query()->where('church_id', $church->id)->first()
+            ?? Stage::factory()->create(['church_id' => $church->id]);
+    }
+
+    private function classeFor(Church $church): Classe
+    {
+        return Classe::query()->where('church_id', $church->id)->first()
+            ?? Classe::factory()->create([
+                'church_id' => $church->id,
+                'stage_id' => $this->stageFor($church)->id,
+            ]);
+    }
+
+    /**
+     * The General Secretary is excluded from event management, so an "admin"
+     * actor in this flow is a Stage Admin assigned to the church's stage.
+     */
     private function makeUser(Church $church, UserRole $role): User
     {
-        return User::factory()->create([
-            'role' => $role,
-            'church_id' => $church->id,
-        ]);
+        $attributes = ['role' => $role, 'church_id' => $church->id];
+
+        if ($role === UserRole::Admin || $role === UserRole::AssistantAdmin) {
+            $attributes['role'] = UserRole::StageAdmin;
+            $role = UserRole::StageAdmin;
+        }
+
+        if ($role === UserRole::StageAdmin || $role === UserRole::Servant) {
+            $attributes['stage_id'] = $this->stageFor($church)->id;
+        }
+
+        if ($role === UserRole::Servant || $role === UserRole::Member) {
+            $attributes['class_id'] = $this->classeFor($church)->id;
+        }
+
+        return User::factory()->create($attributes);
     }
 
     private function actAs(User $user): self
@@ -116,7 +162,7 @@ class ResponsibleServantFlowTest extends TestCase
         ]);
     }
 
-    public function test_admin_cannot_assign_a_servant_from_another_church(): void
+    public function test_stage_admin_cannot_assign_a_servant_from_another_church(): void
     {
         $churchA = Church::factory()->create();
         $admin = $this->makeUser($churchA, UserRole::Admin);

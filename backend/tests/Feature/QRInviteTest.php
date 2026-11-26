@@ -65,9 +65,10 @@ class QRInviteTest extends TestCase
             ]);
     }
 
-    public function test_admin_can_create_servant_invite(): void
+    public function test_general_secretary_creates_stage_admin_invite(): void
     {
         $church = Church::factory()->create();
+        $stage = Stage::factory()->forChurch($church)->create();
         $admin = User::factory()->create([
             'role' => UserRole::Admin,
             'church_id' => $church->id,
@@ -77,12 +78,41 @@ class QRInviteTest extends TestCase
         $response = $this->withHeader('Authorization', "Bearer $token")
             ->postJson('/api/v1/qr/invites', [
                 'type' => QRInviteType::AdminToServantInvite->value,
+                'stage_id' => $stage->id,
             ]);
 
         $response->assertStatus(201)
             ->assertJsonStructure([
                 'data' => ['invite' => ['id', 'type', 'url'], 'url'],
-            ]);
+            ])
+            ->assertJsonPath('data.invite.stage.id', $stage->id)
+            ->assertJsonPath('data.invite.servant_assignment', 'stage')
+            ->assertJsonPath('data.invite.purpose', 'stage_admin_registration')
+            ->assertJsonPath('data.invite.target_role', 'stage_admin')
+            ->assertJsonPath('data.invite.max_uses', 1)
+            ->assertJsonMissingPath('data.invite.classe');
+    }
+
+    public function test_general_secretary_cannot_create_servant_invite_with_a_class(): void
+    {
+        $church = Church::factory()->create();
+        $stage = Stage::factory()->forChurch($church)->create();
+        $classe = Classe::factory()->forChurch($church)->state(['stage_id' => $stage->id])->create();
+        $admin = User::factory()->create([
+            'role' => UserRole::Admin,
+            'church_id' => $church->id,
+        ]);
+        $token = $admin->createToken('test', [$admin->role->value])->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer $token")
+            ->postJson('/api/v1/qr/invites', [
+                'type' => QRInviteType::AdminToServantInvite->value,
+                'class_id' => $classe->id,
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('class_id');
+
+        $this->assertDatabaseCount('qr_invites', 0);
     }
 
     public function test_servant_cannot_create_servant_invite(): void
@@ -155,14 +185,12 @@ class QRInviteTest extends TestCase
     public function test_create_invite_with_different_request_ids_creates_separate_records(): void
     {
         $church = Church::factory()->create();
-        $admin = User::factory()->create([
-            'role' => UserRole::Admin,
-            'church_id' => $church->id,
-            'application_status' => 'approved',
-        ]);
-        $token = $admin->createToken('test', [$admin->role->value])->plainTextToken;
+        $servant = $this->stagedServantFor($church);
+        $token = $servant->createToken('test', [$servant->role->value])->plainTextToken;
 
-        $payload = ['type' => QRInviteType::AdminToServantInvite->value];
+        $payload = [
+            'type' => QRInviteType::ServantToMemberInvite->value,
+        ];
 
         $first = $this->withHeader('Authorization', "Bearer $token")
             ->postJson('/api/v1/qr/invites', $payload + ['client_request_id' => 'key-one-'.Str::random(20)]);
@@ -203,6 +231,7 @@ class QRInviteTest extends TestCase
         Carbon::setTestNow(Carbon::parse('2026-09-23 12:00:00'));
 
         $church = Church::factory()->create();
+        $stage = Stage::factory()->forChurch($church)->create();
         $admin = User::factory()->create([
             'role' => UserRole::Admin,
             'church_id' => $church->id,
@@ -212,6 +241,7 @@ class QRInviteTest extends TestCase
 
         $created = $this->withToken($authToken)->postJson('/api/v1/qr/invites', [
             'type' => QRInviteType::AdminToServantInvite->value,
+            'stage_id' => $stage->id,
         ])->assertCreated();
 
         $inviteId = $created->json('data.invite.id');
@@ -340,6 +370,77 @@ class QRInviteTest extends TestCase
             ->assertJsonPath('data.stage_name', $stage->name)
             ->assertJsonPath('data.attendance_context.id', $context->id);
 
-        $this->assertNotEmpty($response->json('data.classes'));
+        // An attendance QR is not an onboarding invite, so no class picker is
+        // ever exposed for it.
+        $this->assertSame([], $response->json('data.classes'));
+    }
+
+    public function test_public_qr_validate_lists_classes_only_for_classless_member_invites(): void
+    {
+        $church = Church::factory()->create();
+        $stage = Stage::factory()->forChurch($church)->create();
+        $classe = Classe::factory()->forChurch($church)->state(['stage_id' => $stage->id])->create();
+        $admin = User::factory()->create([
+            'role' => UserRole::Admin,
+            'church_id' => $church->id,
+            'application_status' => 'approved',
+        ]);
+
+        $invite = QRInvite::create([
+            'type' => QRInviteType::ServantToMemberInvite,
+            'token' => Str::random(64),
+            'created_by' => $admin->id,
+            'church_id' => $church->id,
+            'stage_id' => $stage->id,
+            'expires_at' => now()->addHours(4),
+            'is_single_use' => true,
+            'max_uses' => 1,
+            'use_count' => 0,
+        ]);
+
+        $response = $this->getJson('/api/v1/qr/validate/'.$invite->token);
+
+        $response->assertOk()
+            ->assertJsonPath('data.valid', true)
+            ->assertJsonPath('data.church_id', $church->id);
+
+        $classes = $response->json('data.classes');
+        $this->assertNotEmpty($classes, 'A classless member invite must offer the eligible classes.');
+        $this->assertSame($classe->id, $classes[0]['id']);
+    }
+
+    public function test_public_qr_validate_rejects_legacy_classless_servant_invite(): void
+    {
+        $church = Church::factory()->create();
+        $stage = Stage::factory()->forChurch($church)->create();
+        $classe = Classe::factory()->forChurch($church)->state(['stage_id' => $stage->id])->create();
+        $admin = User::factory()->create([
+            'role' => UserRole::Admin,
+            'church_id' => $church->id,
+            'application_status' => 'approved',
+        ]);
+
+        // Simulate legacy data written before class binding became mandatory.
+        $invite = QRInvite::create([
+            'type' => QRInviteType::AdminToServantInvite,
+            'token' => Str::random(64),
+            'created_by' => $admin->id,
+            'church_id' => $church->id,
+            'stage_id' => $stage->id,
+            'expires_at' => now()->addHours(4),
+            'is_single_use' => true,
+            'max_uses' => 1,
+            'use_count' => 0,
+        ]);
+
+        $response = $this->getJson('/api/v1/qr/validate/'.$invite->token);
+
+        $response->assertOk()
+            ->assertJsonPath('data.valid', false)
+            ->assertJsonPath('data.error_code', 'class_required');
+
+        // Never guess a class for an invite that does not name one.
+        $this->assertSame([], $response->json('data.classes'));
+        $this->assertNotNull($classe->id);
     }
 }

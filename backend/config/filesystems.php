@@ -1,5 +1,24 @@
 <?php
 
+/*
+|--------------------------------------------------------------------------
+| Public media base
+|--------------------------------------------------------------------------
+|
+| Every locally stored file (event images, avatars, ID scans, …) is served
+| from this application at `<base>/storage/<key>`. The base MUST be the
+| public origin the browser uses to reach this backend; a placeholder value
+| here makes every stored image resolve to a host that does not exist, which
+| the browser reports as a broken image.
+|
+| `MEDIA_URL` exists so a deployment can point media at a different origin
+| (CDN, object storage, dedicated media host) without changing `APP_URL`,
+| which also drives signed URLs, redirects and notifications.
+|
+*/
+
+$mediaBase = rtrim((string) (env('MEDIA_URL') ?: env('APP_URL', 'http://localhost')), '/');
+
 return [
 
     /*
@@ -33,7 +52,7 @@ return [
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
-            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',
+            'url' => $mediaBase.'/storage',
             'visibility' => 'public',
             'throw' => false,
             'report' => false,
@@ -52,7 +71,7 @@ return [
         'local_uploads' => [
             'driver' => 'local',
             'root' => storage_path('app/public/uploads'),
-            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage/uploads',
+            'url' => $mediaBase.'/storage/uploads',
             'visibility' => 'public',
             'throw' => false,
             'report' => false,

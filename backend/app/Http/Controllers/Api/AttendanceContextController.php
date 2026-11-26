@@ -39,11 +39,9 @@ class AttendanceContextController extends Controller
     {
         $this->authorize('create', AttendanceContext::class);
 
-        /** @var User $user */
-        $user = $request->user();
         $result = $this->contextService->create(
             data: $request->validated(),
-            creatorId: $user->id,
+            creatorId: $request->user()->id,
         );
 
         return response()->json([

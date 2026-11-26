@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Contracts\EventReservationServiceInterface;
 use App\Contracts\NotificationServiceInterface;
 use App\Enums\RegistrationStatus;
-use App\Enums\UserRole;
 use App\Models\Event;
 use App\Models\EventRegistration;
 use App\Models\User;
@@ -151,13 +150,18 @@ class EventReservationService implements EventReservationServiceInterface
             ]);
         }
 
-        // Must be admin, assistant admin, or the responsible servant
-        $isAdmin = in_array($user->role, [UserRole::Admin, UserRole::AssistantAdmin], true);
+        // Must be the stage admin of the event's stage, or the responsible
+        // servant. The General Secretary no longer manages events at all, so
+        // `admin`/`assistant_admin` are deliberately absent here; stage access
+        // itself is already enforced by the `event.scope` middleware.
+        $isStageAdmin = $user->isStageAdmin()
+            && $event->stage_id !== null
+            && (int) $event->stage_id === (int) $user->stage_id;
         $isResponsibleServant = $event->responsible_servant_id === $user->id;
 
-        if (! $isAdmin && ! $isResponsibleServant) {
+        if (! $isStageAdmin && ! $isResponsibleServant) {
             throw ValidationException::withMessages([
-                'authorization' => ['Only the responsible servant or an admin can manage reservations.'],
+                'authorization' => ['Only the responsible servant or the stage admin can manage reservations.'],
             ]);
         }
 

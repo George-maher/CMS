@@ -14,7 +14,7 @@ interface AuthContextType {
   isLoading: boolean
   login: (payload: LoginPayload) => Promise<AuthResult>
   platformLogin: (payload: LoginPayload) => Promise<AuthResult>
-  register: (payload: RegisterPayload) => Promise<void>
+  register: (payload: RegisterPayload) => Promise<User>
   logout: () => Promise<void>
   refreshUser: () => Promise<void>
 }
@@ -143,8 +143,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return result
   }
 
-  const register = async (payload: RegisterPayload): Promise<void> => {
-    await authApi.register(payload)
+  const register = async (payload: RegisterPayload): Promise<User> => {
+    // The backend resolves the role, church, stage and class from the validated
+    // invitation. We return the created user so the success screen can show the
+    // role/stage actually granted instead of guessing from the invite type.
+    const result = await authApi.register(payload)
+    return result.user
   }
 
   const logout = async () => {

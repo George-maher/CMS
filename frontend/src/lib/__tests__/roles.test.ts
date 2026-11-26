@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { roleBadgeVariant, roleDashboardPath, roleTranslationKey } from '@/lib/roles'
+import {
+  canManageStages,
+  canManageStructure,
+  roleBadgeVariant,
+  roleDashboardPath,
+  roleTranslationKey,
+} from '@/lib/roles'
 import arabic from '@/i18n/ar.json'
 import type { UserRole } from '@/types'
 
@@ -75,5 +81,26 @@ describe('Arabic administrative role labels', () => {
   it('uses the agreed Stage Admin title', () => {
     expect(roleTranslationKey('stage_admin')).toBe('users.roleStageAdmin')
     expect(arabic.users.roleStageAdmin).toBe('أمين المرحلة')
+  })
+})
+
+describe('structure permissions', () => {
+  it('lets the admin tier manage every structure record', () => {
+    for (const role of ['admin', 'assistant_admin'] as const) {
+      expect(canManageStages(role)).toBe(true)
+      expect(canManageStructure(role)).toBe(true)
+    }
+  })
+
+  it('lets a Stage Admin manage classes but never stages', () => {
+    expect(canManageStages('stage_admin')).toBe(false)
+    expect(canManageStructure('stage_admin')).toBe(true)
+  })
+
+  it('denies structure and stage management to non-administrative roles', () => {
+    for (const role of ['platform_admin', 'servant', 'member', null, undefined, 'unknown'] as const) {
+      expect(canManageStages(role)).toBe(false)
+      expect(canManageStructure(role)).toBe(false)
+    }
   })
 })

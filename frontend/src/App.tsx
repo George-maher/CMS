@@ -91,6 +91,9 @@ function RoutePrefetcher() {
 
   useEffect(() => {
     if (!user) return
+    // Pending/rejected applicants must not trigger dashboard prefetch or
+    // protected data preheating — their approval status blocks those requests.
+    if (user.application_status === 'pending' || user.application_status === 'rejected') return
 
     const routesByRole = {
       admin: [
@@ -98,12 +101,10 @@ function RoutePrefetcher() {
         { importFn: () => import('@/pages/admin/Users'), key: 'admin-users' },
         { importFn: () => import('@/pages/admin/PasswordResetRequests'), key: 'admin-password-reset' },
         { importFn: () => import('@/pages/servant/ProfileUpdateRequests'), key: 'admin-profile-update' },
-        { importFn: () => import('@/pages/admin/Events'), key: 'admin-events' },
       ],
       assistant_admin: [
         { importFn: () => import('@/pages/admin/Dashboard'), key: 'admin-dashboard' },
         { importFn: () => import('@/pages/admin/Users'), key: 'admin-users' },
-        { importFn: () => import('@/pages/admin/Events'), key: 'admin-events' },
       ],
       stage_admin: [
         { importFn: () => import('@/pages/stage/Dashboard'), key: 'stage-dashboard' },
@@ -242,6 +243,7 @@ export default function App() {
                 <Route path="/stage/classes/:id" element={<ClasseDetail />} />
                 <Route path="/stage/users" element={<AdminUsers />} />
                 <Route path="/stage/users/:id" element={<AdminUserDetail />} />
+                <Route path="/stage/feedback" element={<FeedbackManagement />} />
                 <Route path="/stage/events" element={<AdminEvents />} />
                 <Route path="/stage/events/:id" element={<AdminEventDetail />} />
                 <Route path="/stage/attendance" element={<ServantAttendance />} />

@@ -263,29 +263,19 @@ class PointLeaderboardScopeTest extends TestCase
         $this->assertSame([], $this->userIds($this->fetchAs($stageAdmin)));
     }
 
-    public function test_church_admin_sees_the_whole_church_but_no_other_church(): void
+    public function test_church_admin_is_blocked_from_the_leaderboard(): void
     {
-        $ids = $this->userIds($this->fetchAs($this->staffUser(UserRole::Admin)));
-
-        $this->assertEqualsCanonicalizing(
-            [$this->memberOne->id, $this->memberTwo->id, $this->memberOtherStage->id],
-            $ids
-        );
-        $this->assertNotContains($this->foreignMember->id, $ids);
+        $this->fetchAs($this->staffUser(UserRole::Admin))->assertStatus(403);
     }
 
-    public function test_assistant_admin_sees_exactly_what_an_admin_sees(): void
+    public function test_assistant_admin_is_blocked_from_the_leaderboard(): void
     {
-        $adminIds = $this->userIds($this->fetchAs($this->staffUser(UserRole::Admin)));
-        $assistantIds = $this->userIds($this->fetchAs($this->staffUser(UserRole::AssistantAdmin)));
-
-        $this->assertEqualsCanonicalizing($adminIds, $assistantIds);
-        $this->assertNotEmpty($adminIds);
+        $this->fetchAs($this->staffUser(UserRole::AssistantAdmin))->assertStatus(403);
     }
 
     public function test_limit_is_normalized_and_clamped_server_side(): void
     {
-        $admin = $this->staffUser(UserRole::Admin);
+        $admin = $this->staffUser(UserRole::PlatformAdmin);
 
         // 105 ranked members so the bounds are actually observable.
         for ($i = 0; $i < 105; $i++) {

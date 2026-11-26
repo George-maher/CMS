@@ -21,7 +21,14 @@ use Illuminate\Validation\ValidationException;
 
 class AttendanceService implements AttendanceServiceInterface
 {
-    private const POINTS_PER_ATTENDANCE = 10;
+    /**
+     * Points awarded for a first successful attendance confirmation.
+     *
+     * Awarded exactly once per attendance row: the points table carries a
+     * unique index on (reference_type, reference_id), so a retry or a
+     * concurrent handler cannot award them twice.
+     */
+    private const POINTS_PER_ATTENDANCE = 5;
 
     public function __construct(
         private readonly AttendanceRepositoryInterface $attendanceRepository,
@@ -163,7 +170,11 @@ class AttendanceService implements AttendanceServiceInterface
                 ];
             });
         } catch (QueryException $e) {
-            if ($e->getCode() === '23505') {
+            // PostgreSQL reports unique violations as SQLSTATE 23505; SQLite
+            // (used by the test suite) reports 23000/19. Both mean the same
+            // thing here: the partial unique index refused a duplicate, so the
+            // caller must get the domain-level message instead of a 500.
+            if (in_array((string) $e->getCode(), ['23505', '23000', '19'], true)) {
                 throw ValidationException::withMessages([
                     'attendance' => [__('attendance.duplicate_context', ['context' => $context->name ?? 'this session'])],
                 ]);

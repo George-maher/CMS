@@ -116,6 +116,16 @@ class TenantIsolationMatrixTest extends TestCase
         return $this->actor(UserRole::Admin->value, 'churchA');
     }
 
+    /**
+     * Event management belongs to the stage tier. A Stage Admin assigned to
+     * Church A's first stage is the actor for the event scenarios; the
+     * General Secretary is excluded from events entirely.
+     */
+    private function eventAdminA(): User
+    {
+        return $this->actor(UserRole::StageAdmin->value, 'churchA', 'A1');
+    }
+
     private function memberA(string $classKey = 'A11'): User
     {
         return $this->actor(UserRole::Member->value, 'churchA', null, $classKey);
@@ -126,8 +136,9 @@ class TenantIsolationMatrixTest extends TestCase
         return Event::factory()->create([
             'name' => 'Event '.$classKey,
             'church_id' => $this->churchA->id,
+            'stage_id' => $this->stages['A1']->id,
             'class_year_id' => $this->classes[$classKey]->id,
-            'created_by' => $this->adminA()->id,
+            'created_by' => $this->eventAdminA()->id,
         ]);
     }
 
@@ -165,11 +176,11 @@ class TenantIsolationMatrixTest extends TestCase
         $this->assertSame($this->classes['A12']->id, (int) $member->fresh()->class_id);
     }
 
-    public function test_church_admin_can_create_event_targeting_own_class(): void
+    public function test_stage_admin_can_create_event_targeting_own_stage_class(): void
     {
-        $admin = $this->adminA();
+        $stageAdmin = $this->eventAdminA();
 
-        $eventId = $this->withHeaders($this->auth($admin))
+        $eventId = $this->withHeaders($this->auth($stageAdmin))
             ->postJson('/api/v1/events', [
                 'name' => 'Own Class Event',
                 'type' => EventType::Service->value,
@@ -180,6 +191,9 @@ class TenantIsolationMatrixTest extends TestCase
         $event = Event::query()->findOrFail($eventId);
         $this->assertSame($this->classes['A11']->id, (int) $event->class_year_id);
         $this->assertSame($this->churchA->id, (int) $event->church_id);
+        // The owning stage is derived from the authenticated actor, never
+        // accepted from the client.
+        $this->assertSame($this->stages['A1']->id, (int) $event->stage_id);
     }
 
     // =================================================================
@@ -252,13 +266,13 @@ class TenantIsolationMatrixTest extends TestCase
         ]);
     }
 
-    /** A Admin -> B Class on event create: rejected, nothing written. */
-    public function test_church_admin_cannot_create_event_targeting_foreign_class(): void
+    /** A Stage Admin -> B Class on event create: rejected, nothing written. */
+    public function test_stage_admin_cannot_create_event_targeting_foreign_class(): void
     {
-        $admin = $this->adminA();
+        $stageAdmin = $this->eventAdminA();
         $before = DB::table('events')->count();
 
-        $this->withHeaders($this->auth($admin))
+        $this->withHeaders($this->auth($stageAdmin))
             ->postJson('/api/v1/events', [
                 'name' => 'Foreign Class Event',
                 'type' => EventType::Service->value,
@@ -276,10 +290,10 @@ class TenantIsolationMatrixTest extends TestCase
      */
     public function test_mixed_target_class_ids_rejects_entire_operation(): void
     {
-        $admin = $this->adminA();
+        $stageAdmin = $this->eventAdminA();
         $before = DB::table('events')->count();
 
-        $this->withHeaders($this->auth($admin))
+        $this->withHeaders($this->auth($stageAdmin))
             ->postJson('/api/v1/events', [
                 'name' => 'Mixed Targets Event',
                 'type' => EventType::Service->value,
@@ -398,12 +412,12 @@ class TenantIsolationMatrixTest extends TestCase
         $this->assertDatabaseHas('stages', ['id' => $this->stages['B1']->id, 'name' => 'Stage B1']);
     }
 
-    public function test_church_admin_cannot_retarget_event_to_foreign_class(): void
+    public function test_stage_admin_cannot_retarget_event_to_foreign_class(): void
     {
-        $adminA = $this->adminA();
+        $stageAdmin = $this->eventAdminA();
         $event = $this->eventA('A11');
 
-        $this->withHeaders($this->auth($adminA))
+        $this->withHeaders($this->auth($stageAdmin))
             ->putJson('/api/v1/events/'.$event->id, [
                 'class_id' => $this->classes['B1'.'1']->id,
             ])->assertStatus(403);
@@ -412,20 +426,21 @@ class TenantIsolationMatrixTest extends TestCase
         $this->assertSame($this->classes['A11']->id, (int) $event->class_year_id);
     }
 
-    public function test_church_admin_cannot_touch_foreign_event(): void
+    public function test_stage_admin_cannot_touch_foreign_event(): void
     {
-        $adminA = $this->adminA();
+        $stageAdmin = $this->eventAdminA();
         $foreignEvent = Event::factory()->create([
             'name' => 'Church B Event',
             'church_id' => $this->churchB->id,
+            'stage_id' => $this->stages['B1']->id,
             'status' => EventStatus::Open->value,
         ]);
 
-        $this->withHeaders($this->auth($adminA))
+        $this->withHeaders($this->auth($stageAdmin))
             ->getJson('/api/v1/events/'.$foreignEvent->id)
             ->assertStatus(404);
 
-        $this->withHeaders($this->auth($adminA))
+        $this->withHeaders($this->auth($stageAdmin))
             ->deleteJson('/api/v1/events/'.$foreignEvent->id)
             ->assertStatus(404);
 

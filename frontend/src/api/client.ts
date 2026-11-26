@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { logAxiosError } from '@/lib/debug'
+import { getRetryAfterSeconds, MAX_RATE_LIMIT_RETRY_WAIT_SECONDS } from '@/lib/apiError'
 import { addToSyncQueue, clearAllData } from '@/lib/db'
 import { API_BASE_URL } from '@/lib/apiUrl'
 import { getCached, setCache, isStale, getInflight, setInflight, invalidateCache, getGeneration } from '@/lib/requestCache'
@@ -41,6 +42,41 @@ const networkClient = axios.create({
   withCredentials: true,
   headers: { Accept: 'application/json' },
 })
+
+/*
+ * One teardown, one navigation.
+ *
+ * A 401 outside the public pages ends the session: cache cleared, storage
+ * wiped, IndexedDB emptied, hard redirect to /login. Several requests are
+ * normally in flight when the first 401 arrives (the page fetch, the prefetch
+ * burst, a stale-while-revalidate refresh), and every one of them used to run
+ * the full teardown independently — clearing IndexedDB repeatedly and
+ * re-assigning `window.location.href` while the navigation was already
+ * starting. The latch makes the first 401 the only one that acts.
+ *
+ * It is released only by a new successful auth request, so a page that stays
+ * mounted after a blocked redirect (tests, an iframe) can recover after the
+ * user signs in again.
+ */
+let sessionTeardownStarted = false
+
+function endSession(): Promise<void> {
+  if (sessionTeardownStarted) return Promise.resolve()
+  sessionTeardownStarted = true
+
+  clearRequestCache()
+  localStorage.removeItem('auth_token')
+  localStorage.removeItem('auth_user')
+  localStorage.removeItem('auth_validated_at')
+  // Await the IndexedDB wipe before the hard redirect: queued offline writes
+  // persist the (now dead) bearer token, and cached responses must not leak
+  // into the next session.
+  return clearAllData()
+    .catch(() => {})
+    .then(() => {
+      window.location.href = '/login'
+    })
+}
 
 /**
  * Endpoints whose writes are safe to replay later, and are queued when the
@@ -254,13 +290,7 @@ client.interceptors.request.use(async (config) => {
             // invalidate it just like the main interceptor would.
             if (err && typeof err === 'object' && 'response' in err &&
                 (err as { response?: { status?: number } }).response?.status === 401) {
-              clearRequestCache()
-              localStorage.removeItem('auth_token')
-              localStorage.removeItem('auth_user')
-              localStorage.removeItem('auth_validated_at')
-              if (!window.location.pathname.startsWith('/login')) {
-                window.location.href = '/login'
-              }
+              void endSession()
             }
           })
         setInflight(cacheKey, bgPromise)
@@ -289,6 +319,12 @@ client.interceptors.response.use(
       )
     }
 
+    // A successful auth call proves the session is valid again, so a later
+    // expiry must be able to tear it down.
+    if (response.config.url?.startsWith('/auth/')) {
+      sessionTeardownStarted = false
+    }
+
     if (response.config.method === 'get' && response.config.url) {
       const cacheKey = buildCacheKey(response.config.url, response.config.params || {})
       setCache(cacheKey, response.data)
@@ -298,8 +334,26 @@ client.interceptors.response.use(
     return response
   },
   (error) => {
-    logAxiosError('Response Interceptor', error)
-
+    const status = error?.response?.status
+    const code = error?.response?.data?.code
+    const expectedAuthCodes = new Set([
+      'LOGIN_FAILED', 'ACCOUNT_INACTIVE', 'EMAIL_NOT_VERIFIED',
+      'CHURCH_SUSPENDED', 'CHURCH_DELETED', 'APPLICATION_PENDING',
+      'APPLICATION_REJECTED',
+    ])
+    const isExpected =
+      status === 400 ||
+      status === 401 ||
+      status === 422 ||
+      (status === 403 && expectedAuthCodes.has(code))
+    // Expected authentication/validation responses are normal business
+    // outcomes: do not log them as Axios errors or treat as crashes.
+    if (!isExpected) {
+      logAxiosError('Response Interceptor', error)
+    }
+    if (status === 403 && code === 'APPLICATION_PENDING') {
+      return Promise.reject(error)
+    }
     if (error.response?.status === 401) {
       // `/chconfirmation777` is the platform-admin login route (see App.tsx).
       // It was missing here, so a wrong platform password returned 401, was
@@ -309,31 +363,36 @@ client.interceptors.response.use(
       const publicPaths = ['/login', '/register', '/invite/', '/forgot-password', '/chconfirmation777']
       const onPublicPage = publicPaths.some(p => window.location.pathname.startsWith(p))
       if (!onPublicPage) {
-        clearRequestCache()
-        localStorage.removeItem('auth_token')
-        localStorage.removeItem('auth_user')
-        localStorage.removeItem('auth_validated_at')
-        // Await the IndexedDB wipe before the hard redirect: queued offline
-        // writes persist the (now dead) bearer token, and cached responses
-        // must not leak into the next session.
-        return clearAllData()
-          .catch(() => {})
-          .then(() => {
-            window.location.href = '/login'
-            return Promise.reject(error)
-          })
+        return endSession().then(() => Promise.reject(error))
       }
     }
     if (error.response?.status === 429) {
+      // Blindly retrying a throttled request made the limit worse. Laravel
+      // counts EVERY rejected attempt against the same window, so three
+      // retries at a fixed 2s burned quota, pushed the reset further away and
+      // still failed — the window is 60s by default. Only idempotent reads are
+      // retried, and only when the server's Retry-After is short enough that
+      // the wait stays invisible. Mutations are rejected immediately so the
+      // caller reports the failure and a revoke/create is never replayed.
+      const method = (error.config?.method || 'get').toLowerCase()
+      const isIdempotent = method === 'get' || method === 'head'
+      const retryAfter = getRetryAfterSeconds(error)
       const retryCount = error.config?._retryCount || 0
-      if (retryCount >= 3) {
-        return Promise.reject(error)
+
+      if (
+        isIdempotent &&
+        retryCount < 1 &&
+        retryAfter > 0 &&
+        retryAfter <= MAX_RATE_LIMIT_RETRY_WAIT_SECONDS
+      ) {
+        error.config._retryCount = retryCount + 1
+        console.warn(`Rate limited — retrying in ${retryAfter}s`)
+        return new Promise((resolve) =>
+          setTimeout(() => resolve(client.request(error.config)), retryAfter * 1000),
+        )
       }
-      error.config._retryCount = retryCount + 1
-      console.warn(`Rate limited — retrying in 2s (attempt ${retryCount + 1}/3)`)
-      return new Promise((resolve) =>
-        setTimeout(() => resolve(client.request(error.config)), 2000),
-      )
+
+      return Promise.reject(error)
     }
     return Promise.reject(error)
   },

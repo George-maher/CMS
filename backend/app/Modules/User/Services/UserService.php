@@ -17,6 +17,7 @@ use App\Models\Stage;
 use App\Models\User;
 use App\Modules\User\Resources\UserResource;
 use App\Services\CacheService;
+use App\Services\ClassMembershipNormalizer;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -32,6 +33,7 @@ class UserService implements UserServiceInterface
         private readonly CacheService $cacheService,
         private readonly ScopeResolverInterface $scopeResolver,
         private readonly UserProvisioningServiceInterface $userProvisioning,
+        private readonly ClassMembershipNormalizer $classMembershipNormalizer,
     ) {}
 
     /** @param array<string, mixed> $filters */
@@ -57,7 +59,7 @@ class UserService implements UserServiceInterface
         /** @var User|null $user */
         $user = $this->userRepository->findById($id);
 
-        return $user ? ['data' => new UserResource($user->load(['classe.stage', 'servant', 'church']))] : null;
+        return $user ? ['data' => new UserResource($user->load(['classe.stage', 'stage', 'servant', 'church']))] : null;
     }
 
     /** @param array<string, mixed> $data */
@@ -131,6 +133,28 @@ class UserService implements UserServiceInterface
             }
         }
 
+        // General Secretary (`admin` / `assistant_admin`): mirror the
+        // controller's servant-only provisioning rule. This service is callable
+        // from commands, seeders and jobs where the HTTP middleware never runs,
+        // so the rule is enforced again here instead of relying on the route.
+        if ($authUser !== null && $authUser->isAdmin()) {
+            /** @var string $requestedRole */
+            $requestedRole = $data['role'] ?? UserRole::Member->value;
+            if ($requestedRole !== UserRole::Servant->value) {
+                throw ValidationException::withMessages([
+                    'role' => [__('user.general_secretary_servant_only')],
+                ]);
+            }
+
+            // `isset()` is false for a null `class_id`, so this only fires when a
+            // class was actually supplied.
+            if (isset($data['class_id'])) {
+                throw ValidationException::withMessages([
+                    'class_id' => [__('user.servant_no_class')],
+                ]);
+            }
+        }
+
         /** @var array<string, mixed> $data */
         $data['password'] = Hash::make($password);
 
@@ -140,6 +164,16 @@ class UserService implements UserServiceInterface
         $stageId = isset($data['stage_id']) && is_numeric($data['stage_id']) ? (int) $data['stage_id'] : null;
         /** @var int|null $classId */
         $classId = isset($data['class_id']) && is_numeric($data['class_id']) ? (int) $data['class_id'] : null;
+
+        // Stage ownership is an administrative responsibility, not class
+        // membership. A Stage Admin must never be created inside a class:
+        // otherwise they surface in that class's servant/member lists and need
+        // a class to reach a dashboard they already own through stage_id.
+        if ($role === UserRole::StageAdmin->value && $classId !== null) {
+            throw ValidationException::withMessages([
+                'class_id' => [__('user.stage_admin_no_class')],
+            ]);
+        }
 
         if ($role !== UserRole::StageAdmin->value && $stageId === null && $classId !== null) {
             $stageId = $this->stageForClass($classId);
@@ -176,7 +210,7 @@ class UserService implements UserServiceInterface
 
         return [
             'message' => 'User created successfully.',
-            'data' => new UserResource($user->load(['classe.stage', 'servant', 'church'])),
+            'data' => new UserResource($user->load(['classe.stage', 'stage', 'servant', 'church'])),
         ];
     }
 
@@ -230,6 +264,17 @@ class UserService implements UserServiceInterface
         /** @var string|null $targetRole */
         $targetRole = isset($data['role']) && is_string($data['role']) ? $data['role'] : $currentRole;
 
+        // Same invariant as create(): an administrative role cannot hold a
+        // class membership. The explicit 422 makes the ignored input visible
+        // instead of silently storing an invalid pair.
+        if (in_array($targetRole, [UserRole::StageAdmin->value, UserRole::StageSecretary->value], true)
+            && array_key_exists('class_id', $data)
+            && $data['class_id'] !== null) {
+            throw ValidationException::withMessages([
+                'class_id' => [__('user.stage_admin_no_class')],
+            ]);
+        }
+
         // Defense in depth for the class ownership boundary. The target Class is
         // resolved from the database and its owning Church derived from the
         // persisted relationship — never from a client-supplied church_id and
@@ -266,17 +311,17 @@ class UserService implements UserServiceInterface
             /** @var int|null $stageId */
             $stageId = array_key_exists('stage_id', $data)
                 ? (isset($data['stage_id']) && is_numeric($data['stage_id']) ? (int) $data['stage_id'] : null)
-                : ($targetRole === UserRole::StageAdmin->value && $currentRole !== UserRole::StageAdmin->value
+                : (in_array($targetRole, [UserRole::StageAdmin->value, UserRole::StageSecretary->value], true) && ! in_array($currentRole, [UserRole::StageAdmin->value, UserRole::StageSecretary->value], true)
                     ? null
                     : ($user->stage_id !== null ? (int) $user->stage_id : null));
 
-            if ($targetRole !== UserRole::StageAdmin->value && $stageId === null && array_key_exists('class_id', $data)) {
+            if (! in_array($targetRole, [UserRole::StageAdmin->value, UserRole::StageSecretary->value], true) && $stageId === null && array_key_exists('class_id', $data)) {
                 /** @var int|null $targetClassId */
                 $targetClassId = isset($data['class_id']) && is_numeric($data['class_id']) ? (int) $data['class_id'] : null;
                 $stageId = $this->stageForClass($targetClassId);
             }
 
-            if ($targetRole === UserRole::StageAdmin->value && $stageId === null) {
+            if (in_array($targetRole, [UserRole::StageAdmin->value, UserRole::StageSecretary->value], true) && $stageId === null) {
                 throw ValidationException::withMessages(['stage_id' => ['A stage is required for stage admins.']]);
             }
 
@@ -286,12 +331,27 @@ class UserService implements UserServiceInterface
 
         /** @var array<string, mixed> $updateData */
         $updateData = $data;
-        $this->userRepository->update($id, $updateData);
+        DB::transaction(function () use ($id, $updateData, $targetRole, $user): void {
+            $this->userRepository->update($id, $updateData);
+
+            // A role change into the administrative tier must not leave the
+            // user attached to a class through any of the three legacy paths.
+            if (in_array($targetRole, [
+                UserRole::StageAdmin->value,
+                UserRole::StageSecretary->value,
+                UserRole::Admin->value,
+                UserRole::AssistantAdmin->value,
+            ], true)) {
+                $user->refresh();
+                $this->classMembershipNormalizer->normalize($user);
+            }
+        });
         $this->cacheService->invalidateUserAuth($id);
+        $user->refresh();
 
         return [
             'message' => 'User updated successfully.',
-            'data' => new UserResource($user->load(['classe.stage', 'servant', 'church'])),
+            'data' => new UserResource($user->load(['classe.stage', 'stage', 'servant', 'church'])),
         ];
     }
 
@@ -304,6 +364,7 @@ class UserService implements UserServiceInterface
             UserRole::Admin->value,
             UserRole::AssistantAdmin->value,
             UserRole::StageAdmin->value,
+            UserRole::StageSecretary->value,
         ];
     }
 
@@ -360,12 +421,12 @@ class UserService implements UserServiceInterface
             throw ValidationException::withMessages(['user' => ['Forbidden.']]);
         }
 
-        if (in_array($newRole, [UserRole::Admin->value, UserRole::AssistantAdmin->value, UserRole::StageAdmin->value], true)
+        if (in_array($newRole, [UserRole::Admin->value, UserRole::AssistantAdmin->value, UserRole::StageAdmin->value, UserRole::StageSecretary->value], true)
             && $authUser?->isAdmin() !== true) {
             throw ValidationException::withMessages(['role' => ['Forbidden.']]);
         }
 
-        if ($newRole === UserRole::StageAdmin->value && $stageId === null) {
+        if (in_array($newRole, [UserRole::StageAdmin->value, UserRole::StageSecretary->value], true) && $stageId === null) {
             throw ValidationException::withMessages(['stage_id' => ['A stage is required for stage admins.']]);
         }
 
@@ -375,7 +436,8 @@ class UserService implements UserServiceInterface
         // validated it against the actor's scope); privileged church roles and
         // members have no stage; servants inherit their class's stage.
         $effectiveStageId = match ($newRole) {
-            UserRole::StageAdmin->value => $stageId,
+            UserRole::StageAdmin->value,
+            UserRole::StageSecretary->value => $stageId,
             UserRole::Admin->value,
             UserRole::AssistantAdmin->value,
             UserRole::Member->value => null,
@@ -385,11 +447,32 @@ class UserService implements UserServiceInterface
         $user->stage_id = $effectiveStageId;
         $user->scope = $this->deriveScopeValue($newRole, $effectiveStageId);
 
-        DB::transaction(fn () => $user->save());
+        /** @var int $userId */
+        $userId = (int) $user->id;
+
+        DB::transaction(function () use ($user, $newRole): void {
+            $user->save();
+
+            // Promotion into the administrative tier severs every class link.
+            // A Stage Admin is responsible for a stage, not a member/servant of
+            // one of its classes, and a leftover pivot would leak them into
+            // class servant lists.
+            if (in_array($newRole, [
+                UserRole::StageAdmin->value,
+                UserRole::StageSecretary->value,
+                UserRole::Admin->value,
+                UserRole::AssistantAdmin->value,
+            ], true)) {
+                $this->classMembershipNormalizer->normalize($user);
+            }
+        });
+
+        $this->cacheService->invalidateUserAuth($userId);
+        $user->refresh();
 
         return [
             'message' => 'User promoted successfully.',
-            'data' => new UserResource($user),
+            'data' => new UserResource($user->load(['classe.stage', 'stage', 'servant', 'church'])),
         ];
     }
 
@@ -609,7 +692,8 @@ class UserService implements UserServiceInterface
             UserRole::AssistantAdmin->value => UserScope::Church,
             // A Stage Admin without a valid explicit assignment remains an
             // empty Stage scope; never annotate it as a personal/class scope.
-            UserRole::StageAdmin->value => UserScope::Stage,
+            UserRole::StageAdmin->value,
+            UserRole::StageSecretary->value => UserScope::Stage,
             UserRole::Servant->value => UserScope::ClassScope,
             default => UserScope::Self,
         };

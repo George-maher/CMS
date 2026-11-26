@@ -10,6 +10,7 @@ use App\Models\Church;
 use App\Models\Classe;
 use App\Models\Event;
 use App\Models\Permission;
+use App\Models\QRInvite;
 use App\Models\Stage;
 use App\Models\User;
 use App\Modules\User\Services\UserService;
@@ -601,17 +602,24 @@ class StageAdminScopeTest extends TestCase
                 'type' => QRInviteType::ServantToMemberInvite->value,
             ])->assertStatus(201);
 
-        // Create invite as admin in prep stage
+        // Create invite as admin in prep stage. Written directly so the
+        // previous request's authenticated guard cannot leak into this one.
         $admin = User::factory()->create([
             'role' => UserRole::Admin,
             'church_id' => $s['church']->id,
         ]);
-        $adminToken = $admin->createToken('test', [$admin->role->value])->plainTextToken;
-        $this->authAs($adminToken)
-            ->postJson('/api/v1/qr/invites', [
-                'type' => QRInviteType::AdminToServantInvite->value,
-                'stage_id' => $s['prepStage']->id,
-            ])->assertStatus(201);
+        QRInvite::create([
+            'type' => QRInviteType::AdminToServantInvite,
+            'token' => str_repeat('q', 64),
+            'created_by' => $admin->id,
+            'church_id' => $s['church']->id,
+            'stage_id' => $s['prepStage']->id,
+            'class_id' => $s['prepClasse']->id,
+            'expires_at' => now()->addHours(4),
+            'is_single_use' => true,
+            'max_uses' => 1,
+            'use_count' => 0,
+        ]);
 
         // Stage admin must see only sec-stage invites
         $response = $this->authAs($s['secAdminToken'])
@@ -799,7 +807,7 @@ class StageAdminScopeTest extends TestCase
         // A class of another church must not resolve for this caller.
         $this->authAs($foreignToken)
             ->getJson('/api/v1/attendances/absent-members?class_id='.$s['secClasse']->id)
-            ->assertStatus(404);
+            ->assertStatus(403);
     }
 
     public function test_stage_admin_cannot_demote_peer_stage_admin_via_demote_endpoint(): void
@@ -856,20 +864,14 @@ class StageAdminScopeTest extends TestCase
             ->assertJsonValidationErrors(['user_id']);
     }
 
-    public function test_event_update_cannot_target_class_in_another_church(): void
+    public function test_stage_admin_event_update_cannot_target_class_in_another_church(): void
     {
         $s = $this->makeScenario();
 
-        $churchAdmin = User::factory()->create([
-            'role' => UserRole::Admin,
-            'church_id' => $s['church']->id,
-            'application_status' => 'approved',
-        ]);
-        $churchAdminToken = $churchAdmin->createToken('test', ['admin'])->plainTextToken;
-
         $event = Event::factory()->create([
             'church_id' => $s['church']->id,
-            'created_by' => $churchAdmin->id,
+            'stage_id' => $s['secStage']->id,
+            'created_by' => $s['secAdmin']->id,
             'class_year_id' => $s['secClasse']->id,
         ]);
 
@@ -877,7 +879,7 @@ class StageAdminScopeTest extends TestCase
         $foreignStage = Stage::factory()->forChurch($foreignChurch)->create();
         $foreignClasse = Classe::factory()->forChurch($foreignChurch)->state(['stage_id' => $foreignStage->id])->create();
 
-        $this->authAs($churchAdminToken)
+        $this->authAs($s['secAdminToken'])
             ->putJson('/api/v1/events/'.$event->id, ['class_id' => $foreignClasse->id])
             ->assertStatus(403);
 
@@ -893,6 +895,7 @@ class StageAdminScopeTest extends TestCase
 
         $event = Event::factory()->create([
             'church_id' => $s['church']->id,
+            'stage_id' => $s['secStage']->id,
             'created_by' => $s['secAdmin']->id,
             'class_year_id' => $s['secClasse']->id,
         ]);

@@ -37,8 +37,7 @@ class PlatformController extends Controller
                 ->map(fn ($app) => [
                     'id' => $app->id,
                     'church_name' => $app->church_name,
-                    'priest_name' => $app->priest_name,
-                    'created_at' => $app->created_at?->toISOString(),
+                    'main_servant_name' => $app->main_servant_name,                    'created_at' => $app->created_at?->toISOString(),
                 ]);
 
             return [

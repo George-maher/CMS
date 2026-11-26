@@ -20,7 +20,7 @@ class EventResource extends JsonResource
     public function toArray(Request $request): array
     {
         $user = $request->user();
-        $isAdminOrServant = $user && in_array($user->role, [UserRole::Admin, UserRole::AssistantAdmin, UserRole::Servant], true);
+        $isStaffViewer = $user && in_array($user->role, [UserRole::Admin, UserRole::AssistantAdmin, UserRole::StageAdmin, UserRole::Servant], true);
         $isMember = $user && $user->role === UserRole::Member;
 
         $targetClasses = null;
@@ -47,30 +47,30 @@ class EventResource extends JsonResource
                 ? (str_starts_with($this->image, 'http') ? $this->image : $fileUploadService->url($this->image))
                 : null,
             'description' => $this->when(
-                $this->isDetailView || $isAdminOrServant,
+                $this->isDetailView || $isStaffViewer,
                 fn () => $this->description,
             ),
             'preview' => $this->truncateDescription($this->description, 100),
             'event_date' => $this->event_date,
-            'end_date' => $this->when($this->isDetailView || $isAdminOrServant, fn () => $this->end_date?->toDateString()),
+            'end_date' => $this->when($this->isDetailView || $isStaffViewer, fn () => $this->end_date?->toDateString()),
             'start_time' => $this->start_time,
             'end_time' => $this->end_time,
-            'status' => $this->when($this->isDetailView || $isAdminOrServant, fn () => $this->status?->value),
-            'status_label' => $this->when($this->isDetailView || $isAdminOrServant, fn () => $this->status?->label()),
-            'max_capacity' => $this->when($this->isDetailView || $isAdminOrServant, fn () => $this->max_capacity),
+            'status' => $this->when($this->isDetailView || $isStaffViewer, fn () => $this->status?->value),
+            'status_label' => $this->when($this->isDetailView || $isStaffViewer, fn () => $this->status?->label()),
+            'max_capacity' => $this->when($this->isDetailView || $isStaffViewer, fn () => $this->max_capacity),
             // Conference-specific
-            'theme' => $this->when($this->type === EventType::Conference && ($this->isDetailView || $isAdminOrServant), fn () => $this->theme),
-            'target_age_group' => $this->when($this->isDetailView || $isAdminOrServant, fn () => $this->target_age_group),
-            'target_group' => $this->when($this->isDetailView || $isAdminOrServant, fn () => $this->target_group),
+            'theme' => $this->when($this->type === EventType::Conference && ($this->isDetailView || $isStaffViewer), fn () => $this->theme),
+            'target_age_group' => $this->when($this->isDetailView || $isStaffViewer, fn () => $this->target_age_group),
+            'target_group' => $this->when($this->isDetailView || $isStaffViewer, fn () => $this->target_group),
             // Trip-specific
-            'destination' => $this->when($this->isDetailView || $isAdminOrServant, fn () => $this->destination),
-            'departure_location' => $this->when($this->isDetailView || $isAdminOrServant, fn () => $this->departure_location),
-            'departure_at' => $this->when($this->isDetailView || $isAdminOrServant, fn () => $this->departure_at),
-            'return_at' => $this->when($this->isDetailView || $isAdminOrServant, fn () => $this->return_at),
-            'transportation_type' => $this->when($this->isDetailView || $isAdminOrServant, fn () => $this->transportation_type),
-            'coordinator_name' => $this->when($this->isDetailView || $isAdminOrServant, fn () => $this->coordinator_name),
-            'coordinator_phone' => $this->when($this->isDetailView || $isAdminOrServant, fn () => $this->coordinator_phone),
-            'price_per_participant' => $this->when($this->isDetailView || $isAdminOrServant, fn () => number_format((float) $this->price_per_participant, 2, '.', '')),
+            'destination' => $this->when($this->isDetailView || $isStaffViewer, fn () => $this->destination),
+            'departure_location' => $this->when($this->isDetailView || $isStaffViewer, fn () => $this->departure_location),
+            'departure_at' => $this->when($this->isDetailView || $isStaffViewer, fn () => $this->departure_at),
+            'return_at' => $this->when($this->isDetailView || $isStaffViewer, fn () => $this->return_at),
+            'transportation_type' => $this->when($this->isDetailView || $isStaffViewer, fn () => $this->transportation_type),
+            'coordinator_name' => $this->when($this->isDetailView || $isStaffViewer, fn () => $this->coordinator_name),
+            'coordinator_phone' => $this->when($this->isDetailView || $isStaffViewer, fn () => $this->coordinator_phone),
+            'price_per_participant' => $this->when($this->isDetailView || $isStaffViewer, fn () => number_format((float) $this->price_per_participant, 2, '.', '')),
             'location' => $this->location,
             'is_active' => $this->is_active,
             'is_all_classes' => $isAllClasses,
@@ -86,6 +86,9 @@ class EventResource extends JsonResource
             }),
             'class_id' => $this->class_year_id ?? ($targetClasses && $targetClasses->isNotEmpty() ? $targetClasses->first()['id'] : null),
             'class_year_id' => $this->class_year_id,
+            // Owning stage. NULL on legacy events created before stage
+            // ownership existed; never inferred from class targets.
+            'stage_id' => $this->stage_id,
             'creator' => $this->when($this->creator !== null, function () {
                 /** @var User $creator */
                 $creator = $this->creator;
@@ -95,8 +98,10 @@ class EventResource extends JsonResource
                     'name' => $creator->name,
                 ];
             }),
-            'view_count' => $this->when($isAdminOrServant, fn () => $this->viewCount()),
-            'views' => $this->when($isAdminOrServant && $this->relationLoaded('views'), fn () => $this->views->map(fn ($v) => [
+            'view_count' => $this->when($isStaffViewer, fn () => $this->relationLoaded('views')
+                ? $this->views->count()
+                : (int) ($this->views_count ?? $this->viewCount())),
+            'views' => $this->when($isStaffViewer && $this->relationLoaded('views'), fn () => $this->views->map(fn ($v) => [
                 'user' => ['id' => $v->user_id, 'name' => ($v->user->name ?? 'Unknown')],
                 'viewed_at' => $v->viewed_at,
             ])
@@ -108,11 +113,11 @@ class EventResource extends JsonResource
                 fn () => $this->registeredCount(),
             ),
             'responsible_servant_id' => $this->when(
-                $this->isDetailView || $isAdminOrServant,
+                $this->isDetailView || $isStaffViewer,
                 fn () => $this->responsible_servant_id,
             ),
             'responsible_servant' => $this->when(
-                ($this->isDetailView || $isAdminOrServant) && $this->relationLoaded('responsibleServant') && $this->responsibleServant !== null,
+                ($this->isDetailView || $isStaffViewer) && $this->relationLoaded('responsibleServant') && $this->responsibleServant !== null,
                 function () {
                     /** @var User $servant */
                     $servant = $this->responsibleServant;
@@ -126,26 +131,26 @@ class EventResource extends JsonResource
                 },
             ),
             'has_accommodation' => $this->when(
-                $this->isDetailView || $isAdminOrServant,
+                $this->isDetailView || $isStaffViewer,
                 fn () => $this->hasAccommodation(),
             ),
             'rooms_count' => $this->when(
-                ($this->isDetailView || $isAdminOrServant) && $this->hasAccommodation(),
+                ($this->isDetailView || $isStaffViewer) && $this->hasAccommodation(),
                 fn () => $this->totalRooms(),
             ),
             'total_capacity' => $this->when(
-                ($this->isDetailView || $isAdminOrServant) && $this->hasAccommodation(),
+                ($this->isDetailView || $isStaffViewer) && $this->hasAccommodation(),
                 fn () => $this->totalCapacity(),
             ),
             'total_member_capacity' => $this->when(
-                ($this->isDetailView || $isAdminOrServant) && $this->hasAccommodation(),
+                ($this->isDetailView || $isStaffViewer) && $this->hasAccommodation(),
                 fn () => $this->totalMemberCapacity(),
             ),
             'available_spaces' => $this->when(
-                $this->isDetailView || $isAdminOrServant,
+                $this->isDetailView || $isStaffViewer,
                 fn () => $this->availableSpaces() === -1 ? null : $this->availableSpaces(),
             ),
-            'occupancy_percentage' => $this->when($this->isDetailView || $isAdminOrServant, fn () => $this->occupancyPercentage()),
+            'occupancy_percentage' => $this->when($this->isDetailView || $isStaffViewer, fn () => $this->occupancyPercentage()),
         ];
     }
 

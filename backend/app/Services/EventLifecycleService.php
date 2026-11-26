@@ -119,12 +119,16 @@ class EventLifecycleService implements EventLifecycleServiceInterface
             'is_all_classes',
             'class_year_id',
             'church_id',
+            'stage_id',
         ]), [
             'name' => $event->name.' (Copy)',
             'status' => EventStatus::Draft->value,
             'is_active' => false,
             'created_by' => $userId,
             'image' => null,
+            // A copy can never become a church-wide event: the stage-scoped
+            // actor who duplicates it has no authority to create one.
+            'is_all_classes' => false,
         ]));
 
         return [

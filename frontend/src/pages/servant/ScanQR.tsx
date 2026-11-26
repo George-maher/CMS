@@ -2,23 +2,21 @@ import { fmtDate } from '@/lib/dates'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import toast from 'react-hot-toast'
-import { Camera, X, CheckCircle, AlertCircle, QrCode, ClipboardList, CloudOff } from 'lucide-react'
+import { Camera, X, CheckCircle, AlertCircle, ClipboardList, CloudOff } from 'lucide-react'
 import CopyButton from '@/components/common/CopyButton'
 import { useTheme } from '@/hooks/useTheme'
 import { ctxOptionLabel } from '@/lib/contextLabels'
-import { lookupByToken, lookupByMemberId, recordAttendance, recordAttendanceByMemberId, getTodayAttendance } from '@/api/attendance'
+import { lookupByToken, recordAttendance, recordAttendanceByMemberId, getTodayAttendance, searchMembers } from '@/api/attendance'
 import { listEvents } from '@/api/events'
 import { getActiveContexts } from '@/api/attendanceContexts'
 import { getMembers } from '@/api/users'
-import { listAllClasses } from '@/api/structure'
 import type { AttendanceContext, Event, User } from '@/types'
 import { logCatch } from '@/lib/debug'
 
 export default function ServantScanQR() {
   const { t } = useTranslation()
   const { language } = useTheme()
-  const [manualToken, setManualToken] = useState('')
-  const [manualMemberId, setManualMemberId] = useState('')
+
   const [loading, setLoading] = useState(false)
   // `queued` is a deliberate third state: the write was NOT recorded (so it
   // is not a green success), but it was captured for replay (so it is not a
@@ -31,13 +29,17 @@ export default function ServantScanQR() {
   const [contextsLoading, setContextsLoading] = useState(true)
   const [members, setMembers] = useState<User[]>([])
   const [todayAttended, setTodayAttended] = useState<Set<number>>(new Set())
-  const [structureClasses, setStructureClasses] = useState<{ stage_id: number; stage_name: string; id: number; name: string }[]>([])
-  const [selectedClassId, setSelectedClassId] = useState<number | ''>('')
   const [pendingMember, setPendingMember] = useState<User | null>(null)
   const [pendingToken, setPendingToken] = useState<string | null>(null)
   const [pendingMemberId, setPendingMemberId] = useState<string | null>(null)
   const [confirmContextId, setConfirmContextId] = useState<number | ''>('')
   const [qrContextName, setQrContextName] = useState<string | null>(null)
+  // Member search state
+  const [searchQuery, setSearchQuery] = useState('')
+  const [searchResults, setSearchResults] = useState<User[]>([])
+  const [searchLoading, setSearchLoading] = useState(false)
+  const [searchError, setSearchError] = useState<string | null>(null)
+  const [searchDone, setSearchDone] = useState(false)
   const [membersSectionOpen, setMembersSectionOpen] = useState(false)
   const [membersLoaded, setMembersLoaded] = useState(false)
 
@@ -58,10 +60,6 @@ export default function ServantScanQR() {
       .then((ctxs) => { setContexts(ctxs ?? []); setContextsLoading(false) })
       .catch((e) => { logCatch('ScanQR.getActiveContexts', e); setContextsLoading(false); toast.error(t('common.failedToLoad')) })
 
-    listAllClasses()
-      .then(setStructureClasses)
-      .catch((e) => logCatch('ScanQR.listAllClasses', e))
-
     return () => {
       if (html5QrCodeRef.current) { try { html5QrCodeRef.current.stop() } catch (e) { logCatch('ScanQR.stopScanner(cleanup)', e) }; html5QrCodeRef.current = null }
     }
@@ -77,6 +75,21 @@ export default function ServantScanQR() {
         .catch((e) => logCatch('ScanQR.getTodayAttendance', e))
     }
   }, [membersSectionOpen, membersLoaded])
+
+  // Debounced member search
+  useEffect(() => {
+    const q = searchQuery.trim()
+    if (q.length < 2) { setSearchResults([]); setSearchDone(false); setSearchError(null); return }
+    setSearchLoading(true)
+    setSearchError(null)
+    const handle = setTimeout(() => {
+      searchMembers(q)
+        .then((res) => { setSearchResults(res.data ?? []); setSearchDone(true) })
+        .catch((e) => { logCatch('ScanQR.searchMembers', e); setSearchError(t('attendance.searchFailed')); setSearchResults([]); setSearchDone(true) })
+        .finally(() => setSearchLoading(false))
+    }, 350)
+    return () => clearTimeout(handle)
+  }, [searchQuery, t])
 
   const confirmAttendance = async (token: string, memberId?: string) => {
     if (!confirmContextId) {
@@ -103,8 +116,6 @@ export default function ServantScanQR() {
         )
       }
       setResult({ success: true, message: `${t('attendance.attendanceRecorded')}! +${res.points_earned} ${t('common.points')}` })
-      setManualToken('')
-      setManualMemberId('')
       setPendingMember(null)
       setPendingToken(null)
       setPendingMemberId(null)
@@ -129,9 +140,7 @@ export default function ServantScanQR() {
         const msg = t('attendance.queuedOffline')
         setResult({ success: false, queued: true, message: msg })
         toast(msg, { icon: <CloudOff className="h-4 w-4" /> })
-        setManualToken('')
-        setManualMemberId('')
-        setPendingMember(null)
+            setPendingMember(null)
         setPendingToken(null)
         setPendingMemberId(null)
         setConfirmContextId('')
@@ -165,15 +174,13 @@ export default function ServantScanQR() {
         setPendingMember(member)
         setPendingToken(token)
         setPendingMemberId(null)
-        setManualToken('')
-      } else if (attendance_context_id) {
+        } else if (attendance_context_id) {
         const ctxName = attendance_context?.name || ''
         setResult({
           success: true,
           message: `${t('attendance.contextSetTo')} "${ctxName}". ${t('attendance.scanMemberNow')}`,
         })
-        setManualToken('')
-      } else {
+        } else {
         throw new Error(t('attendance.memberNotFound'))
       }
     } catch (err: unknown) {
@@ -184,23 +191,6 @@ export default function ServantScanQR() {
     } finally { setLoading(false) }
   }, [t])
 
-  const handleLookupByMemberId = useCallback(async (memberId: string) => {
-    setLoading(true)
-    setResult(null)
-    setQrContextName(null)
-    try {
-      const { member } = await lookupByMemberId(memberId)
-      setPendingMember(member)
-      setPendingMemberId(memberId)
-      setPendingToken(null)
-      setManualMemberId('')
-    } catch (err: unknown) {
-      const axiosErr = err as { response?: { data?: { message?: string } } }
-      const msg = axiosErr?.response?.data?.message || t('attendance.memberNotFound')
-      setResult({ success: false, message: msg })
-      toast.error(msg)
-    } finally { setLoading(false) }
-  }, [t])
 
   const canUseCamera = () => !!(
     typeof navigator.mediaDevices?.getUserMedia === 'function' &&
@@ -286,7 +276,6 @@ export default function ServantScanQR() {
     setCameraActive(false)
   }
 
-  const handleManualSubmit = async (e: React.FormEvent) => { e.preventDefault(); await handleLookupAndConfirm(manualToken) }
 
   return (
     <div className="mx-auto max-w-lg space-y-4">
@@ -317,32 +306,6 @@ export default function ServantScanQR() {
               )}
             </select>
           </div>
-
-          {structureClasses.length > 0 && (
-            <div>
-              <label className="label">{t('attendance.class')}</label>
-              <select value={selectedClassId}
-                onChange={(e) => setSelectedClassId(e.target.value ? Number(e.target.value) : '')}
-                className="input-field"
-              >
-                <option value="">{t('attendance.allClasses')}</option>
-                {structureClasses
-                  .reduce<{ stage_name: string; classes: { id: number; name: string }[] }[]>((acc, cls) => {
-                    let group = acc.find(g => g.stage_name === cls.stage_name)
-                    if (!group) { group = { stage_name: cls.stage_name, classes: [] }; acc.push(group) }
-                    group.classes.push({ id: cls.id, name: cls.name })
-                    return acc
-                  }, [])
-                  .map((group) => (
-                    <optgroup key={group.stage_name} label={group.stage_name}>
-                      {group.classes.map((c) => (
-                        <option key={c.id} value={c.id}>{c.name}</option>
-                      ))}
-                    </optgroup>
-                  ))}
-              </select>
-            </div>
-          )}
 
           {events.length > 0 && (
             <div>
@@ -375,34 +338,59 @@ export default function ServantScanQR() {
         </div>
       )}
 
-      <div className="card p-5 space-y-6">
-        <div>
-          <h3 className="font-semibold">{t('attendance.byQRToken')}</h3>
-          <form onSubmit={handleManualSubmit} className="mt-3 space-y-4">
-            <div>
-              <label className="label">{t('qr.attendanceQR')}</label>
-              <input type="text" value={manualToken} onChange={(e) => setManualToken(e.target.value)}
-                placeholder={t('attendance.tokenPlaceholder')} required className="input-field font-mono" />
-            </div>
-            <button type="submit" disabled={loading || !manualToken} className="btn-primary btn-md w-full">
-              {loading ? null : <QrCode className="h-4 w-4" />}
-              {loading ? t('common.saving') : t('attendance.lookupToken')}
-            </button>
-          </form>
-        </div>
 
-        <div className="border-t border-border pt-6">
-          <h3 className="font-semibold">{t('attendance.byMemberId')}</h3>
-          <form onSubmit={(e) => { e.preventDefault(); handleLookupByMemberId(manualMemberId) }} className="mt-3 space-y-4">
-            <div>
-              <label className="label">{t('attendance.memberId')}</label>
-              <input type="text" value={manualMemberId} onChange={(e) => setManualMemberId(e.target.value.toUpperCase())}
-                placeholder={t('attendance.memberIdPlaceholder')} required className="input-field font-mono uppercase" />
+        <div className="card p-5 space-y-4">
+          <h3 className="font-semibold">{t('attendance.searchMemberByName')}</h3>
+          <div>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={t('attendance.searchMemberPlaceholder')}
+              className="input-field"
+            />
+          </div>
+          {searchLoading && (
+            <p className="text-sm text-secondary">{t('common.loading')}...</p>
+          )}
+          {searchError && (
+            <p className="text-sm text-danger">{searchError}</p>
+          )}
+          {!searchLoading && searchDone && searchResults.length === 0 && (
+            <p className="text-sm text-muted">{t('attendance.noMembersFound')}</p>
+          )}
+          {searchResults.length > 0 && (
+            <div className="space-y-2 max-h-72 overflow-y-auto">
+              {searchResults.map((m) => {
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      setPendingMember(m)
+                      setPendingMemberId(m.member_id ?? null)
+                      setPendingToken(null)
+                      setSearchQuery('')
+                      setSearchResults([])
+                      setSearchDone(false)
+                    }}
+                    className="w-full text-start flex items-center gap-3 rounded-lg border border-border px-3 py-2.5 hover:bg-surface-secondary transition-colors"
+                  >
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30 text-sm font-bold text-primary-700 dark:text-primary-300 overflow-hidden">
+                      {m.avatar ? <img src={m.avatar} alt="" className="h-full w-full object-cover" /> : m.name.charAt(0).toUpperCase()}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium text-sm truncate">{m.name}</p>
+                      <p className="text-xs text-secondary truncate">
+                        {m.classe?.name ? `${m.classe.name}` : ''}{m.stage?.name ? ` · ${m.stage.name}` : ''}
+                      </p>
+                      {m.member_id && <p className="text-xs text-muted font-mono">{m.member_id}</p>}
+                    </div>
+                  </button>
+                )
+              })}
             </div>
-            <button type="submit" disabled={loading || !manualMemberId} className="btn-primary btn-md w-full">
-              {loading ? t('common.saving') : t('attendance.lookupMember')}
-            </button>
-          </form>
+          )}
         </div>
 
         {result && (
@@ -415,9 +403,8 @@ export default function ServantScanQR() {
             {result.message}
           </div>
         )}
-      </div>
 
-      {pendingMember && (pendingToken || pendingMemberId) && (
+      {pendingMember && (pendingToken || pendingMemberId || pendingMember.member_id) && (
         <div className="card border-l-4 border-l-primary-500 p-5">
           <h3 className="font-semibold">{t('attendance.confirmAttendance')}</h3>
           <div className="mt-3 flex items-center gap-4 rounded-lg bg-surface-secondary p-4">
@@ -463,7 +450,7 @@ export default function ServantScanQR() {
                 className="btn-secondary btn-md flex-1">
                 {t('common.cancel')}
               </button>
-              <button onClick={() => confirmAttendance(pendingToken ?? '', pendingMemberId ?? undefined)} disabled={loading || !confirmContextId}
+              <button onClick={() => confirmAttendance(pendingToken ?? '', (pendingMemberId ?? pendingMember?.member_id) ?? undefined)} disabled={loading || !confirmContextId || !(pendingToken || pendingMemberId || pendingMember?.member_id)}
                 className="btn-primary btn-md flex-1">
                 {loading ? t('common.saving') : t('attendance.confirmAttendance')}
               </button>
@@ -492,7 +479,6 @@ export default function ServantScanQR() {
               <p className="text-sm text-muted">{t('attendance.noMembersAssigned')}</p>
             ) : (
               members
-                .filter((m) => !selectedClassId || m.class_id === selectedClassId || m.classe?.id === selectedClassId)
                 .map((member) => {
                 const present = todayAttended.has(member.id)
                 return (

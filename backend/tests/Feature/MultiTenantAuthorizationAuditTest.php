@@ -157,6 +157,7 @@ class MultiTenantAuthorizationAuditTest extends TestCase
         $this->eventB = Event::factory()->create([
             'name' => 'Audit Event B',
             'church_id' => $this->churchB->id,
+            'stage_id' => $this->stageB1->id,
             'class_year_id' => $this->classB1->id,
             'created_by' => $this->adminB->id,
         ]);
@@ -447,22 +448,25 @@ class MultiTenantAuthorizationAuditTest extends TestCase
         );
     }
 
-    public function test_admin_cannot_read_foreign_event(): void
+    public function test_stage_admin_cannot_read_foreign_event(): void
     {
+        // Events are managed by the stage tier. A Stage Admin of Church A must
+        // not reach a Church B event; the General Secretary is refused on every
+        // event endpoint regardless of tenant (EventGeneralSecretaryAccessTest).
         $this->assertDenied(
-            $this->getJson('/api/v1/events/'.$this->eventB->id, $this->headers($this->adminA)),
+            $this->getJson('/api/v1/events/'.$this->eventB->id, $this->headers($this->stageAdminA1)),
             [403, 404],
             'GET /events/{foreign} must not disclose another tenant\'s event'
         );
     }
 
-    public function test_admin_cannot_update_foreign_event(): void
+    public function test_stage_admin_cannot_update_foreign_event(): void
     {
         $this->assertDenied(
             $this->putJson(
                 '/api/v1/events/'.$this->eventB->id,
                 ['name' => 'Hacked by church A', 'is_active' => true],
-                $this->headers($this->adminA)
+                $this->headers($this->stageAdminA1)
             ),
             [403, 404, 422],
             'PUT /events/{foreign} must not mutate another tenant\'s event'
@@ -474,10 +478,10 @@ class MultiTenantAuthorizationAuditTest extends TestCase
         );
     }
 
-    public function test_admin_cannot_delete_foreign_event(): void
+    public function test_stage_admin_cannot_delete_foreign_event(): void
     {
         $this->assertDenied(
-            $this->deleteJson('/api/v1/events/'.$this->eventB->id, [], $this->headers($this->adminA)),
+            $this->deleteJson('/api/v1/events/'.$this->eventB->id, [], $this->headers($this->stageAdminA1)),
             [403, 404],
             'DELETE /events/{foreign} must not delete another tenant\'s event'
         );

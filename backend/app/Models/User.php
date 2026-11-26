@@ -331,7 +331,12 @@ class User extends Authenticatable
 
     public function isStageAdmin(): bool
     {
-        return $this->role === UserRole::StageAdmin;
+        return $this->role === UserRole::StageAdmin || $this->role === UserRole::StageSecretary;
+    }
+
+    public function isStageSecretary(): bool
+    {
+        return $this->role === UserRole::StageSecretary;
     }
 
     public function isMember(): bool
@@ -361,9 +366,11 @@ class User extends Authenticatable
             UserRole::PlatformAdmin,
             UserRole::Admin,
             UserRole::AssistantAdmin => UserScope::Church,
-            // Stage admins never fall back to a class or personal scope. A missing
-            // or invalid explicit assignment resolves to an empty Stage scope.
-            UserRole::StageAdmin => UserScope::Stage,
+            // Stage admins and stage secretaries never fall back to a class or
+            // personal scope. A missing or invalid explicit assignment resolves
+            // to an empty Stage scope.
+            UserRole::StageAdmin,
+            UserRole::StageSecretary => UserScope::Stage,
             UserRole::Servant => UserScope::ClassScope,
             UserRole::Member => UserScope::Self,
         };

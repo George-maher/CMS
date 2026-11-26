@@ -114,12 +114,15 @@ class CreateUserStageOwnershipTest extends TestCase
     // =================================================================
 
     /**
-     * A member payload carrying a FOREIGN stage id must be refused, not
+     * A servant payload carrying a FOREIGN stage id must be refused, not
      * 500'd, and must not write a row.
+     *
+     * The General Secretary may only provision servants, so this is the role
+     * that actually exercises the stage-ownership check on `POST /users`.
      */
-    public function test_church_admin_cannot_create_member_with_foreign_stage_id(): void
+    public function test_church_admin_cannot_create_servant_with_foreign_stage_id_only(): void
     {
-        [$churchA, $stageA, $classA] = $this->tenant('A');
+        [$churchA] = $this->tenant('A');
         [, $stageB] = $this->tenant('B');
 
         $headers = $this->auth($this->churchAdmin($churchA));
@@ -131,8 +134,8 @@ class CreateUserStageOwnershipTest extends TestCase
         $response = $this->withHeaders($headers)
             ->postJson('/api/v1/users', $this->payload(
                 'probe.member@login.test',
-                UserRole::Member->value,
-                $classA->id,
+                UserRole::Servant->value,
+                null,
                 $stageB->id,
             ));
 
@@ -149,22 +152,23 @@ class CreateUserStageOwnershipTest extends TestCase
     }
 
     /**
-     * Same for a servant target, which took the identical unguarded path.
+     * The General Secretary servant flow is stage-only: a class is refused even
+     * when it belongs to the actor's own church, so stage assignment and class
+     * membership cannot be conflated into one request.
      */
-    public function test_church_admin_cannot_create_servant_with_foreign_stage_id(): void
+    public function test_church_admin_cannot_create_servant_with_class_id(): void
     {
         [$churchA, , $classA] = $this->tenant('A');
-        [, $stageB] = $this->tenant('B');
 
         $response = $this->withHeaders($this->auth($this->churchAdmin($churchA)))
             ->postJson('/api/v1/users', $this->payload(
                 'probe.servant@login.test',
                 UserRole::Servant->value,
                 $classA->id,
-                $stageB->id,
+                null,
             ));
 
-        $this->assertContains($response->getStatusCode(), [403, 422]);
+        $this->assertSame(403, $response->getStatusCode());
         $this->assertDatabaseMissing('users', ['email' => 'probe.servant@login.test']);
     }
 
@@ -172,7 +176,7 @@ class CreateUserStageOwnershipTest extends TestCase
      * A foreign stage with NO class at all — the pure `stage_id` case, which
      * never touched the class branch.
      */
-    public function test_church_admin_cannot_create_member_with_foreign_stage_id_and_no_class(): void
+    public function test_church_admin_cannot_create_servant_with_foreign_stage_id_and_no_class(): void
     {
         [$churchA] = $this->tenant('A');
         [, $stageB] = $this->tenant('B');
@@ -180,7 +184,7 @@ class CreateUserStageOwnershipTest extends TestCase
         $response = $this->withHeaders($this->auth($this->churchAdmin($churchA)))
             ->postJson('/api/v1/users', $this->payload(
                 'probe.noclass@login.test',
-                UserRole::Member->value,
+                UserRole::Servant->value,
                 null,
                 $stageB->id,
             ));
@@ -210,22 +214,22 @@ class CreateUserStageOwnershipTest extends TestCase
      */
     public function test_foreign_stage_id_never_produces_a_server_error(): void
     {
-        [$churchA, , $classA] = $this->tenant('A');
+        [$churchA] = $this->tenant('A');
         [, $stageB] = $this->tenant('B');
 
         $absent = $this->withHeaders($this->auth($this->churchAdmin($churchA)))
             ->postJson('/api/v1/users', $this->payload(
                 'oracle.absent@login.test',
-                UserRole::Member->value,
-                $classA->id,
+                UserRole::Servant->value,
+                null,
                 999_999,
             ));
 
         $foreign = $this->withHeaders($this->auth($this->churchAdmin($churchA)))
             ->postJson('/api/v1/users', $this->payload(
                 'oracle.foreign@login.test',
-                UserRole::Member->value,
-                $classA->id,
+                UserRole::Servant->value,
+                null,
                 $stageB->id,
             ));
 
@@ -258,7 +262,32 @@ class CreateUserStageOwnershipTest extends TestCase
      * An own-church stage is still accepted. This is the false-positive guard:
      * a fix that simply forbade every `stage_id` would pass the tests above.
      */
-    public function test_church_admin_can_still_create_member_with_own_stage_id(): void
+    public function test_church_admin_can_create_servant_with_own_stage_id(): void
+    {
+        [$churchA, $stageA] = $this->tenant('A');
+
+        $this->withHeaders($this->auth($this->churchAdmin($churchA)))
+            ->postJson('/api/v1/users', $this->payload(
+                'own.servant@login.test',
+                UserRole::Servant->value,
+                null,
+                $stageA->id,
+            ))
+            ->assertStatus(201);
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'own.servant@login.test',
+            'role' => UserRole::Servant->value,
+            'church_id' => $churchA->id,
+            'stage_id' => $stageA->id,
+        ]);
+    }
+
+    /**
+     * The General Secretary cannot create a member, even inside their own
+     * church and with a stage that belongs to them.
+     */
+    public function test_church_admin_cannot_create_member_with_own_stage_id(): void
     {
         [$churchA, $stageA, $classA] = $this->tenant('A');
 
@@ -269,50 +298,49 @@ class CreateUserStageOwnershipTest extends TestCase
                 $classA->id,
                 $stageA->id,
             ))
-            ->assertStatus(201);
+            ->assertStatus(403);
 
-        $this->assertDatabaseHas('users', [
-            'email' => 'own.member@login.test',
-            'church_id' => $churchA->id,
-            'stage_id' => $stageA->id,
-        ]);
+        $this->assertDatabaseMissing('users', ['email' => 'own.member@login.test']);
     }
 
     /**
-     * `stage_id` stays optional, and omitting it keeps deriving the stage from
-     * the class.
+     * `stage_id` stays optional for servants: the General Secretary may create
+     * the account first and assign a stage immediately afterwards from the
+     * servant detail page.
      */
-    public function test_omitted_stage_id_still_derives_stage_from_class(): void
+    public function test_servant_can_be_created_without_a_stage(): void
     {
-        [$churchA, $stageA, $classA] = $this->tenant('A');
+        [$churchA] = $this->tenant('A');
 
         $this->withHeaders($this->auth($this->churchAdmin($churchA)))
             ->postJson('/api/v1/users', $this->payload(
                 'derived.member@login.test',
-                UserRole::Member->value,
-                $classA->id,
+                UserRole::Servant->value,
+                null,
                 null,
             ))
             ->assertStatus(201);
 
         $this->assertDatabaseHas('users', [
             'email' => 'derived.member@login.test',
+            'role' => UserRole::Servant->value,
             'church_id' => $churchA->id,
-            'stage_id' => $stageA->id,
+            'stage_id' => null,
         ]);
     }
 
     /**
-     * A member with no class and no stage is still valid.
+     * A servant with no class and no stage is still valid; both assignments are
+     * separate, later steps.
      */
-    public function test_member_without_any_scope_is_still_created(): void
+    public function test_servant_without_any_scope_is_still_created(): void
     {
         [$churchA] = $this->tenant('A');
 
         $this->withHeaders($this->auth($this->churchAdmin($churchA)))
             ->postJson('/api/v1/users', $this->payload(
                 'bare.member@login.test',
-                UserRole::Member->value,
+                UserRole::Servant->value,
                 null,
                 null,
             ))
@@ -320,6 +348,7 @@ class CreateUserStageOwnershipTest extends TestCase
 
         $this->assertDatabaseHas('users', [
             'email' => 'bare.member@login.test',
+            'role' => UserRole::Servant->value,
             'church_id' => $churchA->id,
         ]);
     }

@@ -241,4 +241,71 @@ class MemberProfileAccessTest extends TestCase
         $this->assertSame(404, $outsideTenant->getStatusCode());
         $this->assertSame($insideTenant->getContent(), $outsideTenant->getContent());
     }
+
+    public function test_profile_payload_never_contains_authentication_secrets(): void
+    {
+        $response = $this->fetchAs($this->memberOne, $this->memberOne->id);
+
+        $response->assertOk();
+
+        /** @var array<string, mixed> $member */
+        $member = $response->json('data.member');
+
+        // The response is a deliberate allow-list. These keys must never be
+        // added to it: the member profile is read by servants and stage admins.
+        foreach (['password', 'remember_token', 'email_verification_token', 'email_verification_token_expires_at', 'attendance_qr_token'] as $secretKey) {
+            $this->assertArrayNotHasKey($secretKey, $member);
+        }
+
+        $encoded = (string) $response->getContent();
+        $this->assertStringNotContainsString('$2y$', $encoded);
+        $this->assertStringNotContainsString((string) $this->memberOne->attendance_qr_token, $encoded);
+    }
+
+    public function test_stage_admin_can_view_a_classless_member_anchored_to_their_stage(): void
+    {
+        $stageAdmin = $this->actor(UserRole::StageAdmin, [
+            'stage_id' => $this->stage->id,
+            'scope' => UserScope::Stage->value,
+        ]);
+
+        $classlessMember = User::factory()->create([
+            'role' => UserRole::Member,
+            'church_id' => $this->church->id,
+            'stage_id' => $this->stage->id,
+            'class_id' => null,
+            'scope' => UserScope::Self->value,
+            'application_status' => 'approved',
+            'is_active' => true,
+        ]);
+
+        $this->fetchAs($stageAdmin, $classlessMember->id)
+            ->assertOk()
+            ->assertJsonPath('data.member.id', $classlessMember->id)
+            ->assertJsonPath('data.member.class_id', null)
+            ->assertJsonPath('data.member.stage.id', $this->stage->id);
+    }
+
+    public function test_servant_cannot_view_a_classless_member(): void
+    {
+        $servant = $this->actor(UserRole::Servant, [
+            'stage_id' => $this->stage->id,
+            'class_id' => $this->classOne->id,
+        ]);
+
+        $classlessMember = User::factory()->create([
+            'role' => UserRole::Member,
+            'church_id' => $this->church->id,
+            'stage_id' => $this->stage->id,
+            'class_id' => null,
+            'scope' => UserScope::Self->value,
+            'application_status' => 'approved',
+            'is_active' => true,
+        ]);
+
+        $this->assertUniformNotFound(
+            $this->fetchAs($servant, $classlessMember->id),
+            $classlessMember
+        );
+    }
 }

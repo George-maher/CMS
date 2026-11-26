@@ -24,12 +24,21 @@ export interface StageWithClasses extends Stage {
   classes: Classe[]
 }
 
-export type UserRole = 'platform_admin' | 'admin' | 'assistant_admin' | 'stage_admin' | 'servant' | 'member'
+export type UserRole = 'platform_admin' | 'admin' | 'assistant_admin' | 'stage_admin' | 'stage_secretary' | 'servant' | 'member'
 
 export type QRInviteType =
   | 'admin_to_servant_invite'
   | 'servant_to_member_invite'
   | 'attendance_qr'
+
+/**
+ * Server-derived invitation purpose. It is never sent by the client and is the
+ * single source of truth for the role granted at registration:
+ *  - `stage_admin_registration` grants the Stage Admin role for the invite's stage;
+ *  - `servant_registration` grants a regular servant (class-bound when a class is set);
+ *  - `null` is a legacy invitation and always resolves to the pre-existing role.
+ */
+export type QRInvitePurpose = 'stage_admin_registration' | 'servant_registration'
 
 export type PointType = 'attendance' | 'bonus' | 'adjustment'
 
@@ -70,6 +79,11 @@ export interface QRInvite {
   id: number
   type: QRInviteType
   type_label: string
+  /** Explicit, server-derived purpose (null for legacy invitations). */
+  purpose?: QRInvitePurpose | null
+  /** Role the invitee will receive, derived from purpose by the backend. */
+  target_role?: UserRole | null
+  servant_assignment?: 'class' | 'stage' | null
   status: InviteStatus
   creator: { id: number; name: string } | null
   used_by: {
@@ -259,10 +273,10 @@ export interface EventViewEntry {
 export interface EventViewer {
   id: number
   name: string
-  email: string
   member_id: string | null
   classe: { id: number; name: string } | null
-  viewed_at?: string
+  viewed_at?: string | null
+  has_viewed?: boolean
 }
 
 export interface Event {
@@ -299,6 +313,9 @@ export interface Event {
   target_classes: { id: number; name: string }[] | null
   classe: { id: number; name: string } | null
   class_id: number | null
+  /** Owning stage. Null on legacy events created before stage ownership. */
+  stage_id?: number | null
+  stage?: { id: number; name: string } | null
   creator: { id: number; name: string } | null
   responsible_servant_id?: number | null
   responsible_servant?: { id: number; name: string; phone: string | null; avatar: string | null } | null
@@ -386,10 +403,13 @@ export interface RegisterPayload {
   password_confirmation: string
   invite_token: string
   birthday?: string
-  class_id?: number | null
   phone?: string
   address?: string
   member_address?: string
+  /** Only accepted when the invitation does not already pin a stage. */
+  stage_id?: number
+  /** Only accepted when the invitation does not already pin a class. */
+  class_id?: number
 }
 
 export interface CreateUserPayload {
@@ -411,6 +431,7 @@ export interface CreateUserPayload {
 export interface CreateQRInvitePayload {
   type: QRInviteType
   class_id?: number | null
+  stage_id?: number | null
   attendance_context_id?: number | null
   max_uses?: number | null
   expires_in_hours?: number | null
@@ -526,7 +547,7 @@ export interface PlatformDashboardStats {
   active_churches: number
   suspended_churches: number
   total_users: number
-  recent_applications: { id: number; church_name: string; priest_name: string; created_at: string }[]
+  recent_applications: { id: number; church_name: string; main_servant_name: string; created_at: string }[]
 }
 
 export interface ApplicationCounts {

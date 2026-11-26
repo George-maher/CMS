@@ -30,7 +30,7 @@ class UserController extends Controller
         $perPage = (int) $perPage;
 
         /** @var array<string, mixed> $filters */
-        $filters = $request->only(['role', 'class_id', 'search', 'stage_id', 'membership_status', 'is_active']);
+        $filters = $request->only(['role', 'class_id', 'search', 'stage_id', 'membership_status', 'is_active', 'unassigned']);
 
         /** @var User|null $authUser */
         $authUser = $request->user();
@@ -102,6 +102,36 @@ class UserController extends Controller
             $classId = $data['class_id'] ?? null;
             if ($classId === null || ! $this->classWithinScope($authUser, $classId)) {
                 return response()->json(['message' => 'Forbidden.'], 403);
+            }
+        }
+
+        if ($authUser !== null && $authUser->isAdmin()) {
+            // General Secretary (`admin` / `assistant_admin`): the only account
+            // this role may provision directly is a servant. Members, privileged
+            // peers and stage admins are refused here rather than merely hidden
+            // in the UI — the endpoint is client-reachable, so the UI is not a
+            // security boundary.
+            if (($data['role'] ?? null) !== UserRole::Servant->value) {
+                return response()->json(['message' => __('user.general_secretary_servant_only')], 403);
+            }
+
+            // Stage assignment and class membership are separate
+            // responsibilities. A servant is placed in a stage; joining a class
+            // is a later, explicit action performed on the class itself, so the
+            // General Secretary flow never accepts `class_id`.
+            if (array_key_exists('class_id', $data) && $data['class_id'] !== null) {
+                return response()->json(['message' => __('user.servant_no_class')], 403);
+            }
+
+            // `stage_id` is optional, but when supplied it must resolve inside
+            // the actor's own church. `stageWithinScope()` resolves the row
+            // through the fail-closed ChurchScope, so a foreign stage is
+            // indistinguishable from a missing one and its existence is not
+            // disclosed.
+            /** @var int|null $servantStageId */
+            $servantStageId = isset($data['stage_id']) && is_numeric($data['stage_id']) ? (int) $data['stage_id'] : null;
+            if ($servantStageId !== null && ! $this->stageWithinScope($authUser, $servantStageId)) {
+                return response()->json(['message' => __('user.servant_stage_outside_authority')], 403);
             }
         }
 

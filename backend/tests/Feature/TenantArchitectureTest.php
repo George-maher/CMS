@@ -6,7 +6,6 @@ use App\Contracts\ScopeResolverInterface;
 use App\Enums\UserRole;
 use App\Enums\UserScope;
 use App\Http\Controllers\Api\ClasseController;
-use App\Http\Controllers\Api\EventController;
 use App\Http\Requests\EventRequest;
 use App\Http\Requests\RegisterRequest;
 use App\Http\Requests\StoreClasseRequest;
@@ -32,6 +31,7 @@ use App\Modules\User\Services\UserService;
 use App\Policies\ClassePolicy;
 use App\Services\AuthService;
 use App\Services\ClasseService;
+use App\Services\EventAuthorizationService;
 use App\Services\ScopeResolver;
 use App\Traits\BelongsToChurch;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -204,7 +204,7 @@ class TenantArchitectureTest extends TestCase
         $cc = ClasseController::class;
         $uc = UserController::class;
         $us = UserService::class;
-        $ec = EventController::class;
+        $eventAuthorization = EventAuthorizationService::class;
 
         return [
             // [FormRequest, field, ownership enforced by, note]
@@ -250,13 +250,13 @@ class TenantArchitectureTest extends TestCase
             [
                 EventRequest::class,
                 'class_id',
-                $ec.'::targetsWithinScope',
+                $eventAuthorization.'::assertCanTargetClasses',
                 'An event must not be retargeted at another church class.',
             ],
             [
                 EventRequest::class,
                 'target_class_ids.*',
-                $ec.'::targetsWithinScope',
+                $eventAuthorization.'::assertCanTargetClasses',
                 'Every element must pass; a mixed array must be rejected whole.',
             ],
             [

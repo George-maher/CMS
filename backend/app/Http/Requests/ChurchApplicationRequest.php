@@ -36,7 +36,6 @@ class ChurchApplicationRequest extends FormRequest
 
         return [
             'church_name' => ['required', 'string', 'max:255', new NotPlaceholder],
-            'service_name' => ['nullable', 'string', 'max:255'],
             'priest_name' => ['required', 'string', 'max:255', new NotPlaceholder],
             'main_servant_name' => ['required', 'string', 'max:255', new NotPlaceholder],
             'phone' => ['required', new PhoneRule, new NotPlaceholder],

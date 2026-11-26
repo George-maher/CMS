@@ -18,6 +18,7 @@ class RecordAttendanceRequest extends FormRequest
             'qr_token' => ['required', 'string'],
             'event_id' => ['sometimes', 'integer', 'exists:events,id'],
             'attendance_context_id' => ['required', 'integer', 'exists:attendance_contexts,id'],
+            'method' => ['sometimes', 'string', 'in:qr,token,id'],
         ];
     }
 }

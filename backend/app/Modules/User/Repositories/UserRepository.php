@@ -132,6 +132,15 @@ class UserRepository implements UserRepositoryInterface
             $query->where('class_year_id', $filters['class_year_id']);
         }
 
+        // Members who registered without selecting a class. Combined with the
+        // scope predicates above this never widens visibility: a stage/scoped
+        // principal still only sees the unassigned users already inside their
+        // own scope, and a member with neither a class nor a stage remains
+        // visible only to the church-wide admin tier.
+        if (! empty($filters['unassigned'])) {
+            $query->whereNull('class_id');
+        }
+
         if (! empty($filters['is_active'])) {
             $query->where('is_active', $filters['is_active'] === 'true' || $filters['is_active'] === true);
         }
@@ -148,7 +157,7 @@ class UserRepository implements UserRepositoryInterface
 
         // UserResource never lazy-loads, so every relation it reads must be
         // eager-loaded here or the list response would silently null them.
-        return $query->with(['classe', 'church', 'createdBy', 'servant'])
+        return $query->with(['classe.stage', 'stage', 'church', 'createdBy', 'servant'])
             ->withSum('points as points_sum', 'points')
             ->latest()
             ->paginate($perPage);
@@ -205,7 +214,7 @@ class UserRepository implements UserRepositoryInterface
             ->byRole(UserRole::Member)
             ->where('class_id', $classYearId)
             ->active()
-            ->with(['servant', 'classe'])
+            ->with(['servant', 'classe.stage', 'stage'])
             ->withSum('points as points_sum', 'points')
             ->get();
     }
@@ -219,7 +228,7 @@ class UserRepository implements UserRepositoryInterface
             ->byRole(UserRole::Member)
             ->where('class_id', $classYearId)
             ->active()
-            ->with(['servant', 'classe'])
+            ->with(['servant', 'classe.stage', 'stage'])
             ->withSum('points as points_sum', 'points')
             ->paginate($perPage);
     }

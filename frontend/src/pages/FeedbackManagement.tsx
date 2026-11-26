@@ -16,6 +16,11 @@ export default function FeedbackManagement() {
   const { t } = useTranslation()
   const { user } = useAuth()
   const isAdmin = user?.role === 'admin' || user?.role === 'assistant_admin'
+  // Stage Admins may identify an anonymous sender, but only because the
+  // backend already filters their list to their own stage. Servants never can.
+  // This flag is UX only: the backend nulls the sender for servants regardless
+  // of what a payload might contain.
+  const canRevealSender = isAdmin || user?.role === 'stage_admin'
   const [feedback, setFeedback] = useState<Feedback[]>([])
   const [meta, setMeta] = useState({ current_page: 1, last_page: 1, per_page: 15, total: 0 })
   const [unresolvedCount, setUnresolvedCount] = useState(0)
@@ -74,7 +79,7 @@ export default function FeedbackManagement() {
     { key: 'created_at', header: t('feedback.date'), render: (f) => fmtDate(new Date(f.created_at)) },
     { key: 'category', header: t('feedback.category'), render: (f) => f.category ? <Badge variant="info">{f.category_label}</Badge> : <span className="text-muted">-</span> },
     { key: 'user', header: t('feedback.fromMember'), render: (f) => {
-      if (f.is_anonymous && !f.user) {
+      if (f.is_anonymous && !canRevealSender) {
         return <span className="flex items-center gap-1 text-sm text-muted"><EyeOff className="h-3 w-3" />{t('feedback.anonymous')}</span>
       }
       if (f.user) return f.user.name
@@ -102,7 +107,7 @@ export default function FeedbackManagement() {
 
       <DataTable columns={[...columns, { key: 'actions', header: '', render: (f) => (
         <div className="flex gap-2">
-          <button onClick={() => handleViewFeedback(f.id)} className="btn-ghost btn-sm"><Eye className="h-4 w-4" /></button>
+          <button aria-label={t('common.view')} onClick={() => handleViewFeedback(f.id)} className="btn-ghost btn-sm"><Eye className="h-4 w-4" /></button>
           {!f.is_resolved && <button onClick={() => handleResolve(f.id)} className="btn-ghost btn-sm">{t('feedback.markResolved')}</button>}
         </div>
       )}]}
@@ -112,7 +117,7 @@ export default function FeedbackManagement() {
         {selectedFeedback && (
           <div className="space-y-4">
             <div className="flex items-center gap-2 text-sm text-secondary flex-wrap">
-              {selectedFeedback.is_anonymous && !selectedFeedback.user ? (
+              {selectedFeedback.is_anonymous && !canRevealSender ? (
                 <span className="flex items-center gap-1"><EyeOff className="h-3 w-3" /> {t('feedback.anonymous')}</span>
               ) : selectedFeedback.user ? (
                 <span className="font-medium text-foreground">{selectedFeedback.user.name}</span>
@@ -124,8 +129,8 @@ export default function FeedbackManagement() {
               <span className="ml-auto">{fmtDateTime(new Date(selectedFeedback.created_at))}</span>
             </div>
 
-            {/* Admin-only: full sender identity */}
-            {isAdmin && (
+            {/* Reviewers allowed to identify anonymous senders (never servants) */}
+            {canRevealSender && (
               <div className="rounded-lg border border-border bg-surface-secondary p-3 text-sm">
                 <div className="flex items-center gap-2 mb-1">
                   <p className="text-xs font-medium text-secondary">{t('feedback.senderInfo')}</p>

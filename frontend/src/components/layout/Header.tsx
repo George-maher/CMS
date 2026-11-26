@@ -10,6 +10,7 @@ import { getUnreadCount, listNotifications, markAsRead, markAllAsRead } from '@/
 import type { NotificationItem } from '@/types'
 import { fmtDateTime } from '@/lib/dates'
 import { logCatch } from '@/lib/debug'
+import { eventManagementPath } from '@/lib/roles'
 
 interface Props {
   onMenuClick: () => void
@@ -189,7 +190,7 @@ export default function Header({ onMenuClick }: Props) {
     if (!notif.event_id) return null
     if (user?.role === 'member') return `/member/events/${notif.event_id}`
     if (user?.role === 'servant') return `/servant/events/${notif.event_id}`
-    return `/${user?.role === 'assistant_admin' ? 'assistant-admin' : 'admin'}/events/${notif.event_id}`
+    return `${eventManagementPath(user?.role, notif.event_id)}`
   }
 
   const handleNotificationClick = (notif: NotificationItem) => {

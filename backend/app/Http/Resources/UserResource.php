@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use App\Contracts\FileUploadServiceInterface;
 use App\Models\Church;
 use App\Models\Classe;
+use App\Models\Stage;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -16,7 +17,7 @@ class UserResource extends JsonResource
     public function toArray(Request $request): array
     {
         $authUser = $request->user();
-        $isStaff = $authUser && ($authUser->isAdmin() || $authUser->isServant());
+        $isStaff = $authUser && ($authUser->isAdmin() || $authUser->isStageAdmin() || $authUser->isServant());
         $fileUploadService = app(FileUploadServiceInterface::class);
 
         return [
@@ -45,6 +46,13 @@ class UserResource extends JsonResource
                 ? new ClasseResource($this->classe)
                 : null,
             'class_id' => $this->class_id,
+            'stage_id' => $this->stage_id,
+            'stage' => $this->relationLoaded('stage') && $this->stage instanceof Stage
+                ? [
+                    'id' => $this->stage->id,
+                    'name' => $this->stage->name,
+                ]
+                : null,
             'servant' => $this->relationLoaded('servant') && $this->servant instanceof User
                 ? [
                     'id' => $this->servant->id,

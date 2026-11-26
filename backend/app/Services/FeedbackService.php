@@ -45,8 +45,10 @@ class FeedbackService implements FeedbackServiceInterface
         ];
     }
 
-    /** @param array<string, mixed> $filters */
-    /** @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
     public function list(int $perPage = 15, array $filters = [], array|int|null $classYearIds = null): array
     {
         if ($classYearIds !== null) {
@@ -65,9 +67,10 @@ class FeedbackService implements FeedbackServiceInterface
                 'per_page' => $paginator->perPage(),
                 'total' => $paginator->total(),
             ],
-            'unresolved_count' => $this->feedbackRepository->countUnresolved($classYearIds !== null
-                ? (is_array($classYearIds) ? $classYearIds : [$classYearIds])
-                : null),
+            // The counter must share the exact class/stage predicate of the
+            // list, otherwise the badge would advertise records the reviewer
+            // can never open.
+            'unresolved_count' => $this->feedbackRepository->countUnresolved($filters),
         ];
     }
 

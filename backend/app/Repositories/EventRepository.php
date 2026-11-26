@@ -113,7 +113,7 @@ class EventRepository implements EventRepositoryInterface
      */
     public function paginate(int $perPage = 15, array $filters = []): LengthAwarePaginator
     {
-        $query = Event::with(['creator', 'classe', 'targets.classe']);
+        $query = Event::with(['creator', 'classe', 'targets.classe'])->withCount('views');
 
         if (! empty($filters['upcoming']) && filter_var($filters['upcoming'], FILTER_VALIDATE_BOOLEAN)) {
             $query->where(function (Builder $q) {
@@ -124,6 +124,13 @@ class EventRepository implements EventRepositoryInterface
 
         if (! empty($filters['active_only']) && filter_var($filters['active_only'], FILTER_VALIDATE_BOOLEAN)) {
             $query->where('is_active', true);
+        }
+
+        if (isset($filters['stage_id']) && is_numeric($filters['stage_id'])) {
+            // Stage-scoped listing. Legacy events (stage_id IS NULL) never match
+            // any real stage id, so they stay out of stage-scoped lists without
+            // being modified or guessed into a stage.
+            $query->where('events.stage_id', (int) $filters['stage_id']);
         }
 
         /** @var int|string|null $classId */

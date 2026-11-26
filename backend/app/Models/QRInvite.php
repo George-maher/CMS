@@ -2,7 +2,10 @@
 
 namespace App\Models;
 
+use App\Enums\QRInvitePurpose;
 use App\Enums\QRInviteType;
+use App\Enums\ServantAssignmentScope;
+use App\Enums\UserRole;
 use App\Models\Scopes\ChurchScope;
 use App\Traits\AuditableTrait;
 use App\Traits\BelongsToChurch;
@@ -16,6 +19,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * @property int $id
  * @property QRInviteType $type
+ * @property QRInvitePurpose|null $purpose
+ * @property ServantAssignmentScope|null $servant_assignment
  * @property string $token
  * @property string|null $client_request_id
  * @property int|null $created_by
@@ -51,6 +56,8 @@ class QRInvite extends Model
 
     protected $fillable = [
         'type',
+        'purpose',
+        'servant_assignment',
         'token',
         'client_request_id',
         'created_by',
@@ -73,6 +80,8 @@ class QRInvite extends Model
     {
         return [
             'type' => QRInviteType::class,
+            'purpose' => QRInvitePurpose::class,
+            'servant_assignment' => ServantAssignmentScope::class,
             'expires_at' => 'datetime',
             'used_at' => 'datetime',
             'is_revoked' => 'boolean',
@@ -113,6 +122,97 @@ class QRInvite extends Model
     public function stage(): BelongsTo
     {
         return $this->belongsTo(Stage::class, 'stage_id');
+    }
+
+    /**
+     * @return BelongsTo<Church, $this>
+     */
+    public function church(): BelongsTo
+    {
+        return $this->belongsTo(Church::class, 'church_id');
+    }
+
+    /**
+     * Resolve the role the invitation grants.
+     *
+     * The explicit `purpose` is the only thing that can grant Stage Admin.
+     * `servant_assignment = stage` on its own is a legacy/structural marker and
+     * must never promote an invitee, so a legacy row without a purpose keeps
+     * creating an ordinary servant.
+     */
+    public function targetRole(): ?UserRole
+    {
+        if ($this->type === QRInviteType::AdminToServantInvite) {
+            return match ($this->purpose) {
+                QRInvitePurpose::StageAdminRegistration => UserRole::StageAdmin,
+                QRInvitePurpose::StageSecretaryRegistration => UserRole::StageSecretary,
+                default => UserRole::Servant,
+            };
+        }
+
+        return $this->type->targetRole();
+    }
+
+    public function isStageAdminRegistration(): bool
+    {
+        return $this->type === QRInviteType::AdminToServantInvite
+            && $this->purpose === QRInvitePurpose::StageAdminRegistration;
+    }
+
+    public function isStageSecretaryRegistration(): bool
+    {
+        return $this->type === QRInviteType::AdminToServantInvite
+            && $this->purpose === QRInvitePurpose::StageSecretaryRegistration;
+    }
+
+    /**
+     * Resolve how a servant invitation assigns the new account.
+     *
+     * New General Secretary stage invites explicitly carry `stage`; class-bound
+     * invites carry `class`. A legacy row with a class is inferred as
+     * class-bound because the persisted class is unambiguous. A legacy row
+     * without a class returns null and must be rejected — never guessed as a
+     * stage invite.
+     */
+    public function servantAssignmentScope(): ?ServantAssignmentScope
+    {
+        if ($this->type !== QRInviteType::AdminToServantInvite) {
+            return null;
+        }
+
+        if ($this->servant_assignment !== null) {
+            return $this->servant_assignment;
+        }
+
+        return $this->class_id !== null
+            ? ServantAssignmentScope::ClassAssignment
+            : null;
+    }
+
+    public function isStageAssignedServantInvite(): bool
+    {
+        return $this->servantAssignmentScope() === ServantAssignmentScope::StageAssignment;
+    }
+
+    /**
+     * Whether the invitee must be bound to one exact class.
+     *
+     * Explicit-purpose invites describe their own assignment (a stage for Stage
+     * Admin, an optional class for a servant), so they never demand a class.
+     * Only legacy servant rows keep the old rule: classless and not marked as a
+     * stage invite is ambiguous and must be rejected.
+     */
+    public function requiresClass(): bool
+    {
+        if ($this->type !== QRInviteType::AdminToServantInvite) {
+            return false;
+        }
+
+        if ($this->purpose !== null) {
+            return false;
+        }
+
+        return ! $this->isStageAssignedServantInvite();
     }
 
     /**
@@ -162,7 +262,12 @@ class QRInvite extends Model
         $user = User::with([
             'classe' => static fn (Relation $query) => $query->withoutGlobalScope(ChurchScope::class),
             'classe.stage' => static fn (Relation $query) => $query->withoutGlobalScope(ChurchScope::class),
+            'stage' => static fn (Relation $query) => $query->withoutGlobalScope(ChurchScope::class),
         ])->find($userId);
+
+        // Stage Admins are stage-scoped and have no class, so fall back to
+        // their own stage when the class-derived stage is absent.
+        $classStageName = $user?->classe?->stage?->name;
 
         $userEntry = [
             'id' => $userId,
@@ -172,7 +277,7 @@ class QRInvite extends Model
             'member_id' => $user?->member_id,
             'class_id' => $user?->class_id,
             'class_name' => $user?->classe?->name,
-            'stage_name' => $user?->classe?->stage?->name,
+            'stage_name' => $classStageName ?? $user?->stage?->name,
             'used_at' => now()->toISOString(),
         ];
 

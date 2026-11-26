@@ -25,6 +25,7 @@ const routeImports: Record<string, ImportFn> = {
   '/stage/leaderboard': () => import('@/pages/admin/Leaderboard'),
   '/stage/users': () => import('@/pages/admin/Users'),
   '/stage/qr': () => import('@/pages/admin/QRManagement'),
+  '/stage/feedback': () => import('@/pages/FeedbackManagement'),
   '/stage/absent-members': () => import('@/pages/AbsentMembers'),
   '/stage/attendance-contexts': () => import('@/pages/AttendanceContextManagement'),
   '/stage/profile-update-requests': () => import('@/pages/servant/ProfileUpdateRequests'),

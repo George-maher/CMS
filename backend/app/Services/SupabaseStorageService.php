@@ -20,6 +20,14 @@ class SupabaseStorageService implements StorageServiceInterface
     /** @var array<int, string> */
     protected array $allowedImageMimes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
+    /** @var array<string, string> MIME type => extension used in the storage key. */
+    protected array $imageExtensions = [
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/gif' => 'gif',
+        'image/webp' => 'webp',
+    ];
+
     /** @var array<int, string> */
     protected array $allowedDocumentMimes = [
         'application/pdf',
@@ -53,6 +61,17 @@ class SupabaseStorageService implements StorageServiceInterface
         /** @var int $maxDocumentSize */
         $maxDocumentSize = config('supabase-storage.max_document_size', 10240);
         $this->maxDocumentSize = $maxDocumentSize;
+
+        // Accepted image MIME types and their storage-key extensions come
+        // from config so request validation, this driver and the local driver
+        // cannot drift apart (which previously turned an accepted AVIF upload
+        // into a 500).
+        /** @var array<string, string> $imageTypes */
+        $imageTypes = config('supabase-storage.image_types', $this->imageExtensions);
+        if ($imageTypes !== []) {
+            $this->imageExtensions = $imageTypes;
+            $this->allowedImageMimes = array_keys($imageTypes);
+        }
     }
 
     public function uploadImage(UploadedFile $file, string $bucket, ?string $path = null): string
@@ -366,11 +385,11 @@ class SupabaseStorageService implements StorageServiceInterface
      */
     protected function extensionForMime(?string $mime): ?string
     {
+        if ($mime !== null && isset($this->imageExtensions[$mime])) {
+            return $this->imageExtensions[$mime];
+        }
+
         return match ($mime) {
-            'image/jpeg' => 'jpg',
-            'image/png' => 'png',
-            'image/gif' => 'gif',
-            'image/webp' => 'webp',
             'application/pdf' => 'pdf',
             'application/msword' => 'doc',
             'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',

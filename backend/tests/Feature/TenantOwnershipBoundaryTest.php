@@ -125,6 +125,24 @@ class TenantOwnershipBoundaryTest extends TestCase
         return $payload;
     }
 
+    /** @return array<string, mixed> */
+    private function servantPayload(string $email, ?int $stageId = null): array
+    {
+        $payload = [
+            'name' => 'Boundary Servant',
+            'email' => $email,
+            'password' => self::PASSWORD,
+            'password_confirmation' => self::PASSWORD,
+            'role' => UserRole::Servant->value,
+        ];
+
+        if ($stageId !== null) {
+            $payload['stage_id'] = $stageId;
+        }
+
+        return $payload;
+    }
+
     // =================================================================
     // A / B — Church admin creating a class
     // =================================================================
@@ -177,26 +195,38 @@ class TenantOwnershipBoundaryTest extends TestCase
     }
 
     // =================================================================
-    // C / D — Church admin creating a member
+    // C / D — Church admin creating a user
     // =================================================================
 
-    /** C. Church A admin -> Church A's class -> member is created. */
-    public function test_c_church_admin_can_create_member_in_own_class(): void
+    /**
+     * C. Church A admin -> Church A's stage -> servant is created.
+     *
+     * The General Secretary may only provision servants, so this is the
+     * legitimate same-tenant path for that role.
+     */
+    public function test_c_church_admin_can_create_servant_in_own_stage(): void
     {
-        [$churchA, , $classA] = $this->tenant('A');
+        [$churchA, $stageA] = $this->tenant('A');
 
         $this->withHeaders($this->auth($this->churchAdmin($churchA)))
-            ->postJson('/api/v1/users', $this->memberPayload('own-boundary@test.com', $classA->id))
+            ->postJson('/api/v1/users', $this->servantPayload('own-boundary@test.com', $stageA->id))
             ->assertStatus(201);
 
         $this->assertDatabaseHas('users', [
             'email' => 'own-boundary@test.com',
+            'role' => UserRole::Servant->value,
             'church_id' => $churchA->id,
-            'class_id' => $classA->id,
+            'stage_id' => $stageA->id,
         ]);
     }
 
-    /** D. Church A admin -> Church B's class is refused with 403. */
+    /**
+     * D. Church A admin -> Church B's class is refused with 403.
+     *
+     * With the servant-only policy the request is refused before the class is
+     * even considered; the class-ownership boundary itself stays covered for
+     * Stage Admins in StageAdminScopeTest.
+     */
     public function test_d_church_admin_cannot_create_member_in_foreign_class(): void
     {
         [$churchA] = $this->tenant('A');
@@ -303,7 +333,7 @@ class TenantOwnershipBoundaryTest extends TestCase
     public function test_g_client_supplied_church_id_does_not_grant_access(): void
     {
         [$churchA] = $this->tenant('A');
-        [$churchB, $stageB, $classB] = $this->tenant('B');
+        [$churchB, $stageB] = $this->tenant('B');
         $adminA = $this->churchAdmin($churchA);
 
         // Class under Church B's stage, while claiming to act for Church B.
@@ -315,28 +345,28 @@ class TenantOwnershipBoundaryTest extends TestCase
             ])->assertStatus(404);
         $this->assertDatabaseMissing('classes', ['name' => 'Spoofed Church Class']);
 
-        // Member bound to Church B's class, while claiming to act for Church B.
+        // Servant bound to Church B's stage, while claiming to act for Church B.
         $this->withHeaders($this->auth($adminA))
-            ->postJson('/api/v1/users', $this->memberPayload('spoofed-church@test.com', $classB->id) + [
+            ->postJson('/api/v1/users', $this->servantPayload('spoofed-church@test.com', $stageB->id) + [
                 'church_id' => $churchB->id,
             ])->assertStatus(403);
         $this->assertDatabaseMissing('users', ['email' => 'spoofed-church@test.com']);
     }
 
-    /** G2. A member created for Church A's class is never re-homed to Church B. */
+    /** G2. A servant created for Church A's stage is never re-homed to Church B. */
     public function test_g_class_and_church_ids_stay_consistent_on_create(): void
     {
-        [$churchA, , $classA] = $this->tenant('A');
+        [$churchA, $stageA] = $this->tenant('A');
         [$churchB] = $this->tenant('B');
 
         $this->withHeaders($this->auth($this->churchAdmin($churchA)))
-            ->postJson('/api/v1/users', $this->memberPayload('consistent@test.com', $classA->id) + [
+            ->postJson('/api/v1/users', $this->servantPayload('consistent@test.com', $stageA->id) + [
                 'church_id' => $churchB->id,
             ])->assertStatus(201);
 
         $user = User::where('email', 'consistent@test.com')->firstOrFail();
         $this->assertSame($churchA->id, (int) $user->church_id, 'church_id is derived from the actor, not the request.');
-        $this->assertSame($classA->id, (int) $user->class_id);
+        $this->assertSame($stageA->id, (int) $user->stage_id);
     }
 
     // =================================================================
@@ -448,15 +478,16 @@ class TenantOwnershipBoundaryTest extends TestCase
     // =================================================================
 
     /**
-     * An event belongs to the actor's church, so a class from another church
-     * must never be attached to it on create.
+     * An event belongs to the actor's church and stage, so a class from another
+     * church must never be attached to it on create. Event management is a
+     * stage-tier capability: the General Secretary has no access at all.
      */
-    public function test_church_admin_cannot_create_event_targeting_foreign_class(): void
+    public function test_stage_admin_cannot_create_event_targeting_foreign_class(): void
     {
-        [$churchA] = $this->tenant('A');
+        [$churchA, $stageA] = $this->tenant('A');
         [, , $classB] = $this->tenant('B');
 
-        $this->withHeaders($this->auth($this->churchAdmin($churchA)))
+        $this->withHeaders($this->auth($this->stageAdmin($churchA, $stageA)))
             ->postJson('/api/v1/events', [
                 'name' => 'Cross Tenant Event',
                 'type' => EventType::Service->value,
@@ -472,12 +503,12 @@ class TenantOwnershipBoundaryTest extends TestCase
     }
 
     /** The same must hold for the target_class_ids array on create. */
-    public function test_church_admin_cannot_create_event_with_foreign_target_class_ids(): void
+    public function test_stage_admin_cannot_create_event_with_foreign_target_class_ids(): void
     {
-        [$churchA] = $this->tenant('A');
+        [$churchA, $stageA] = $this->tenant('A');
         [, , $classB] = $this->tenant('B');
 
-        $this->withHeaders($this->auth($this->churchAdmin($churchA)))
+        $this->withHeaders($this->auth($this->stageAdmin($churchA, $stageA)))
             ->postJson('/api/v1/events', [
                 'name' => 'Foreign Targets Event',
                 'type' => EventType::Service->value,
@@ -490,17 +521,17 @@ class TenantOwnershipBoundaryTest extends TestCase
     }
 
     /** An existing event must not be re-pointed at another church's class. */
-    public function test_church_admin_cannot_retarget_event_to_foreign_class(): void
+    public function test_stage_admin_cannot_retarget_event_to_foreign_class(): void
     {
         [$churchA, $stageA] = $this->tenant('A');
-        $adminA = $this->churchAdmin($churchA);
+        $stageAdmin = $this->stageAdmin($churchA, $stageA);
         [, , $classB] = $this->tenant('B');
 
         $classA = Classe::factory()->forChurch($churchA)
             ->state(['stage_id' => $stageA->id])
             ->create(['name' => 'Class A Extra']);
 
-        $eventId = $this->withHeaders($this->auth($adminA))
+        $eventId = $this->withHeaders($this->auth($stageAdmin))
             ->postJson('/api/v1/events', [
                 'name' => 'Retarget Base Event',
                 'type' => EventType::Service->value,
@@ -508,7 +539,7 @@ class TenantOwnershipBoundaryTest extends TestCase
                 'class_id' => $classA->id,
             ])->assertStatus(201)->json('data.id');
 
-        $this->withHeaders($this->auth($adminA))
+        $this->withHeaders($this->auth($stageAdmin))
             ->putJson('/api/v1/events/'.$eventId, [
                 'class_id' => $classB->id,
             ])->assertStatus(403);
@@ -522,12 +553,12 @@ class TenantOwnershipBoundaryTest extends TestCase
         $this->assertSame($churchA->id, (int) $event->church_id);
     }
 
-    /** Targeting a class inside the actor's own church keeps working. */
-    public function test_church_admin_can_create_event_targeting_own_class(): void
+    /** Targeting a class inside the actor's own stage keeps working. */
+    public function test_stage_admin_can_create_event_targeting_own_class(): void
     {
-        [$churchA, , $classA] = $this->tenant('A');
+        [$churchA, $stageA, $classA] = $this->tenant('A');
 
-        $eventId = $this->withHeaders($this->auth($this->churchAdmin($churchA)))
+        $eventId = $this->withHeaders($this->auth($this->stageAdmin($churchA, $stageA)))
             ->postJson('/api/v1/events', [
                 'name' => 'Own Class Event',
                 'type' => EventType::Service->value,
@@ -537,24 +568,28 @@ class TenantOwnershipBoundaryTest extends TestCase
 
         $event = Event::query()->findOrFail($eventId);
         $this->assertSame($churchA->id, (int) $event->church_id);
+        $this->assertSame($stageA->id, (int) $event->stage_id, 'The stage is derived from the actor.');
         $this->assertSame($classA->id, (int) $event->class_year_id);
     }
 
     /** A stage admin still cannot create an event for another stage's class. */
-    public function test_stage_admin_cannot_create_event_targeting_foreign_class(): void
+    public function test_stage_admin_cannot_create_event_targeting_sibling_stage_class(): void
     {
         [$churchA, $stageA] = $this->tenant('A');
-        [, , $classB] = $this->tenant('B');
+        $stageSibling = Stage::factory()->forChurch($churchA)->create(['name' => 'Stage A2']);
+        $siblingClass = Classe::factory()->forChurch($churchA)
+            ->state(['stage_id' => $stageSibling->id])
+            ->create(['name' => 'Class A2']);
 
         $this->withHeaders($this->auth($this->stageAdmin($churchA, $stageA)))
             ->postJson('/api/v1/events', [
-                'name' => 'Stage Admin Cross Event',
+                'name' => 'Stage Admin Sibling Event',
                 'type' => EventType::Service->value,
                 'is_active' => true,
-                'class_id' => $classB->id,
+                'class_id' => $siblingClass->id,
             ])->assertStatus(403);
 
-        $this->assertDatabaseMissing('events', ['name' => 'Stage Admin Cross Event']);
+        $this->assertDatabaseMissing('events', ['name' => 'Stage Admin Sibling Event']);
     }
 
     // =================================================================

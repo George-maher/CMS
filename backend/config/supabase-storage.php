@@ -26,6 +26,29 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Allowed image types
+    |--------------------------------------------------------------------------
+    |
+    | Single source of truth for accepted image uploads: the request
+    | validation, the local storage driver and the Supabase driver all read
+    | this map. The key is the content MIME type detected from the file
+    | bytes; the value is the extension used to build the storage key, so a
+    | client-supplied filename can never decide the extension.
+    |
+    | Keep this list limited to formats every storage backend can serve
+    | without conversion.
+    |
+    */
+
+    'image_types' => [
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/gif' => 'gif',
+        'image/webp' => 'webp',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Storage Buckets
     |--------------------------------------------------------------------------
     |

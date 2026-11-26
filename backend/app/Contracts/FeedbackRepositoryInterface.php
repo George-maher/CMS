@@ -18,5 +18,6 @@ interface FeedbackRepositoryInterface
 
     public function markAsResolved(int $id): bool;
 
-    public function countUnresolved(array|int|null $classYearIds = null): int;
+    /** @param array<string, mixed> $filters */
+    public function countUnresolved(array $filters = []): int;
 }

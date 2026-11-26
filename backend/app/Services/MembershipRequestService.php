@@ -8,6 +8,7 @@ use App\Contracts\MembershipRequestServiceInterface;
 use App\Contracts\NotificationServiceInterface;
 use App\Enums\UserRole;
 use App\Models\MembershipRequest;
+use App\Models\Scopes\ChurchScope;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -29,7 +30,12 @@ class MembershipRequestService implements MembershipRequestServiceInterface
         /** @var string $email */
         $email = $data['email'];
 
-        $existing = $this->repository->findByEmailChurch($email, $churchId);
+        // Email is globally unique in membership_requests, so look it up
+        // globally (not just within one church) to avoid hitting the unique
+        // constraint and producing a 500.
+        $existing = MembershipRequest::withoutGlobalScope(ChurchScope::class)
+            ->where('email', $email)
+            ->first();
 
         if ($existing && $existing->isPending()) {
             throw ValidationException::withMessages([
@@ -37,13 +43,13 @@ class MembershipRequestService implements MembershipRequestServiceInterface
             ]);
         }
 
-        $existingUser = User::where('email', $email)
-            ->where('church_id', $churchId)
-            ->first();
+        // A registered user with this email means the email is already in use,
+        // regardless of which church they belong to.
+        $existingUser = User::where('email', $email)->first();
 
         if ($existingUser) {
             throw ValidationException::withMessages([
-                'email' => ['This email is already registered in your church.'],
+                'email' => [__('membership_request.email_in_use')],
             ]);
         }
 
@@ -52,6 +58,30 @@ class MembershipRequestService implements MembershipRequestServiceInterface
         if ($file instanceof UploadedFile) {
             $path = $this->fileUploadService->upload($file, 'uploads/join-requests');
             $fileUrl = $this->fileUploadService->url($path);
+        }
+
+        // If a previous (rejected) request exists for this email, reopen it
+        // instead of creating a duplicate row (which would violate the unique
+        // email constraint).
+        if ($existing) {
+            $existing->update([
+                'church_id' => $churchId,
+                'name' => $data['name'],
+                'phone' => $data['phone'] ?? null,
+                'birthday' => $data['birthday'] ?? null,
+                'address' => $data['address'] ?? null,
+                'preferred_role' => $data['preferred_role'] ?? 'member',
+                'file_url' => $fileUrl ?? $existing->file_url,
+                'status' => 'pending',
+                'rejection_reason' => null,
+                'reviewed_by' => null,
+                'reviewed_at' => null,
+            ]);
+
+            return [
+                'request' => $existing->fresh(),
+                'message' => 'Your request has been submitted. Once approved, you will be able to log in.',
+            ];
         }
 
         $request = $this->repository->create([

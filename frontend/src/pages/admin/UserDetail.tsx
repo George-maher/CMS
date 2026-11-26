@@ -28,6 +28,7 @@ import {
   Sparkles,
   Church,
   TrendingUp,
+  Loader2,
 } from 'lucide-react'
 import Badge from '@/components/common/Badge'
 import CopyButton from '@/components/common/CopyButton'
@@ -36,10 +37,13 @@ import LoadingSpinner from '@/components/common/LoadingSpinner'
 import Modal from '@/components/common/Modal'
 import StatCard from '@/components/common/StatCard'
 import { useTheme } from '@/hooks/useTheme'
-import type { User, MemberProfile, MemberProfileAttendance, MemberProfileSpiritual } from '@/types'
+import { useAuth } from '@/hooks/useAuth'
+import type { User, MemberProfile, MemberProfileAttendance, MemberProfileSpiritual, Stage } from '@/types'
 import { updateUser, deleteUser, promoteToAdmin, demoteFromAdmin, getMemberProfile } from '@/api/users'
+import { listStages } from '@/api/stages'
 import { getUserBalance, addBonusPoints } from '@/api/points'
-import { roleBadgeVariant, roleTranslationKey } from '@/lib/roles'
+import { roleBadgeVariant, roleTranslationKey, usersBasePath } from '@/lib/roles'
+import { isGeneralSecretaryRole } from '@/lib/generalSecretaryAccess'
 import { logCatch } from '@/lib/debug'
 import QRCodeLib from 'qrcode'
 
@@ -142,8 +146,11 @@ function SpiritualSummaryCard({ spiritual, t }: { spiritual: MemberProfileSpirit
 export default function AdminUserDetail() {
   const { t } = useTranslation()
   const { dir } = useTheme()
+  const { user: actor } = useAuth()
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const usersBase = usersBasePath(actor?.role)
+  const isGeneralSecretary = isGeneralSecretaryRole(actor?.role)
   const [user, setUser] = useState<User | null>(null)
   const [profile, setProfile] = useState<MemberProfile | null>(null)
   const [balance, setBalance] = useState(0)
@@ -157,6 +164,11 @@ export default function AdminUserDetail() {
   const [bonusReason, setBonusReason] = useState('')
   const [awardingBonus, setAwardingBonus] = useState(false)
   const [bonusError, setBonusError] = useState('')
+  const [stages, setStages] = useState<Stage[]>([])
+  const [stagesLoading, setStagesLoading] = useState(false)
+  const [stagesError, setStagesError] = useState('')
+  const [selectedStageId, setSelectedStageId] = useState<number | ''>('')
+  const [savingStage, setSavingStage] = useState(false)
 
   useEffect(() => {
     if (!id) return
@@ -176,10 +188,49 @@ export default function AdminUserDetail() {
     }).finally(() => setLoading(false))
   }, [id])
 
+  // The General Secretary manages the servant-to-stage assignment from this
+  // page. Stages come from the church-scoped endpoint, so only the actor's own
+  // church is ever offered; the backend re-validates the choice on save.
+  // Depend on the identity fields rather than the whole `user` object: saving
+  // replaces that object and would otherwise re-fetch the stage list each time.
+  useEffect(() => {
+    if (!isGeneralSecretary || user?.role !== 'servant') return
+    let cancelled = false
+    setStagesLoading(true)
+    setStagesError('')
+    listStages()
+      .then((data) => { if (!cancelled) setStages(data) })
+      .catch((e) => {
+        logCatch('UserDetail.listStages', e)
+        if (!cancelled) setStagesError(t('common.failedToLoad'))
+      })
+      .finally(() => { if (!cancelled) setStagesLoading(false) })
+    return () => { cancelled = true }
+  }, [isGeneralSecretary, user?.role, user?.id, t])
+
+  useEffect(() => {
+    setSelectedStageId(user?.stage_id ?? '')
+  }, [user?.stage_id])
+
   if (loading) return <LoadingSpinner className="py-20" />
   if (!user) return <p className="py-12 text-center text-muted">{t('users.notFound')}</p>
 
   const isAdmin = user.role === 'admin' || user.role === 'platform_admin'
+
+  const handleSaveStage = async () => {
+    if (selectedStageId === '') return
+    setSavingStage(true)
+    try {
+      const updated = await updateUser(user.id, { stage_id: Number(selectedStageId) })
+      setUser({ ...user, ...updated })
+      toast.success(t('users.stageUpdated'))
+    } catch (e) {
+      logCatch('UserDetail.saveStage', e)
+      toast.error(t('users.stageUpdateFailed'))
+    } finally {
+      setSavingStage(false)
+    }
+  }
 
   const handleToggleActive = async () => {
     try {
@@ -194,7 +245,7 @@ export default function AdminUserDetail() {
       try {
         await deleteUser(user.id)
         toast.success(t('users.deleted'))
-        navigate('/admin/users')
+        navigate(`${usersBase}/users`)
       } catch (e) { logCatch('UserDetail.delete', e); toast.error(t('common.saving')) }
     }
   }
@@ -256,7 +307,7 @@ export default function AdminUserDetail() {
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-10">
       {/* Back button */}
-      <button onClick={() => navigate('/admin/users')} className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-secondary transition-colors">
+      <button onClick={() => navigate(`${usersBase}/users`)} className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-secondary transition-colors">
         {dir === 'rtl' ? <ArrowRight className="h-4 w-4" /> : <ArrowLeft className="h-4 w-4" />}
         {t('common.back')}
       </button>
@@ -417,8 +468,46 @@ export default function AdminUserDetail() {
           <InfoRow
             icon={<BookOpen className="h-4 w-4" />}
             label={t('structure.stages')}
-            value={user.classe?.stage?.name ?? user.stage?.name ?? '-'}
+            value={user.stage?.name ?? user.classe?.stage?.name ?? '-'}
           />
+          {isGeneralSecretary && user.role === 'servant' && (
+            <div className="py-2.5 border-b border-border last:border-b-0">
+              <label htmlFor="user-stage-select" className="text-xs font-medium text-muted uppercase tracking-wide">
+                {t('users.changeStage')}
+              </label>
+              {stagesLoading ? (
+                <div className="mt-2 input-field w-full flex items-center gap-2 text-muted text-sm">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  {t('common.loading')}
+                </div>
+              ) : stagesError ? (
+                <p className="mt-2 text-sm text-danger">{stagesError}</p>
+              ) : stages.length === 0 ? (
+                <p className="mt-2 text-sm text-secondary">{t('users.noStagesForServant')}</p>
+              ) : (
+                <div className="mt-2 flex flex-col sm:flex-row sm:items-center gap-2">
+                  <select
+                    id="user-stage-select"
+                    value={selectedStageId}
+                    onChange={(e) => setSelectedStageId(e.target.value ? Number(e.target.value) : '')}
+                    className="input-field w-full"
+                    disabled={savingStage}
+                  >
+                    <option value="">{t('structure.selectStage')}</option>
+                    {stages.map((s) => (<option key={s.id} value={s.id}>{s.name}</option>))}
+                  </select>
+                  <button
+                    onClick={handleSaveStage}
+                    disabled={savingStage || selectedStageId === '' || selectedStageId === (user.stage_id ?? '')}
+                    className="btn-primary btn-md shrink-0 inline-flex items-center justify-center gap-2 disabled:opacity-50"
+                  >
+                    {savingStage && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {t('common.save')}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
           {user.servant && (
             <InfoRow
               icon={<BookOpen className="h-4 w-4" />}

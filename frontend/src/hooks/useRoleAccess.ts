@@ -19,6 +19,7 @@ const roleLevel: Record<UserRole, number> = {
   admin: 80,
   assistant_admin: 80,
   stage_admin: 60,
+  stage_secretary: 55,
   servant: 50,
   member: 10,
 }

@@ -17,7 +17,7 @@ import { logCatch } from '@/lib/debug'
 
 interface UpcomingEvent { id: number; name: string; event_date: string }
 
-export default function StageAdminDashboard() {
+export default function StageDashboard() {
   const { t } = useTranslation()
   const { user } = useAuth()
   const navigate = useNavigate()
@@ -79,7 +79,9 @@ export default function StageAdminDashboard() {
       <div className="glass-card-solid p-5">
         <h2 className="text-lg font-semibold">{t('dashboard.welcome')}, {user?.name}</h2>
         <p className="mt-1 text-sm text-secondary">
-          {stageName ? `${stageName} · ` : ''}{t('dashboard.stageAdminDashboard')}
+          {stageName ? `${stageName} · ` : ''}{user?.role === 'stage_secretary'
+            ? t('users.roleStageSecretary')
+            : t('users.roleStageAdmin')} {t('dashboard.dashboard')}
         </p>
       </div>
 

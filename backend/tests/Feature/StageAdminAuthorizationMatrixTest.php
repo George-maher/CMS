@@ -104,6 +104,7 @@ class StageAdminAuthorizationMatrixTest extends TestCase
         $this->eventA11 = Event::factory()->create([
             'name' => 'Event A11',
             'church_id' => $this->churchA->id,
+            'stage_id' => $this->stages['A1']->id,
             'class_year_id' => $this->classes['A11']->id,
             'status' => EventStatus::Open->value,
             'created_by' => $this->users['adminA']->id,
@@ -111,6 +112,7 @@ class StageAdminAuthorizationMatrixTest extends TestCase
         $this->eventA21 = Event::factory()->create([
             'name' => 'Event A21',
             'church_id' => $this->churchA->id,
+            'stage_id' => $this->stages['A2']->id,
             'class_year_id' => $this->classes['A21']->id,
             'status' => EventStatus::Open->value,
             'created_by' => $this->users['adminA']->id,
@@ -118,6 +120,7 @@ class StageAdminAuthorizationMatrixTest extends TestCase
         $this->eventB11 = Event::factory()->create([
             'name' => 'Event B11',
             'church_id' => $this->churchB->id,
+            'stage_id' => $this->stages['B1']->id,
             'class_year_id' => $this->classes['B11']->id,
             'status' => EventStatus::Open->value,
             'created_by' => $this->users['adminB']->id,
@@ -328,19 +331,9 @@ class StageAdminAuthorizationMatrixTest extends TestCase
         sort($expected);
         $this->assertSame($expected, $stageUserIds);
 
-        // Church admin afterwards must still see the church-wide ranking.
-        $churchEntries = $this->items($this->withHeaders($this->auth('adminA'))->getJson('/api/v1/leaderboard/global'));
-        $churchUserIds = array_map(static fn (array $entry): int => (int) $entry['user_id'], $churchEntries);
-        $this->assertContains((int) $this->users['memberA21']->id, $churchUserIds);
-
-        $churchStages = $this->items($this->withHeaders($this->auth('adminA'))->getJson('/api/v1/leaderboard/stages'));
-        $churchStageIds = array_values(array_map(static fn (array $entry): int => (int) $entry['stage_id'], $churchStages));
-        sort($churchStageIds);
-        $expectedStages = [$this->stages['A1']->id, $this->stages['A2']->id];
-        sort($expectedStages);
-        $this->assertSame($expectedStages, $churchStageIds);
-
-        // And the stage principal, re-read after the church read, stays scoped.
+        // The General Secretary is blocked from leaderboards server-side; the
+        // stage principal, re-read after the (now-blocked) church read, stays
+        // scoped.
         $stageAgain = $this->items($this->withHeaders($this->auth('stageAdminA'))->getJson('/api/v1/leaderboard/global'));
         $againIds = array_values(array_map(static fn (array $entry): int => (int) $entry['user_id'], $stageAgain));
         sort($againIds);
