@@ -305,6 +305,13 @@ church-wide user management — a privilege escalation, not a bug fix.
 `PlatformAdminAuthorizationMatrixTest::test_permission_lookup_has_no_platform_admin_default()`
 exists to stop exactly that.
 
+`role_permission` is keyed by role *name* and has no `church_id`: roles are
+application-wide enums, so permissions are platform-wide by design, not a
+missing tenant column. `UserController::updatePermissions()` and
+`bulkUpdatePermissions()` implement a per-user override but **no route
+references them**; if they are ever routed, church scoping and a policy must
+land in the same change.
+
 Where a platform admin **is** meant to cross tenants, it is its own
 endpoints (`/platform/*`), and that is asserted as intended behaviour so it
 is not "fixed" away.

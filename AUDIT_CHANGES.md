@@ -156,12 +156,13 @@ is listed.
 ### 7. Documentation consolidated
 - Added `ARCHITECTURE.md` as the single authoritative description (tenancy,
   roles, QR/attendance/points, security controls, testing, deployment).
+- The 40-file `docs/audits/` archive was removed after its only still-useful
+  content was moved into `ARCHITECTURE.md` and `backend/docs/TENANT_RULES.md`
+  (see the follow-up entry below).
 - Deleted the contradictory one-off reports (`FINAL_*`, `DONE.md`,
   `COMPLETE.md`, `PRODUCTION_READINESS_REPORT*.md`, `CODE_REVIEW_REPORT.md`,
-  phase audits duplicated in `docs/audits/`, …) and repository junk
-  (`_phpfiles.txt`, `reset.php`, `*.bak`, test logs, `.lesshst`).
-- `docs/audits/README.md` marks the remaining phase reports as a historical
-  archive.
+  …) and repository junk (`_phpfiles.txt`, `reset.php`, `*.bak`, test logs,
+  `.lesshst`).
 - `README.md`: corrected the role list, the auth feature list, the email
   transport statement, and the quick start (frontend is part of the stack).
 
@@ -174,3 +175,37 @@ is listed.
 - `npm run typecheck`, `npm run lint`, `npm run check:i18n`: passed.
 - `npm test`: 25 files, 215 tests passed.
 - `npm run build`: passed (PWA precache 140 entries).
+---
+
+# Changes Made - Documentation Consolidation
+
+## Thu Nov 26 2026
+
+`docs/audits/` held 40 phase reports (714 KB) produced by an earlier audit
+campaign. Reviewed all 40; none described the current system, most contradicted
+later phases, and no code or document referenced them. Deleted the whole tree
+and preserved only what was still true and not written down elsewhere.
+
+Preserved (moved into existing documents, no new files)
+- `ARCHITECTURE.md` §16 "Release procedure (production)" — pre-deploy gates,
+  deploy order (SHA, `migrate --force`, worker restart), post-deploy gate
+  sequence (`migrate:status` → `tenant:verify-schema` → `tenant:audit` →
+  worker/scheduler/mail/storage/429/`request_id` spot checks) and the rollback
+  rule (redeploy previous SHA; database rollback is not the default path)
+- `ARCHITECTURE.md` §16 — operational gaps: no backup automation, no restore
+  drill, and `CACHE_STORE=file` implying a single replica
+- `ARCHITECTURE.md` §17 — backup/restore gap and the typed-4xx `request_id`
+  gap
+- `backend/docs/TENANT_RULES.md` §7 — `role_permission` is platform-wide by
+  design, and the per-user permission endpoints exist but are unrouted (scope +
+  policy must ship with the route if they are ever exposed)
+
+Deleted as historical
+- the PHASE 0/1/1B/1C/1D inventories, endpoint/database/service/test-gap
+  matrices, research logs, risk registers, remediation logs, release reviews,
+  test result snapshots, worktree accounting and `SECURITY_REMEDIATION_RC.md`
+
+Recoverable from git history (`git log -- docs/audits`). Nothing in `/docs`
+remains: `ARCHITECTURE.md`, `README.md`, `backend/docs/TENANT_RULES.md`,
+`SECURITY.md`, `CONTRIBUTING.md`, `AGENTS.md` and this file are the whole
+documentation set.

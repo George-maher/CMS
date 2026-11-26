@@ -97,7 +97,6 @@ frontend/                    React SPA
 └── src/test/                component/integration tests
 
 docker/                      nginx + postgres images
-docs/audits/                 historical phase audits (archive, not authority)
 docker-compose.yml           complete local stack (db, app, nginx, frontend, worker, scheduler)
 ```
 
@@ -465,6 +464,51 @@ docker compose up -d
 PostgreSQL is published on host port **5433** to avoid clashing with a local
 installation; containers talk to `postgres:5432`.
 
+### Release procedure (production)
+
+Deploy a **commit**, never a working tree. Every step refers to that SHA.
+
+**Before** — CI green on the SHA; `git status` clean; a PostgreSQL backup taken
+*earlier than the deploy start* (timestamp + destination recorded); production
+env present (`APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY`, `APP_URL`,
+`FRONTEND_URL`, `CORS_ALLOWED_ORIGINS`, `DB_*`, `SANCTUM_TOKEN_EXPIRATION`,
+mail credentials); `php artisan tenant:audit` (read-only) reports no
+inconsistencies.
+
+**Deploy** — build and release the SHA (backend → Railway, frontend → Vercel),
+then `php artisan migrate --force` (`--force` is required when
+`APP_ENV=production`), then restart the queue worker. If the composite-FK
+migration refuses to run, **stop**: it means cross-tenant rows exist. Do not
+force it; audit read-only and escalate.
+
+**After, in this order** —
+
+```bash
+git rev-parse HEAD                  # == the released SHA
+php artisan migrate:status          # 0 pending
+php artisan tenant:verify-schema    # 7 composite FKs + 2 unique keys, exit 0
+php artisan tenant:audit            # "No inconsistencies found." — never --repair here
+```
+
+Then: health endpoint 200; `jobs` draining and `failed_jobs` not growing;
+scheduler last-run current (`app:clean-expired-invites` 03:00,
+`app:clean-audit-logs`); one real mail delivery if a mail transport is
+configured (record it explicitly if the mailer is intentionally `log`); storage
+write+read probe; a throttled request returns **429 with `Retry-After`** (never
+500); `request_id` present in responses and logs; role/tenant spot-checks
+(church admin cannot read another church, stage admin cannot reach another
+stage, member sees self only).
+
+**Rollback** — redeploy the previous SHA. Reversing migrations is **not** the
+default path: five historical `down()` methods are SQLite-only (§17.8). Prefer
+fix-forward; for data damage, restore the pre-deploy backup.
+
+**Operational gaps to know about:** the repository contains no backup
+automation — pre-deploy dumps are an infrastructure responsibility, and a
+restore drill is still unperformed. And `CACHE_STORE=file` is the default, so
+rate-limit counters and `retry_after` live on one node: switch to `database` or
+`redis` before running more than one replica.
+
 ---
 
 ## 17. Known limitations and deliberate decisions
@@ -478,19 +522,23 @@ installation; containers talk to `postgres:5432`.
 4. **SQLite test parity is not PostgreSQL parity.** Engine-specific behaviour is
    covered by the CI PostgreSQL job; locally, validate against PostgreSQL before
    releasing schema changes.
-5. **`docs/audits/` is an archive.** Those reports describe past states; they are
-   not a description of the current system.
-6. **The frontend hides actions it cannot perform, but hiding is not
+5. **The frontend hides actions it cannot perform, but hiding is not
    authorization.** Server-side middleware/policies are the boundary.
-7. **Stage Secretary is display-merged with Stage Admin** in the UI, but remains
+6. **Stage Secretary is display-merged with Stage Admin** in the UI, but remains
    a distinct role with narrower API access (events denied).
-8. **Five 2025-era `down()` methods cannot be replayed on SQLite** (they drop a
+7. **Five 2025-era `down()` methods cannot be replayed on SQLite** (they drop a
    column that carries an index; SQLite refuses). PostgreSQL, the production
    engine, drops the index with the column, so production rollback is fine.
    `MigrationRollbackTest` therefore rolls back the newest migrations rather
    than the whole history, and the scanner reports these five as known
    warnings. Fixing them would rewrite migration history for no production
    benefit.
+8. **No backup/restore automation and no restore drill.** Backups are an
+   infrastructure responsibility; the last verified statement is that none was
+   established in the repository.
+9. **`request_id` is in the response headers and in every log line, not in the
+   JSON body** of typed 4xx responses or the unknown-route 404. Correlation
+   works; only the body key is missing.
 
 ---
 
@@ -504,8 +552,12 @@ installation; containers talk to `postgres:5432`.
 | `SECURITY.md` | vulnerability reporting and security policy |
 | `CONTRIBUTING.md` | contribution workflow |
 | `AUDIT_CHANGES.md` | chronological change log |
-| `backend/docs/TENANT_RULES.md` | existence vs ownership vs authorization |
-| `docs/audits/` | historical phase audits (archive) |
+| `backend/docs/TENANT_RULES.md` | tenancy rules, scope semantics, composite FKs, offline/session isolation, migration safety |
+
+There is no separate `/docs` tree: this file, `README.md`,
+`backend/docs/TENANT_RULES.md` and `AUDIT_CHANGES.md` are the whole
+documentation set. Superseded audit reports were deleted rather than archived —
+they are recoverable from git history up to commit `ff050d4` if ever needed.
 
 ---
 
