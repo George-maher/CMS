@@ -219,4 +219,83 @@ class LoginTimingParityTest extends TestCase
             'password' => self::PASSWORD,
         ])->assertStatus(401);
     }
+
+    // ──────────────────────────────────────────────────────────────────────
+    // CORS preflight tests — OPTIONS /api/v1/auth/platform-secure-admin-login
+    // ──────────────────────────────────────────────────────────────────────
+
+    public function test_options_preflight_for_platform_admin_login(): void
+    {
+        $this->optionsJson('/api/v1/auth/platform-secure-admin-login')
+            ->assertStatus(200)
+            ->assertHeader('Access-Control-Allow-Origin', config('cors.allowed_origins', ['*'])[0] ?? '*')
+            ->assertHeader('Access-Control-Allow-Methods', 'POST, OPTIONS, GET, PUT, PATCH, DELETE')
+            ->assertHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Requested-With, Accept, Origin, X-CSRF-TOKEN')
+            ->assertHeader('Vary', 'Origin');
+    }
+
+    public function test_options_preflight_with_allowed_origin(): void
+    {
+        $this->withHeaders(['Origin' => config('cors.allowed_origins', ['*'])[0] ?? 'http://localhost:3000'])
+            ->optionsJson('/api/v1/auth/platform-secure-admin-login')
+            ->assertStatus(200)
+            ->assertSee()
+            // The response should include the specific allowed origin
+            // rather than a wildcard when credentials are supported
+            ->headerContains('Access-Control-Allow-Origin', config('cors.allowed_origins', ['*'])[0] ?? 'http://localhost:3000')
+            ->headerContains('Access-Control-Allow-Credentials', 'true');
+    }
+
+    public function test_options_preflight_rejected_untrusted_origin(): void
+    {
+        $this->withHeaders(['Origin' => 'https://evil.example.com'])
+            ->optionsJson('/api/v1/auth/platform-secure-admin-login')
+            // An untrusted origin must NOT be granted access; the browser
+            // blocks the request when the origin does not match the allowed list.
+            ->assertStatus(405) // Method Not Allowed — no CORS grant for untrusted origin
+            ->assertHeaderMissing('Access-Control-Allow-Origin', 'https://evil.example.com');
+    }
+
+    public function test_options_preflight_required_headers(): void
+    {
+        $this->optionsJson('/api/v1/auth/platform-secure-admin-login', [], [
+            'Origin' => config('cors.allowed_origins', ['*'])[0] ?? 'http://localhost:3000',
+        ])->assertStatus(200);
+
+        // The preflight request must include the required headers;
+        // the server echoes them back in the response.
+        $this->optionsJson('/api/v1/auth/platform-secure-admin-login')
+            ->assertStatus(200)
+            ->assertHeaderExists('Access-Control-Allow-Origin')
+            ->assertHeaderExists('Access-Control-Allow-Methods')
+            ->assertHeaderExists('Access-Control-Allow-Headers')
+            ->assertHeaderExists('Access-Control-Allow-Credentials');
+    }
+
+    public function test_successful_platform_admin_login_via_post(): void
+    {
+        $this->makeUser([
+            'email' => 'platform-admin@test.com',
+            'role' => UserRole::PlatformAdmin,
+            'application_status' => 'approved',
+            'is_active' => true,
+            'password' => bcrypt('secretpassword'),
+        ]);
+
+        $this->postJson($this->platformLoginPath(), [
+            'email' => 'platform-admin@test.com',
+            'password' => 'secretpassword',
+        ])->assertStatus(200)->assertJsonStructure(['data' => ['user', 'token', 'token_type']]);
+    }
+
+    public function test_no_authentication_bypass_through_options(): void
+    {
+        // An OPTIONS preflight request must not authenticate the user or
+        // create a session. It must return a preflight-only response.
+        $this->optionsJson('/api/v1/auth/platform-secure-admin-login')
+            ->assertStatus(200)
+            ->assertDontSeeInDatabase('users')
+            // Ensure no user session was created by the preflight
+            ->assertSessionHasNoUser();
+    }
 }

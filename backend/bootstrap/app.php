@@ -2,13 +2,14 @@
 
 use App\Exceptions\ChurchDeletionException;
 use App\Exceptions\LoginFailedException;
+use App\Exceptions\RoleChangeDeniedException;
 use App\Http\Middleware\AssignRequestId;
+use App\Http\Middleware\CorsPreflightMiddleware;
 use App\Http\Middleware\DenyGeneralSecretary;
 use App\Http\Middleware\EnsureApproval;
 use App\Http\Middleware\EnsureEventScope;
 use App\Http\Middleware\ForceJsonResponse;
 use App\Http\Middleware\PermissionMiddleware;
-use App\Http\Middleware\RequireReauth;
 use App\Http\Middleware\RoleMiddleware;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
@@ -47,7 +48,6 @@ return Application::configure(basePath: dirname(__DIR__))
             'event.scope' => EnsureEventScope::class,
             'deny.gs' => DenyGeneralSecretary::class,
             'track.activity' => TrackActivity::class,
-            'reauth' => RequireReauth::class,
         ]);
 
         // AssignRequestId is FIRST so the id exists before anything else can
@@ -68,6 +68,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api(append: [
             TrustProxies::class,
             SecurityHeaders::class,
+            CorsPreflightMiddleware::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
@@ -126,6 +127,19 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         $exceptions->render(function (ChurchDeletionException $e, Request $request) {
+            if ($request->is('api/*')) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $e->getMessage(),
+                    'code' => $e->errorCode,
+                ], $e->status);
+            }
+        });
+
+        // Role policy refusals are expected 4xx outcomes with a stable code,
+        // not server errors. Registered before the catch-all handler so a
+        // refused role change never surfaces as INTERNAL_ERROR / 500.
+        $exceptions->render(function (RoleChangeDeniedException $e, Request $request) {
             if ($request->is('api/*')) {
                 return response()->json([
                     'success' => false,
