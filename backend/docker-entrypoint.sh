@@ -105,6 +105,43 @@ provision_supabase_ca_cert() {
     decoded_len=$(wc -c < "$decoded_tmp")
     log_stage "DB_SSLROOTCERT_BASE64 decoded byte length: $decoded_len"
 
+    # --- Step 2a: Runtime diagnostics (execute even if PEM validation below fails) ---
+    # These diagnostics run after successful Base64 decode but before PEM validation
+    # that can exit the provisioning function via fail_stage.
+
+    # SHA-256 hash of the decoded file bytes
+    local decoded_sha256
+    decoded_sha256=$(sha256sum "$decoded_tmp" 2>/dev/null | cut -d' ' -f1 || echo "sha256_unavailable")
+    log_stage "DB_SSLROOTCERT_BASE64 SHA-256 hash of decoded bytes: $decoded_sha256"
+
+    # Header found: true/false
+    local pem_header_found
+    pem_header_found=$(grep -c '-----BEGIN CERTIFICATE-----' "$decoded_tmp" 2>/dev/null || true)
+    if [ "$pem_header_found" -ge 1 ]; then
+        log_stage "DB_SSLROOTCERT_BASE64 Header found: true"
+    else
+        log_stage "DB_SSLROOTCERT_BASE64 Header found: false"
+    fi
+
+    # Footer found: true/false
+    local pem_footer_found
+    pem_footer_found=$(grep -c '-----END CERTIFICATE-----' "$decoded_tmp" 2>/dev/null || true)
+    if [ "$pem_footer_found" -ge 1 ]; then
+        log_stage "DB_SSLROOTCERT_BASE64 Footer found: true"
+    else
+        log_stage "DB_SSLROOTCERT_BASE64 Footer found: false"
+    fi
+
+    # Certificate block count
+    local pem_block_count
+    pem_block_count=$(grep -c '-----BEGIN CERTIFICATE-----' "$decoded_tmp" 2>/dev/null || true)
+    log_stage "DB_SSLROOTCERT_BASE64 Certificate block count: $pem_block_count"
+
+    # First 4 decoded bytes in hexadecimal
+    local first4_hex
+    first4_hex=$(head -c 4 "$decoded_tmp" | od -A n -t x1 | tr -d ' \n' 2>/dev/null || echo "hex_unavailable")
+    log_stage "DB_SSLROOTCERT_BASE64 First 4 decoded bytes in hex: $first4_hex"
+
     # --- Step 2: Validate that the decoded file is a PEM certificate ---
     # A valid PEM certificate starts with "-----BEGIN CERTIFICATE-----" 
     # (or "-----BEGIN PUBLIC KEY-----" for bare keys, but we want a CA cert).
