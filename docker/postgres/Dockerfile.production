@@ -1,0 +1,10 @@
+# Phase 11 — production PostgreSQL image.
+# Extends the development init script with TLS bootstrap for a fresh volume.
+# The development docker/postgres/Dockerfile is left untouched.
+FROM postgres:15-alpine
+
+COPY init.sql /docker-entrypoint-initdb.d/01-init.sql
+COPY init-ssl.sh /docker-entrypoint-initdb.d/02-init-ssl.sh
+RUN chmod +x /docker-entrypoint-initdb.d/02-init-ssl.sh
+
+EXPOSE 5432

@@ -96,20 +96,19 @@ class AttendanceContextTest extends TestCase
     }
 
     // ──────────────────────────────────────────────
-    // 2. Assistant Admin creates context
+    // 2. Legacy assistant_admin is inert (no assignment)
     // ──────────────────────────────────────────────
 
-    public function test_assistant_admin_can_create_context(): void
+    public function test_legacy_assistant_admin_without_an_assignment_cannot_create_context(): void
     {
         $this->actingAsUser($this->assistantAdmin);
 
-        $response = $this->postJson('/api/v1/attendance-contexts', [
+        $this->postJson('/api/v1/attendance-contexts', [
             'name' => 'Holiday Program',
             'description' => 'Vacation church program',
-        ]);
+        ])->assertStatus(403)->assertJsonPath('code', 'FORBIDDEN');
 
-        $response->assertStatus(201)
-            ->assertJsonPath('data.name', 'Holiday Program');
+        $this->assertDatabaseMissing('attendance_contexts', ['name' => 'Holiday Program']);
     }
 
     // ──────────────────────────────────────────────
@@ -436,10 +435,10 @@ class AttendanceContextTest extends TestCase
     }
 
     // ──────────────────────────────────────────────
-    // 13. Assistant Admin can toggle active/archive
+    // 13. Legacy assistant_admin is inert (no assignment)
     // ──────────────────────────────────────────────
 
-    public function test_assistant_admin_can_toggle_context_active(): void
+    public function test_legacy_assistant_admin_without_an_assignment_cannot_toggle_context_active(): void
     {
         $context = AttendanceContext::create([
             'church_id' => $this->church1->id,
@@ -451,9 +450,15 @@ class AttendanceContextTest extends TestCase
 
         $this->actingAsUser($this->assistantAdmin);
 
-        $response = $this->patchJson("/api/v1/attendance-contexts/{$context->id}/toggle-active");
-        $response->assertStatus(200)
-            ->assertJsonPath('data.is_active', false);
+        $this->patchJson("/api/v1/attendance-contexts/{$context->id}/toggle-active")
+            ->assertStatus(403)
+            ->assertJsonPath('code', 'FORBIDDEN');
+
+        // The refusal changed nothing.
+        $this->assertDatabaseHas('attendance_contexts', [
+            'id' => $context->id,
+            'is_active' => true,
+        ]);
     }
 
     // ──────────────────────────────────────────────

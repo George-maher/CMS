@@ -185,15 +185,45 @@ class StageAdminMembershipTest extends TestCase
 
     public function test_promoting_to_admin_also_clears_class_links(): void
     {
-        $this->assertPromotionClearsClassLinks(UserRole::Admin);
+        // The `admin` role is still active and may be promoted; it clears class links
+        // as the normal invariant.
+        $this->assertPromotionReflectedRoleClearsClassLinks(UserRole::Admin);
     }
 
     public function test_promoting_to_assistant_admin_also_clears_class_links(): void
     {
-        $this->assertPromotionClearsClassLinks(UserRole::AssistantAdmin);
+        // The legacy `assistant_admin` value no longer carries implicit authority:
+        // a servant cannot be promoted to it. The request is refused with 403.
+        $this->assertPromotionRefusedTo(UserRole::AssistantAdmin);
     }
 
-    private function assertPromotionClearsClassLinks(UserRole $targetRole): void
+    private function assertPromotionRefusedTo(UserRole $targetRole): void
+    {
+        ['church' => $church, 'stage' => $stage, 'classe' => $classe, 'admin' => $admin] = $this->tenant();
+        $servant = User::factory()->create([
+            'role' => UserRole::Servant,
+            'church_id' => $church->id,
+            'stage_id' => $stage->id,
+            'class_id' => $classe->id,
+            'scope' => UserScope::ClassScope->value,
+            'application_status' => 'approved',
+        ]);
+        $servant->classes()->syncWithoutDetaching([$classe->id]);
+
+        $token = $admin->createToken('test', [$admin->role->value])->plainTextToken;
+
+        $this->withToken($token)
+            ->postJson("/api/v1/users/{$servant->id}/promote", [
+                'role' => $targetRole->value,
+            ])
+            ->assertStatus(403);
+
+        $fresh = $servant->fresh();
+        $this->assertSame(UserRole::Servant, $fresh->role);
+        $this->assertNotNull($fresh->class_id, 'The servant retains its class link because the promotion was refused.');
+    }
+
+    private function assertPromotionReflectedRoleClearsClassLinks(UserRole $targetRole): void
     {
         ['church' => $church, 'stage' => $stage, 'classe' => $classe, 'admin' => $admin] = $this->tenant();
         $servant = User::factory()->create([

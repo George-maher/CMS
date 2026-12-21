@@ -1,0 +1,22 @@
+PASS container:prodtest_postgres state=running health=healthy restarts=0
+PASS logs:prodtest_postgres driver=local max-size=10m max-file=5
+PASS container:prodtest_app state=running health=healthy restarts=0
+PASS logs:prodtest_app driver=local max-size=10m max-file=5
+PASS container:prodtest_frontend state=running health=healthy restarts=0
+PASS logs:prodtest_frontend driver=local max-size=10m max-file=5
+PASS container:prodtest_nginx state=running health=healthy restarts=0
+PASS logs:prodtest_nginx driver=local max-size=10m max-file=5
+PASS app:processes supervisord=True php-fpm-master=True workers=3 nginx-master=True nginx-workers=12 queue-www-data=True scheduler-www-data=True
+PASS db:ready /run/postgresql:5432 - accepting connections
+PASS db:ssl ssl=on
+PASS db:app_role church_app superuser=false createdb=false createrole=false
+PASS queue:failed_jobs count=0
+PASS app:log_channel stderr
+PASS app:log_volume no laravel.log in storage volume
+PASS storage:usage size_mb=0.58 threshold_mb=2048
+PASS storage:filesystem used_percent=2 threshold=80
+PASS logs:app_errors count_since_10m=0
+PASS logs:db_errors count_since_10m=0
+PASS edge:https_health http=200
+SUMMARY pass=20 warn=0 fail=0
+ALERT_SINK not-needed

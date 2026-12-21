@@ -1,14 +1,11 @@
 # Architecture — Church Management System
 
-**Status:** authoritative. This document describes the code as it exists.
-Where a report elsewhere contradicts it, this file and the source win.
+**⚠️ This document is stale. The single authoritative technical reference is
+`docs/MASTER_PROJECT_DOCUMENTATION.md`, generated during the 2026-12-02 re-audit.**
 
-**Last verified:** 2026-11-25 (SQLite + PostgreSQL 18.4, PHPStan max, Pint,
-frontend typecheck/lint/i18n/tests/build).
-
----
-
-## 1. What the system does
+For the current architecture, security model, tenancy, API conventions,
+and all operational details, refer to the master doc above. This file is
+preserved for historical reference only; do not make decisions based on it.
 
 A multi-tenant church management platform:
 

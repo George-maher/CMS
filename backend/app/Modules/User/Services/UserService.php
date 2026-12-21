@@ -10,14 +10,17 @@ use App\Contracts\UserProvisioningServiceInterface;
 use App\Contracts\UserRepositoryInterface;
 use App\Contracts\UserServiceInterface;
 use App\Enums\ProvisioningChannel;
+use App\Enums\RoleChangeReason;
 use App\Enums\UserRole;
 use App\Enums\UserScope;
+use App\Http\Resources\UserResource;
 use App\Models\Classe;
 use App\Models\Stage;
 use App\Models\User;
-use App\Modules\User\Resources\UserResource;
+use App\Services\AuthTokenService;
 use App\Services\CacheService;
 use App\Services\ClassMembershipNormalizer;
+use App\Services\RoleAssignmentService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -31,9 +34,11 @@ class UserService implements UserServiceInterface
         private readonly UserRepositoryInterface $userRepository,
         private readonly AttendanceServiceInterface $attendanceService,
         private readonly CacheService $cacheService,
+        private readonly AuthTokenService $authTokenService,
         private readonly ScopeResolverInterface $scopeResolver,
         private readonly UserProvisioningServiceInterface $userProvisioning,
         private readonly ClassMembershipNormalizer $classMembershipNormalizer,
+        private readonly RoleAssignmentService $roleAssignment,
     ) {}
 
     /** @param array<string, mixed> $filters */
@@ -117,8 +122,8 @@ class UserService implements UserServiceInterface
             }
 
             // Defense in depth for the stage ownership boundary, mirroring the
-            // class check above. This service is callable from commands,
-            // seeders and jobs where the controller's middleware never runs, so
+            // controller's stageWithinScope() and the class check below. This service is callable from commands,
+            // seeders and jobs where the HTTP middleware never runs, so
             // the stage has to be re-resolved here as well.
             // `Stage::query()` carries the `ChurchScope` global scope, so a
             // stage belonging to another church does not resolve at all.
@@ -133,7 +138,7 @@ class UserService implements UserServiceInterface
             }
         }
 
-        // General Secretary (`admin` / `assistant_admin`): mirror the
+        // General Secretary (`admin`): mirror the
         // controller's servant-only provisioning rule. This service is callable
         // from commands, seeders and jobs where the HTTP middleware never runs,
         // so the rule is enforced again here instead of relying on the route.
@@ -142,7 +147,9 @@ class UserService implements UserServiceInterface
             $requestedRole = $data['role'] ?? UserRole::Member->value;
             if ($requestedRole !== UserRole::Servant->value) {
                 throw ValidationException::withMessages([
-                    'role' => [__('user.general_secretary_servant_only')],
+                    'role' => __(
+                        'user.general_secretary_servant_only',
+                    ),
                 ]);
             }
 
@@ -187,6 +194,7 @@ class UserService implements UserServiceInterface
         $data['church_id'] = $this->resolveChurchId($data, $authUser);
         $data['application_status'] = 'approved';
         $data['is_active'] = $data['is_active'] ?? true;
+        $data['scope'] = $this->deriveScopeValue($role, $stageId);
 
         $user = $this->userProvisioning->create([
             'name' => $data['name'] ?? '',
@@ -231,19 +239,30 @@ class UserService implements UserServiceInterface
             throw ValidationException::withMessages(['user' => ['Forbidden.']]);
         }
 
+        // Defense-in-depth for the controller's P0 escalation guards:
+        // privileged-role changes and password resets are church-admin tier
+        // only, and admin-tier targets are immutable to lower-tier callers.
         if (! $authUser->isPlatformAdmin()) {
-            // Defense-in-depth for the controller's P0 escalation guards:
-            // privileged-role changes and password resets are church-admin tier
-            // only, and admin-tier targets are immutable to lower-tier callers.
+            // Privileged role changes: only admin can change privileged roles
             if (($user->isAdmin() || $user->isPlatformAdmin()) && ! $authUser->isAdmin()) {
+                throw ValidationException::withMessages(['user' => ['Forbidden.']]);
+            }
+
+            // Assistant types cannot change privileged roles
+            if (
+                ($user->isAssistantGeneralSecretary() || $user->isAssistantStageAdmin() || $user->isLegacyAssistantAdmin())
+                && ! $authUser->isAdmin()
+            ) {
                 throw ValidationException::withMessages(['user' => ['Forbidden.']]);
             }
 
             if (array_key_exists('role', $data) && ! $authUser->isAdmin()) {
                 $requestedRoleValue = is_string($data['role']) ? $data['role'] : null;
                 $currentRoleValue = $user->role?->value;
-                if (in_array($requestedRoleValue, $this->privilegedRoleValues(), true)
-                    || in_array($currentRoleValue, $this->privilegedRoleValues(), true)) {
+                if (
+                    in_array($requestedRoleValue, $this->privilegedRoleValues(), true)
+                    || in_array($currentRoleValue, $this->privilegedRoleValues(), true)
+                ) {
                     throw ValidationException::withMessages(['role' => ['Forbidden.']]);
                 }
             }
@@ -260,9 +279,19 @@ class UserService implements UserServiceInterface
         }
 
         /** @var string|null $currentRole */
-        $currentRole = $user->role?->value;
+        $currentRole = $user->role->value;
         /** @var string|null $targetRole */
         $targetRole = isset($data['role']) && is_string($data['role']) ? $data['role'] : $currentRole;
+
+        // A role is written only through RoleAssignmentService, which owns the
+        // authority matrix, placement derivation, last-General-Secretary guard
+        // and `role_changed` audit record. `$data['role']` is removed from the
+        // repository payload below so no other column writer can race it.
+        $roleChanged = $targetRole !== null && $targetRole !== $currentRole;
+        $securitySensitiveChange = $roleChanged
+            || array_key_exists('password', $data)
+            || array_key_exists('is_active', $data)
+            || array_key_exists('email', $data);
 
         // Same invariant as create(): an administrative role cannot hold a
         // class membership. The explicit 422 makes the ignored input visible
@@ -331,15 +360,44 @@ class UserService implements UserServiceInterface
 
         /** @var array<string, mixed> $updateData */
         $updateData = $data;
-        DB::transaction(function () use ($id, $updateData, $targetRole, $user): void {
-            $this->userRepository->update($id, $updateData);
+
+        // The role is never written through the generic repository path.
+        if ($roleChanged) {
+            unset($updateData['role'], $updateData['scope']);
+        }
+
+        DB::transaction(function () use ($id, $updateData, $targetRole, $user, $authUser, $roleChanged): void {
+            if ($roleChanged) {
+                $newRole = UserRole::from((string) $targetRole);
+
+                $this->roleAssignment->assign(
+                    target: $user,
+                    newRole: $newRole,
+                    reason: RoleChangeReason::forTransition($user->role, $newRole),
+                    actor: $authUser,
+                    placement: [
+                        'stage_id' => isset($updateData['stage_id']) && is_numeric($updateData['stage_id']) ? (int) $updateData['stage_id'] : null,
+                        'class_id' => isset($updateData['class_id']) && is_numeric($updateData['class_id'])
+                            ? (int) $updateData['class_id']
+                            : ($user->class_id !== null ? (int) $user->class_id : null),
+                    ],
+                );
+            }
+
+            if ($updateData !== []) {
+                $this->userRepository->update($id, $updateData);
+            }
 
             // A role change into the administrative tier must not leave the
             // user attached to a class through any of the three legacy paths.
+            // `assign()` already normalizes on the transition itself; this also
+            // covers edits that keep an administrative role.
             if (in_array($targetRole, [
                 UserRole::StageAdmin->value,
                 UserRole::StageSecretary->value,
                 UserRole::Admin->value,
+                UserRole::AssistantGeneralSecretary->value,
+                UserRole::AssistantStageAdmin->value,
                 UserRole::AssistantAdmin->value,
             ], true)) {
                 $user->refresh();
@@ -347,6 +405,9 @@ class UserService implements UserServiceInterface
             }
         });
         $this->cacheService->invalidateUserAuth($id);
+        if ($securitySensitiveChange) {
+            $this->authTokenService->revokeAllForUser($id, 'security_change');
+        }
         $user->refresh();
 
         return [
@@ -377,6 +438,7 @@ class UserService implements UserServiceInterface
             return false;
         }
 
+        $this->authTokenService->revokeAllForUser($id, 'user_deleted');
         $deleted = $this->userRepository->delete($id);
         if ($deleted) {
             $this->cacheService->invalidateUserAuth($id);
@@ -421,53 +483,62 @@ class UserService implements UserServiceInterface
             throw ValidationException::withMessages(['user' => ['Forbidden.']]);
         }
 
-        if (in_array($newRole, [UserRole::Admin->value, UserRole::AssistantAdmin->value, UserRole::StageAdmin->value, UserRole::StageSecretary->value], true)
-            && $authUser?->isAdmin() !== true) {
-            throw ValidationException::withMessages(['role' => ['Forbidden.']]);
+        // Check if the new role is an assistant type and validate principal assignment
+        $newRoleEnum = UserRole::from($newRole);
+
+        if ($newRoleEnum->isAssistantGeneralSecretary()) {
+            // Promoting to Assistant General Secretary requires the actor to be
+            // a General Secretary (Admin), and the assignment must be to the
+            // actor's church. The placement will be derived (stage_id = null,
+            // church_id from actor).
+            if ($authUser === null || ! $authUser->isAdmin()) {
+                throw ValidationException::withMessages(['role' => ['Forbidden.']]);
+            }
+            // Note: Assistant General Secretary assignment is handled through
+            // the assistant assignment model, not through role change alone.
+            // This promotion sets the role but the assignment must be created
+            // separately via the assistant management API.
         }
 
-        if (in_array($newRole, [UserRole::StageAdmin->value, UserRole::StageSecretary->value], true) && $stageId === null) {
-            throw ValidationException::withMessages(['stage_id' => ['A stage is required for stage admins.']]);
+        if ($newRoleEnum->isAssistantStageAdmin()) {
+            // Promoting to Assistant Stage Admin requires the actor to be
+            // a Stage Admin, and a stage must be provided.
+            if ($authUser === null || (! $authUser->isStageAdmin() && ! $authUser->isAdmin())) {
+                throw ValidationException::withMessages(['role' => ['Forbidden.']]);
+            }
+            if ($stageId === null) {
+                throw ValidationException::withMessages(['stage_id' => ['A stage is required for stage admins.']]);
+            }
         }
 
-        $user->role = UserRole::from($newRole);
-
-        // Honor the explicitly assigned stage for stage admins (the controller
-        // validated it against the actor's scope); privileged church roles and
-        // members have no stage; servants inherit their class's stage.
-        $effectiveStageId = match ($newRole) {
+        // Placement is derived once, here, and handed to the role authority.
+        // The explicit stage for stage leadership was already validated against
+        // the actor's scope by the controller; church roles have no stage;
+        // members lose it; servants inherit their class's stage.
+        $placement = match ($newRole) {
             UserRole::StageAdmin->value,
-            UserRole::StageSecretary->value => $stageId,
+            UserRole::StageSecretary->value => ['stage_id' => $stageId, 'class_id' => null],
             UserRole::Admin->value,
-            UserRole::AssistantAdmin->value,
-            UserRole::Member->value => null,
-            default => $this->stageForClass($user->class_id) ?? ($user->stage_id !== null ? (int) $user->stage_id : null),
+            UserRole::AssistantGeneralSecretary->value => ['stage_id' => null, 'class_id' => null],
+            UserRole::AssistantStageAdmin->value => ['stage_id' => $stageId, 'class_id' => null],
+            UserRole::Member->value => [
+                'stage_id' => null,
+                'class_id' => $user->class_id !== null ? (int) $user->class_id : null,
+            ],
+            default => [
+                'stage_id' => $this->stageForClass($user->class_id) ?? ($user->stage_id !== null ? (int) $user->stage_id : null),
+                'class_id' => $user->class_id !== null ? (int) $user->class_id : null,
+            ],
         };
 
-        $user->stage_id = $effectiveStageId;
-        $user->scope = $this->deriveScopeValue($newRole, $effectiveStageId);
+        $this->roleAssignment->assign(
+            target: $user,
+            newRole: $newRoleEnum,
+            reason: RoleChangeReason::forTransition($user->role, $newRoleEnum),
+            actor: $authUser,
+            placement: $placement,
+        );
 
-        /** @var int $userId */
-        $userId = (int) $user->id;
-
-        DB::transaction(function () use ($user, $newRole): void {
-            $user->save();
-
-            // Promotion into the administrative tier severs every class link.
-            // A Stage Admin is responsible for a stage, not a member/servant of
-            // one of its classes, and a leftover pivot would leak them into
-            // class servant lists.
-            if (in_array($newRole, [
-                UserRole::StageAdmin->value,
-                UserRole::StageSecretary->value,
-                UserRole::Admin->value,
-                UserRole::AssistantAdmin->value,
-            ], true)) {
-                $this->classMembershipNormalizer->normalize($user);
-            }
-        });
-
-        $this->cacheService->invalidateUserAuth($userId);
         $user->refresh();
 
         return [
@@ -488,32 +559,34 @@ class UserService implements UserServiceInterface
 
         /** @var User|null $authUser */
         $authUser = User::find($authUserId);
-        if ($authUser !== null && ! $this->scopeResolver->canAccessUser($authUser, $user)) {
+        if ($authUser === null) {
             throw ValidationException::withMessages(['user' => ['Forbidden.']]);
         }
 
-        $result = $this->userRepository->demoteFromAdmin($userId, $newRole);
-
-        if (! $result) {
-            throw ValidationException::withMessages(['user' => ['User not found or cannot be demoted.']]);
+        if (! $this->scopeResolver->canAccessUser($authUser, $user)) {
+            throw ValidationException::withMessages(['user' => ['Forbidden.']]);
         }
 
-        $user->refresh();
+        $newRoleEnum = UserRole::from($newRole);
 
         // Respect the same stage semantics: members lose stage/scope,
-        // servants inherit their class's stage (falling back to their current one).
-        $effectiveStageId = match ($newRole) {
-            UserRole::Member->value => null,
-            default => $this->stageForClass($user->class_id) ?? ($user->stage_id !== null ? (int) $user->stage_id : null),
-        };
+        // servants inherit their class's stage (falling back to their current
+        // one). The role write itself belongs to RoleAssignmentService, which
+        // also refuses to strip a church of its last General Secretary.
+        $placement = [
+            'stage_id' => $newRole === UserRole::Member->value
+                ? null
+                : ($this->stageForClass($user->class_id) ?? ($user->stage_id !== null ? (int) $user->stage_id : null)),
+            'class_id' => $user->class_id !== null ? (int) $user->class_id : null,
+        ];
 
-        $user->stage_id = $effectiveStageId;
-        $user->scope = $this->deriveScopeValue($newRole, $effectiveStageId);
-
-        DB::transaction(function () use ($user, $userId): void {
-            $user->save();
-            $this->cacheService->invalidateUserAuth($userId);
-        });
+        $this->roleAssignment->assign(
+            target: $user,
+            newRole: $newRoleEnum,
+            reason: RoleChangeReason::forTransition($user->role, $newRoleEnum),
+            actor: $authUser,
+            placement: $placement,
+        );
 
         return ['message' => 'User demoted from admin successfully.'];
     }
@@ -542,7 +615,7 @@ class UserService implements UserServiceInterface
         ];
     }
 
-    /** @param array<int, string> $permissions */
+    /** @param array<string, mixed> $permissions */
     /** @return array<string, mixed> */
     public function updatePermissions(int $userId, array $permissions, int $authUserId): array
     {
@@ -558,87 +631,27 @@ class UserService implements UserServiceInterface
         if ($authUser !== null && ! $this->scopeResolver->canAccessUser($authUser, $user)) {
             throw ValidationException::withMessages(['user' => ['Forbidden.']]);
         }
+        // Check if user is an admin or assistant type - only admin can be updated by admin
         if ($user->isAdmin() && $authUser?->isAdmin() !== true) {
+            throw ValidationException::withMessages(['user' => ['Forbidden.']]);
+        }
+        // Assistant types cannot have their permissions updated by non-admin actors
+        if (
+            ($user->isAssistantGeneralSecretary() || $user->isAssistantStageAdmin() || $user->isLegacyAssistantAdmin())
+            && $authUser?->isAdmin() !== true
+        ) {
             throw ValidationException::withMessages(['user' => ['Forbidden.']]);
         }
 
         /** @var array<int, string> $permissionList */
         $permissionList = $permissions;
         $user->syncPermissions($permissionList);
+        $this->authTokenService->revokeAllForUser((int) $user->id, 'permissions_changed');
 
         return ['message' => 'Permissions updated successfully.'];
     }
 
-    /**
-     * @param  array<int, int>  $userIds
-     * @param  array<int, string>  $permissions
-     * @return array<string, mixed>
-     */
-    /**
-     * Replace the permission set for a batch of users.
-     *
-     * ATOMIC. The whole batch is all-or-nothing.
-     *
-     * The loop below mixes validation with mutation: it authorizes each user
-     * and immediately writes that user's permissions. Without a transaction,
-     * a request naming [allowed, forbidden] would leave the first user's
-     * permissions already rewritten when the second throws — a partial
-     * mutation that the caller is told failed. The HTTP controller happens to
-     * pre-validate every id before calling this, but the service is public and
-     * is called from places where that pre-check does not apply, and it is
-     * also the layer that is supposed to be safe on its own.
-     *
-     * `syncPermissions()` has its own inner transaction, which on PostgreSQL
-     * becomes a savepoint once nested, so the outer transaction is what makes
-     * the batch atomic rather than merely tidier.
-     */
-    public function bulkUpdatePermissions(array $userIds, array $permissions, int $authUserId): array
-    {
-        /** @var Collection<int, User> $users */
-        $users = $this->userRepository->findByIds($userIds);
-
-        /** @var User|null $authUser */
-        $authUser = User::find($authUserId);
-
-        $updated = DB::transaction(function () use ($users, $authUser, $permissions): int {
-            foreach ($users as $user) {
-                if ($authUser !== null && ! $this->scopeResolver->canAccessUser($authUser, $user)) {
-                    throw ValidationException::withMessages(['user' => ['Forbidden.']]);
-                }
-                if ($user->isAdmin() && $authUser?->isAdmin() !== true) {
-                    throw ValidationException::withMessages(['user' => ['Forbidden.']]);
-                }
-                $user->syncPermissions($permissions);
-            }
-
-            return $users->count();
-        });
-
-        return ['message' => 'Permissions updated successfully for '.$updated.' users.'];
-    }
-
     /** @return array<string, mixed> */
-    /**
-     * Issue a fresh attendance QR token for a user.
-     *
-     * This is a trusted internal method: it takes a resolved user id and does
-     * not re-derive the actor. Two properties make that safe today, and both are
-     * asserted by tests so neither can be removed silently:
-     *
-     *  1. `userRepository->findById()` is church-scoped, so a user from another
-     *     tenant cannot be addressed at all (404 / null).
-     *  2. Every caller performs the scope check before calling:
-     *      - `UserController::regenerateAttendanceToken()` — `canAccessUser()`
-     *        against the resolved target.
-     *      - `UserController::regenerateOwnQrToken()` — passes the actor's own
-     *        id, which is trivially in scope.
-     *
-     * `canAccessUser()` is deliberately NOT repeated here: it needs the actor
-     * id, which this signature does not carry, and adding it would mean
-     * changing the public contract for a check that no caller can bypass. If a
-     * future caller is added, it must resolve the target the same way — see
-     * TenantArchitectureTest for the named-owner guardrail.
-     */
     public function regenerateAttendanceToken(int $userId): array
     {
         /** @var User|null $user */
@@ -648,14 +661,54 @@ class UserService implements UserServiceInterface
             throw ValidationException::withMessages(['user' => ['User not found.']]);
         }
 
-        $token = User::generateAttendanceQrToken();
-        $user->attendance_qr_token = $token;
-        $user->save();
+        $user->forceFill([
+            'attendance_qr_token' => User::generateAttendanceQrToken(),
+        ])->saveQuietly();
 
-        return [
-            'message' => 'Attendance QR token regenerated successfully.',
-            'token' => $token,
-        ];
+        return ['message' => 'Attendance QR token regenerated successfully.'];
+    }
+
+    /**
+     * @param  array<int, int>  $userIds
+     * @param  array<string>  $permissions
+     * @return array<string, mixed>
+     */
+    public function bulkUpdatePermissions(array $userIds, array $permissions, int $authUserId): array
+    {
+        /** @var Collection<int, User> $users */
+        $users = $this->userRepository->findByIds($userIds);
+
+        /** @var User|null $authUser */
+        $authUser = User::find($authUserId);
+
+        $permissionList = array_values(array_filter($permissions, 'is_string'));
+
+        $updated = DB::transaction(function () use ($users, $authUser, $permissionList): int {
+            foreach ($users as $user) {
+                if ($authUser !== null && ! $this->scopeResolver->canAccessUser($authUser, $user)) {
+                    throw ValidationException::withMessages(['user' => ['Forbidden.']]);
+                }
+                if ($user->isAdmin() && $authUser?->isAdmin() !== true) {
+                    throw ValidationException::withMessages(['user' => ['Forbidden.']]);
+                }
+                // Assistant types cannot have permissions updated by non-admin actors
+                if (
+                    ($user->isAssistantGeneralSecretary() || $user->isAssistantStageAdmin() || $user->isLegacyAssistantAdmin())
+                    && $authUser?->isAdmin() !== true
+                ) {
+                    throw ValidationException::withMessages(['user' => ['Forbidden.']]);
+                }
+                $user->syncPermissions($permissionList);
+            }
+
+            return $users->count();
+        });
+
+        foreach ($users as $user) {
+            $this->authTokenService->revokeAllForUser((int) $user->id, 'permissions_changed');
+        }
+
+        return ['message' => 'Permissions updated successfully for '.$updated.' users.'];
     }
 
     /** @param array<string, mixed> $data */
@@ -686,16 +739,10 @@ class UserService implements UserServiceInterface
      */
     private function deriveScopeValue(string $role, ?int $stageId): UserScope
     {
-        return match ($role) {
-            UserRole::PlatformAdmin->value,
-            UserRole::Admin->value,
-            UserRole::AssistantAdmin->value => UserScope::Church,
-            // A Stage Admin without a valid explicit assignment remains an
-            // empty Stage scope; never annotate it as a personal/class scope.
-            UserRole::StageAdmin->value,
-            UserRole::StageSecretary->value => UserScope::Stage,
-            UserRole::Servant->value => UserScope::ClassScope,
-            default => UserScope::Self,
-        };
+        // Single source of truth: the role enum owns the widest scope a role
+        // may act with. Assistant roles resolve to Self here; their real scope
+        // comes only from an active assistant assignment and is never read
+        // from this denormalized annotation.
+        return UserRole::tryFrom($role)?->defaultScope() ?? UserScope::Self;
     }
 }

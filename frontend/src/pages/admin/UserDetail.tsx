@@ -84,17 +84,17 @@ function AttendanceSummaryCard({ attendance, t }: { attendance: MemberProfileAtt
   return (
     <SectionCard title={t('memberProfile.attendanceSummary')} icon={<TrendingUp className="h-4 w-4" />}>
       <div className="grid grid-cols-2 gap-3 py-2">
-        <div className="rounded-xl bg-info-50 dark:bg-info-900/20 p-3 text-center">
-          <p className="text-2xl font-bold text-info-600 dark:text-info-400">{attendance.total_attended}</p>
-          <p className="text-xs font-medium text-info-700 dark:text-info-300 mt-0.5">{t('memberProfile.attended')}</p>
+        <div className="rounded-xl bg-info-light p-3 text-center">
+          <p className="text-2xl font-bold text-info-dark">{attendance.total_attended}</p>
+          <p className="text-xs font-medium text-info-dark mt-0.5">{t('memberProfile.attended')}</p>
         </div>
-        <div className="rounded-xl bg-danger-50 dark:bg-danger-900/20 p-3 text-center">
-          <p className="text-2xl font-bold text-danger-600 dark:text-danger-400">{attendance.absences}</p>
-          <p className="text-xs font-medium text-danger-700 dark:text-danger-300 mt-0.5">{t('memberProfile.absences')}</p>
+        <div className="rounded-xl bg-danger-light p-3 text-center">
+          <p className="text-2xl font-bold text-danger-dark">{attendance.absences}</p>
+          <p className="text-xs font-medium text-danger-dark mt-0.5">{t('memberProfile.absences')}</p>
         </div>
-        <div className="rounded-xl bg-success-50 dark:bg-success-900/20 p-3 text-center">
-          <p className="text-2xl font-bold text-success-600 dark:text-success-400">{attendance.percentage}%</p>
-          <p className="text-xs font-medium text-success-700 dark:text-success-300 mt-0.5">{t('memberProfile.attendancePercentage')}</p>
+        <div className="rounded-xl bg-success-light p-3 text-center">
+          <p className="text-2xl font-bold text-success-dark">{attendance.percentage}%</p>
+          <p className="text-xs font-medium text-success-dark mt-0.5">{t('memberProfile.attendancePercentage')}</p>
         </div>
         <div className="rounded-xl bg-gold-50 dark:bg-gold-900/20 p-3 text-center">
           <p className="text-2xl font-bold text-gold-600 dark:text-gold-400">{attendance.this_month}</p>
@@ -112,19 +112,19 @@ function SpiritualSummaryCard({ spiritual, t }: { spiritual: MemberProfileSpirit
   return (
     <SectionCard title={t('memberProfile.spiritualSummary')} icon={<Sparkles className="h-4 w-4" />}>
       <div className="grid grid-cols-3 gap-3 py-2">
-        <div className="rounded-xl bg-success-50 dark:bg-success-900/20 p-3 text-center">
+        <div className="rounded-xl bg-success-light p-3 text-center">
           <div className="flex justify-center mb-1">
-            <Church className="h-5 w-5 text-success-600 dark:text-success-400" />
+            <Church className="h-5 w-5 text-success-dark" />
           </div>
-          <p className="text-2xl font-bold text-success-600 dark:text-success-400">{spiritual.mass_count}</p>
-          <p className="text-xs font-medium text-success-700 dark:text-success-300 mt-0.5">{t('spiritualLog.mass')}</p>
+          <p className="text-2xl font-bold text-success-dark">{spiritual.mass_count}</p>
+          <p className="text-xs font-medium text-success-dark mt-0.5">{t('spiritualLog.mass')}</p>
         </div>
-        <div className="rounded-xl bg-info-50 dark:bg-info-900/20 p-3 text-center">
+        <div className="rounded-xl bg-info-light p-3 text-center">
           <div className="flex justify-center mb-1">
-            <BookOpen className="h-5 w-5 text-info-600 dark:text-info-400" />
+            <BookOpen className="h-5 w-5 text-info-dark" />
           </div>
-          <p className="text-2xl font-bold text-info-600 dark:text-info-400">{spiritual.confession_count}</p>
-          <p className="text-xs font-medium text-info-700 dark:text-info-300 mt-0.5">{t('spiritualLog.confession')}</p>
+          <p className="text-2xl font-bold text-info-dark">{spiritual.confession_count}</p>
+          <p className="text-xs font-medium text-info-dark mt-0.5">{t('spiritualLog.confession')}</p>
         </div>
         <div className="rounded-xl bg-gold-50 dark:bg-gold-900/20 p-3 text-center">
           <div className="flex justify-center mb-1">

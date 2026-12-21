@@ -1,0 +1,12 @@
+﻿=== Laravel PDO as church_app: sslmode=require ===
+{"ok":true,"db_user":"church_app","ssl":true,"version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384"}
+=== Laravel PDO as church_app: sslmode=verify-full + PGSSLROOTCERT=/tmp/p11-pg-ca.crt ===
+{"ok":true,"db_user":"church_app","ssl":true,"version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384"}
+=== Laravel PDO as church_app: sslmode=verify-full WITHOUT PGSSLROOTCERT (must fail) ===
+{"ok":false,"exception":"Illuminate\\Database\\QueryException","message":"SQLSTATE[08006] [7] connection to server at \"postgres\" (172.18.0.2), port 5432 failed: root certificate file \"\/root\/.postgresql\/root.crt\" does not exist\nEither provide the file, use the system's trusted roots with sslrootcert=system, or change sslmode to disable server certificate verification. (Connection: pgsql, Host: postgres, Port: 5432, Database: church_management, SQL: select current_user as db_user, ssl, version, cipher from pg_stat_ssl where pid = pg_backend_pid())"}
+=== Laravel PDO as church_app: sslmode=disable (must fail: hostssl enforced) ===
+{"ok":false,"exception":"Illuminate\\Database\\QueryException","message":"SQLSTATE[08006] [7] connection to server at \"postgres\" (172.18.0.2), port 5432 failed: FATAL:  no pg_hba.conf entry for host \"172.18.0.4\", user \"church_app\", database \"church_management\", no encryption (Connection: pgsql, Host: postgres, Port: 5432, Database: church_management, SQL: select current_user as db_user, ssl, version, cipher from pg_stat_ssl where pid = pg_backend_pid())"}
+=== prodtest_app Laravel PDO (compose env: church_app + verify-full + PGSSLROOTCERT) ===
+{"ok":true,"db_user":"church_app","ssl":true,"version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384"}
+=== prodtest_app Laravel PDO verify-full with PGSSLROOTCERT cleared (must fail) ===
+{"ok":false,"exception":"Illuminate\\Database\\QueryException","message":"SQLSTATE[08006] [7] connection to server at \"postgres\" (172.19.0.2), port 5432 failed: root certificate file \"\/root\/.postgresql\/root.crt\" does not exist\nEither provide the file, use the system's trusted roots with sslrootcert=system, or change sslmode to disable server certificate verification. (Connection: pgsql, Host: postgres, Port: 5432, Database: church_management, SQL: select current_user as db_user, ssl, version, cipher from pg_stat_ssl where pid = pg_backend_pid())"}

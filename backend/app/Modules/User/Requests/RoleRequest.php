@@ -21,6 +21,7 @@ class RoleRequest extends FormRequest
                 UserRole::Admin->value,
                 UserRole::AssistantAdmin->value,
                 UserRole::StageAdmin->value,
+                UserRole::StageSecretary->value,
                 UserRole::Servant->value,
                 UserRole::Member->value,
             ])],

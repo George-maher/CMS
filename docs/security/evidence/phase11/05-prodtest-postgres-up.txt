@@ -1,0 +1,19 @@
+﻿docker :  Volume chproject_prodtest_prodtest_pgdata Creating 
+At line:11 char:7
++ $up = docker compose -f docker-compose.production.yml up -d postgres  ...
++       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ( Volume chproje...gdata Creating :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ Network chproject_prodtest_backend_net Creating 
+ Volume chproject_prodtest_prodtest_pgdata Creating 
+ Network chproject_prodtest_backend_net Creating 
+ Volume chproject_prodtest_prodtest_pgdata Created 
+ Volume chproject_prodtest_prodtest_pgdata Created 
+ Network chproject_prodtest_backend_net Created 
+ Network chproject_prodtest_backend_net Created 
+ Container prodtest_postgres Creating 
+ Container prodtest_postgres Created 
+ Container prodtest_postgres Starting 
+ Container prodtest_postgres Started 
+

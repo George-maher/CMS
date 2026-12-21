@@ -1,0 +1,24 @@
+﻿# Final external-prerequisite verification (safe status only; no secret values)
+# Generated: 2026-12-20 from repository root
+
+backend_env_present=true
+DB_SUPABASE_HOST: present=true non_empty=false
+DB_SUPABASE_USERNAME: present=true non_empty=false
+DB_SUPABASE_PASSWORD: present=true non_empty=false
+SUPABASE_URL: present=true non_empty=false
+SUPABASE_ANON_KEY: present=true non_empty=false
+SUPABASE_SERVICE_ROLE_KEY: present=true non_empty=false
+non_empty_supabase_or_legacy_credential_count=0
+candidate_ca_certificate_file_count=0
+
+docker_daemon_probe_result=docker_info_exit=1
+docker_runtime_status=BLOCKED (daemon probe failed; image build/boot/runtime checks not executable)
+supabase_tls_status=BLOCKED (no real Supabase host/credentials/CA or executed runtime proof)
+remote_roles_status=BLOCKED (no authorized remote access or execution evidence for church_app/church_backup)
+
+backup_script_marks_encrypted_false=true
+backup_script_has_external_upload_indicator=false
+backup_script_has_encryption_tool_indicator=false
+backup_dr_status=FAIL/BLOCKED (local unencrypted script only; no implemented offsite encrypted schedule/alerting/restore drill evidence)
+
+production_target_and_deployment_authorization=OPEN (no explicit owner confirmation recorded; topology must be confirmed)

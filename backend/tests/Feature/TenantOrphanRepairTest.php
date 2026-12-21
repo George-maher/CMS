@@ -10,23 +10,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-/**
- * The destructive edge case of the cross-tenant repair, isolated because it
- * needs the foreign-key guard lifted.
- *
- * A row whose child column points at a parent that does not exist has no
- * church to inherit. The subquery-based repair that this replaced evaluated to
- * NULL for such a row and wrote that NULL into `church_id`, destroying the
- * only tenant information the row still carried.
- *
- * This uses RefreshDatabase, like the rest of the suite. Creating a dangling
- * reference normally needs the foreign-key guard lifted, and on SQLite that
- * has to be done with `PRAGMA defer_foreign_keys` rather than
- * `PRAGMA foreign_keys = OFF` — the latter is silently ignored while a
- * transaction is open, and RefreshDatabase keeps every test inside one.
- * Deferring is enough here because the enclosing transaction is rolled back
- * rather than committed, so the deferred check never actually fires.
- */
 class TenantOrphanRepairTest extends TestCase
 {
     use RefreshDatabase;
@@ -96,29 +79,29 @@ class TenantOrphanRepairTest extends TestCase
      * this, so enforcement is lifted for the insert only. This is exactly how
      * such a row arises in a real database: the parent was removed by an older
      * migration, a manual operation, or a partially-restored backup.
+     *
+     * PostgreSQL: drop the composite and single-column constraints, insert the
+     * orphan, then re-add the constraints with NOT VALID so the pre-existing
+     * bad row stays while future writes are enforced.
      */
     private function insertUserPointingAtMissingClass(int $churchId): int
     {
-        $driver = DB::connection()->getDriverName();
-        $dropped = [];
+        // PostgreSQL: drop constraints that would prevent the insert,
+        // then re-add them with NOT VALID semantics
+        $constraintsToDrop = [
+            'users_class_id_foreign',
+            'users_church_class_fk',
+        ];
 
-        if ($driver === 'sqlite') {
-            // SQLite ignores `PRAGMA foreign_keys` inside a transaction, but
-            // defer_foreign_keys postpones enforcement to COMMIT — and this
-            // transaction is rolled back, never committed.
-            DB::statement('PRAGMA defer_foreign_keys = ON');
-        } else {
-            foreach (['users_class_id_foreign', 'users_church_class_fk'] as $constraint) {
-                $exists = DB::selectOne(
-                    'SELECT 1 AS present FROM information_schema.table_constraints
-                     WHERE constraint_name = ? AND table_name = ?',
-                    [$constraint, 'users']
-                );
+        foreach ($constraintsToDrop as $constraint) {
+            $exists = DB::selectOne(
+                'SELECT 1 AS present FROM information_schema.table_constraints
+                 WHERE constraint_name = ? AND table_name = ?',
+                [$constraint, 'users']
+            );
 
-                if ($exists !== null) {
-                    DB::statement("ALTER TABLE users DROP CONSTRAINT {$constraint}");
-                    $dropped[] = $constraint;
-                }
+            if ($exists !== null) {
+                DB::statement("ALTER TABLE users DROP CONSTRAINT {$constraint}");
             }
         }
 
@@ -133,25 +116,25 @@ class TenantOrphanRepairTest extends TestCase
                 'application_status' => 'approved',
             ]);
         } finally {
-            if ($driver === 'sqlite') {
-                DB::statement('PRAGMA defer_foreign_keys = OFF');
-            } else {
-                foreach ($dropped as $constraint) {
-                    // NOT VALID is essential here.
-                    //
-                    // Re-adding a validated constraint makes PostgreSQL check
-                    // every EXISTING row immediately, and the orphan we just
-                    // inserted is exactly such a row — so the restore failed
-                    // with a foreign key violation. NOT VALID skips the
-                    // backfill check while still enforcing the constraint on
-                    // all future writes, which is precisely the semantics the
-                    // test needs: the pre-existing bad row stays, nothing new
-                    // can be added.
-                    DB::statement(str_contains($constraint, 'church_class')
-                        ? 'ALTER TABLE users ADD CONSTRAINT users_church_class_fk
-                           FOREIGN KEY (church_id, class_id) REFERENCES classes (church_id, id) NOT VALID'
-                        : 'ALTER TABLE users ADD CONSTRAINT users_class_id_foreign
-                           FOREIGN KEY (class_id) REFERENCES classes (id) ON DELETE SET NULL NOT VALID');
+            // Re-add constraints with NOT VALID so the pre-existing bad row
+            // stays, but future writes are enforced
+            foreach ($constraintsToDrop as $constraint) {
+                // NOT VALID is essential here.
+                //
+                // Re-adding a validated constraint makes PostgreSQL check
+                // every EXISTING row immediately, and the orphan we just
+                // inserted is exactly such a row — so the restore failed
+                // with a foreign key violation. NOT VALID skips the
+                // backfill check while still enforcing the constraint on
+                // all future writes, which is precisely the semantics the
+                // test needs: the pre-existing bad row stays, nothing new
+                // can be added.
+                if (str_contains($constraint, 'church_class')) {
+                    DB::statement('ALTER TABLE users ADD CONSTRAINT users_church_class_fk
+                       FOREIGN KEY (church_id, class_id) REFERENCES classes (church_id, id) NOT VALID');
+                } else {
+                    DB::statement('ALTER TABLE users ADD CONSTRAINT users_class_id_foreign
+                       FOREIGN KEY (class_id) REFERENCES classes (id) ON DELETE SET NULL NOT VALID');
                 }
             }
         }

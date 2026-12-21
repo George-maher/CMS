@@ -10,7 +10,7 @@ interface AttendanceServiceInterface
     /** @return array<string, mixed> */
     public function recordAttendanceByMemberId(string $memberId, int $recordedBy, int $contextId, ?int $eventId = null, string $method = 'id'): array;
 
-    /** @return array<string, mixed> */
+    /** @return array{data: mixed, meta: array<string, mixed>} */
     public function getAttendanceHistory(int $userId, int $perPage = 15): array;
 
     /** @param array<int, int>|int|null $classYearIds */

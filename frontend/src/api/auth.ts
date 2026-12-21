@@ -9,9 +9,28 @@ export interface AuthResult {
   user: User
   token: string
   token_type: string
-  application_status: ApplicationStatus
-  rejection_reason: string | null
-  access_state: AccessState
+  application_status?: ApplicationStatus
+  rejection_reason?: string | null
+  access_state?: AccessState
+  /** Short-lived bearer access credential (memory only). */
+  expires_in?: number
+  expires_at?: string
+  /** Rotating refresh credential (memory only; never persisted). */
+  refresh_token?: string
+  refresh_expires_at?: string
+  session_id?: number
+}
+
+export interface SessionInfo {
+  id: number
+  device_name: string | null
+  ip_address: string | null
+  user_agent: string | null
+  last_used_at: string | null
+  idle_expires_at: string
+  absolute_expires_at: string
+  created_at: string | null
+  is_current: boolean
 }
 
 interface RegisterResult {
@@ -28,7 +47,7 @@ export async function platformLogin(payload: LoginPayload): Promise<AuthResult> 
   return data.data
 }
 
-export async function register(payload: RegisterPayload & { avatar?: File | null }): Promise<RegisterResult> {
+export async function register(payload: RegisterPayload): Promise<RegisterResult> {
   if (payload.avatar instanceof File) {
     const fd = new FormData()
     Object.entries(payload).forEach(([k, v]) => {
@@ -52,4 +71,17 @@ export async function logout(): Promise<void> {
 export async function getMe(): Promise<User> {
   const { data } = await client.get<ApiResponse<{ user: User }>>('/auth/me')
   return data.data.user
+}
+
+export async function listSessions(): Promise<SessionInfo[]> {
+  const { data } = await client.get<ApiResponse<{ sessions: SessionInfo[] }>>('/auth/sessions')
+  return data.data.sessions
+}
+
+export async function revokeSession(sessionId: number): Promise<void> {
+  await client.delete(`/auth/sessions/${sessionId}`)
+}
+
+export async function revokeAllSessions(): Promise<void> {
+  await client.delete('/auth/sessions')
 }

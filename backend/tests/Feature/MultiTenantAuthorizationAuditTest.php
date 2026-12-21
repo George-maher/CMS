@@ -245,6 +245,11 @@ class MultiTenantAuthorizationAuditTest extends TestCase
         /** @var array<int, string> $public */
         $public = [
             'POST api/v1/auth/login',
+            // Refresh is authenticated by the rotating refresh credential in
+            // the request body, not an access bearer token; an empty body is a
+            // 422 validation error and it never grants anonymous access to any
+            // protected resource.
+            'POST api/v1/auth/refresh',
             'POST api/v1/auth/'.$platformPath,
             'POST api/v1/auth/register',
             'POST api/v1/auth/forgot-password',
@@ -256,6 +261,11 @@ class MultiTenantAuthorizationAuditTest extends TestCase
             'POST api/v1/church-applications',
             'POST api/v1/church-applications/lookup',
             'POST api/v1/membership-requests',
+            // Private media is signature-protected, not token-protected: a
+            // browser <img src> cannot send a bearer token. See
+            // MediaController — only private buckets are served and the
+            // signature covers expiry plus the exact bucket/key pair.
+            'GET api/v1/media/{bucket}/{key}',
         ];
 
         $checked = 0;

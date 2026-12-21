@@ -4,18 +4,21 @@ namespace App\Http\Middleware;
 
 use App\Models\Permission;
 use App\Models\User;
+use App\Traits\ApiResponseTrait;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 class PermissionMiddleware
 {
+    use ApiResponseTrait;
+
     public function handle(Request $request, Closure $next, string ...$permissions): Response
     {
         $user = $request->user();
 
         if (! $user) {
-            return response()->json(['message' => 'Unauthenticated.'], 401);
+            return $this->unauthorized();
         }
 
         /** @var User $user */
@@ -43,8 +46,6 @@ class PermissionMiddleware
             }
         }
 
-        return response()->json([
-            'message' => 'Forbidden. You do not have the required permission.',
-        ], 403);
+        return $this->forbidden('Forbidden. You do not have the required permission.');
     }
 }

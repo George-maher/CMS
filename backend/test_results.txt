@@ -1,0 +1,6 @@
+﻿PHPUnit 11.5.55 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.2.12
+Configuration: D:\xampp\htdocs\CHproject\backend\phpunit.postgres.xml
+
+No tests executed!

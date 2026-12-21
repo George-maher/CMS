@@ -42,8 +42,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   }, [isOnline, refreshPendingCount])
 
   const queueRequest = useCallback(async (operation: 'create' | 'update' | 'delete', endpoint: string, method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', body: unknown) => {
-    const token = localStorage.getItem('auth_token') || ''
-    const id = await queueOfflineRequest(operation, endpoint, method, body, token)
+    const id = await queueOfflineRequest(operation, endpoint, method, body)
     await refreshPendingCount()
     return id
   }, [refreshPendingCount])

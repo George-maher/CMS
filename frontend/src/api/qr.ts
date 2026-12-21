@@ -114,16 +114,3 @@ export async function getInviteDetails(token: string): Promise<InviteDetails> {
   const { data } = await client.get<ApiResponse<InviteDetails>>(`/invite/${token}`)
   return data.data
 }
-
-export interface AcceptInviteResult {
-  user: import('@/types').User
-  role: string
-  requires_relogin: boolean
-}
-
-export async function acceptInvite(token: string): Promise<AcceptInviteResult> {
-  const { data } = await client.post<ApiResponse<AcceptInviteResult>>(
-    `/invite/${token}/accept`,
-  )
-  return data.data
-}

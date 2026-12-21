@@ -1,0 +1,14 @@
+﻿# PDO DSN construction (Illuminate\Database\Connectors\PostgresConnector::getDsn, reflection)
+dsn_dev = pgsql:host=127.0.0.1;dbname='church_management';port=5433;sslmode=prefer   (no sslrootcert key: omitted)
+dsn_prod = pgsql:host=db.example.supabase.co;dbname='postgres';port=5432;sslmode=verify-full;sslrootcert=/run/pg-tls/ca.crt
+
+# Live config key presence after config/database.php correction
+live_config_has_sslrootcert_key=true value=NULL (when PGSSLROOTCERT unset)
+with PGSSLROOTCERT=C:\fake\ca.crt -> sslrootcert='C:\fake\ca.crt'
+
+# Laravel PDO connection with PGSSLROOTCERT=C:\fake\ca.crt against ssl=off local server
+sslmode=prefer      -> CONNECTED, pg_stat_ssl ssl=false (libpq ignores root cert when no TLS is negotiated)
+sslmode=verify-full -> CONNECT_FAILED: SQLSTATE[08006] [7] server does not support SSL, but SSL was required
+
+# Limitation: a real TLS-enabled PostgreSQL endpoint (valid CA / hostname mismatch cases) is not available:
+# local host PostgreSQL 18.4 reports ssl=off; Docker daemon is not running; no Supabase credentials/CA exist.

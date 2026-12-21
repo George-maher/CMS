@@ -60,7 +60,7 @@ class ChurchApplicationController extends Controller
         /** @var User $user */
         $user = $result['user'];
 
-        return response()->json([
+        return $this->respondWithPayload([
             'message' => $message,
             'data' => new ChurchApplicationResource($application),
             'user' => [
@@ -84,10 +84,7 @@ class ChurchApplicationController extends Controller
         $authUser = Auth::guard('sanctum')->user();
 
         if ($application !== null && $authUser !== null && $authUser->church_application_id === $application->id) {
-            return response()->json([
-                'data' => new ChurchApplicationResource($application),
-                'message' => 'We found an existing application associated with this email. Your previously submitted information has been loaded.',
-            ]);
+            return $this->success(new ChurchApplicationResource($application), 'We found an existing application associated with this email. Your previously submitted information has been loaded.', 200);
         }
 
         // PII/existence minimization: every other caller — anonymous, signed in
@@ -96,9 +93,6 @@ class ChurchApplicationController extends Controller
         // contact email and application status while a miss returned
         // `{data: null}`, which made this public endpoint an oracle for
         // application existence and approval status.
-        return response()->json([
-            'data' => null,
-            'message' => __('application.exists_sign_in'),
-        ]);
+        return $this->success(null, __('application.exists_sign_in'), 200);
     }
 }

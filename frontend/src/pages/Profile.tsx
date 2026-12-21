@@ -8,6 +8,7 @@ import { logCatch } from '@/lib/debug'
 import { updateOwnProfile, submitProfileUpdateRequest, listMyProfileUpdateRequests } from '@/api/profileUpdateRequests'
 import type { ProfileUpdateRequest } from '@/types'
 import Badge from '@/components/common/Badge'
+import ImageWithFallback from '@/components/common/ImageWithFallback'
 import LoadingSpinner from '@/components/common/LoadingSpinner'
 import Modal from '@/components/common/Modal'
 
@@ -176,6 +177,18 @@ export default function Profile() {
       {/* View Mode */}
       {!editing && (
         <div className="card p-4 sm:p-6 min-w-0">
+          <div className="mb-2 flex items-center gap-4 border-b border-border pb-4">
+            <ImageWithFallback
+              src={user?.avatar ?? undefined}
+              alt={user?.name ?? ''}
+              fallback={(user?.name?.trim().charAt(0) || '?').toUpperCase()}
+              className="h-16 w-16 shrink-0 rounded-full object-cover ring-2 ring-gold-400/30"
+            />
+            <div className="min-w-0">
+              <p className="truncate text-lg font-semibold">{user?.name}</p>
+              <p className="truncate text-sm text-secondary">{user?.email}</p>
+            </div>
+          </div>
           <ProfileField label={t('auth.name')} value={user?.name} />
           <ProfileField label={t('auth.email')} value={user?.email} />
           <ProfileField label={t('auth.phone')} value={user?.phone} />
@@ -232,9 +245,9 @@ export default function Profile() {
           </div>
 
           {pendingRequest && isMember && (
-            <div className="flex items-center gap-2 p-3 rounded-lg bg-warning-50 dark:bg-warning-900/20 border border-warning-200 dark:border-warning-800">
-              <AlertCircle className="h-5 w-5 text-warning-600 dark:text-warning-400 shrink-0" />
-              <p className="text-sm text-warning-700 dark:text-warning-300">{t('profile.pendingRequestNote')}</p>
+            <div className="flex items-center gap-2 rounded-lg border border-warning bg-warning-light p-3">
+              <AlertCircle className="h-5 w-5 shrink-0 text-warning-dark" />
+              <p className="text-sm text-warning-dark">{t('profile.pendingRequestNote')}</p>
             </div>
           )}
 
@@ -277,7 +290,7 @@ export default function Profile() {
                       <span className="text-sm text-muted">{fmtDate(new Date(req.created_at))}</span>
                     </div>
                     {req.rejection_reason && (
-                      <p className="text-sm text-danger-600 mt-1 break-words">{req.rejection_reason}</p>
+                      <p className="mt-1 break-words text-sm text-danger-dark">{req.rejection_reason}</p>
                     )}
                   </div>
                 </div>
@@ -307,7 +320,7 @@ export default function Profile() {
                     </div>
                     <div>
                       <span className="text-muted">{t('profile.newValue')}: </span>
-                      <span className="font-medium text-success-600 break-words">{change.new || t('profile.notAddedYet')}</span>
+                      <span className="font-medium text-success-dark break-words">{change.new || t('profile.notAddedYet')}</span>
                     </div>
                   </div>
                 </div>
@@ -315,9 +328,9 @@ export default function Profile() {
             </div>
 
             {detail.rejection_reason && (
-              <div className="p-3 rounded-lg bg-danger-50 dark:bg-danger-900/20 border border-danger-200 dark:border-danger-800">
-                <p className="text-sm font-medium text-danger-700 dark:text-danger-300">{t('profile.rejectionReason')}:</p>
-                <p className="text-sm text-danger-600 dark:text-danger-400 mt-1 break-words">{detail.rejection_reason}</p>
+              <div className="rounded-lg border border-danger bg-danger-light p-3">
+                <p className="text-sm font-medium text-danger-dark">{t('profile.rejectionReason')}:</p>
+                <p className="mt-1 break-words text-sm text-danger-dark">{detail.rejection_reason}</p>
               </div>
             )}
 

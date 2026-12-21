@@ -1,0 +1,62 @@
+﻿PHPUnit 11.5.55 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.2.12
+Configuration: D:\xampp\htdocs\CHproject\backend\phpunit.xml
+
+E
+
+Time: 00:02.379, Memory: 36.00 MB
+
+There was 1 error:
+
+1) Tests\Feature\CompositeForeignKeyTest::test_supporting_unique_keys_exist_for_composite_foreign_keys
+RuntimeException: Refusing to run tests against 'church_management_test' (driver: pgsql). RefreshDatabase and DatabaseMigrations destroy the database they run on, so the test database name must end with `_test` (or be `:memory:` for SQLite). Target the dedicated test database explicitly, for example: `docker exec -e DB_DATABASE=church_management_test church_app php artisan test`. The connection could not be opened to verify it: SQLSTATE[08006] [7] could not connect to server: Connection refused (0x0000274D/10061)
+	Is the server running on host "127.0.0.1" and accepting
+	TCP/IP connections on port 5433? (Connection: pgsql, Host: 127.0.0.1, Port: 5433, Database: church_management_test, SQL: select current_database() as name)
+
+D:\xampp\htdocs\CHproject\backend\tests\TestCase.php:76
+D:\xampp\htdocs\CHproject\backend\tests\TestCase.php:41
+D:\xampp\htdocs\CHproject\backend\vendor\laravel\framework\src\Illuminate\Foundation\Testing\Concerns\InteractsWithTestCaseLifecycle.php:96
+D:\xampp\htdocs\CHproject\backend\vendor\laravel\framework\src\Illuminate\Foundation\Testing\TestCase.php:63
+D:\xampp\htdocs\CHproject\backend\tests\Feature\CompositeForeignKeyTest.php:46
+
+Caused by
+Illuminate\Database\QueryException: SQLSTATE[08006] [7] could not connect to server: Connection refused (0x0000274D/10061)
+	Is the server running on host "127.0.0.1" and accepting
+	TCP/IP connections on port 5433? (Connection: pgsql, Host: 127.0.0.1, Port: 5433, Database: church_management_test, SQL: select current_database() as name)
+
+D:\xampp\htdocs\CHproject\backend\vendor\laravel\framework\src\Illuminate\Database\Connection.php:838
+D:\xampp\htdocs\CHproject\backend\vendor\laravel\framework\src\Illuminate\Database\Connection.php:794
+D:\xampp\htdocs\CHproject\backend\vendor\laravel\framework\src\Illuminate\Database\Connection.php:411
+D:\xampp\htdocs\CHproject\backend\vendor\laravel\framework\src\Illuminate\Database\Connection.php:357
+D:\xampp\htdocs\CHproject\backend\tests\TestCase.php:68
+D:\xampp\htdocs\CHproject\backend\tests\TestCase.php:41
+D:\xampp\htdocs\CHproject\backend\vendor\laravel\framework\src\Illuminate\Foundation\Testing\Concerns\InteractsWithTestCaseLifecycle.php:96
+D:\xampp\htdocs\CHproject\backend\vendor\laravel\framework\src\Illuminate\Foundation\Testing\TestCase.php:63
+D:\xampp\htdocs\CHproject\backend\tests\Feature\CompositeForeignKeyTest.php:46
+
+Caused by
+PDOException: SQLSTATE[08006] [7] could not connect to server: Connection refused (0x0000274D/10061)
+	Is the server running on host "127.0.0.1" and accepting
+	TCP/IP connections on port 5433?
+
+D:\xampp\htdocs\CHproject\backend\vendor\laravel\framework\src\Illuminate\Database\Connectors\Connector.php:66
+D:\xampp\htdocs\CHproject\backend\vendor\laravel\framework\src\Illuminate\Database\Connectors\Connector.php:44
+D:\xampp\htdocs\CHproject\backend\vendor\laravel\framework\src\Illuminate\Database\Connectors\PostgresConnector.php:35
+D:\xampp\htdocs\CHproject\backend\vendor\laravel\framework\src\Illuminate\Database\Connectors\ConnectionFactory.php:186
+D:\xampp\htdocs\CHproject\backend\vendor\laravel\framework\src\Illuminate\Database\Connection.php:1257
+D:\xampp\htdocs\CHproject\backend\vendor\laravel\framework\src\Illuminate\Database\Connection.php:1295
+D:\xampp\htdocs\CHproject\backend\vendor\laravel\framework\src\Illuminate\Database\Connection.php:525
+D:\xampp\htdocs\CHproject\backend\vendor\laravel\framework\src\Illuminate\Database\Connection.php:420
+D:\xampp\htdocs\CHproject\backend\vendor\laravel\framework\src\Illuminate\Database\Connection.php:827
+D:\xampp\htdocs\CHproject\backend\vendor\laravel\framework\src\Illuminate\Database\Connection.php:794
+D:\xampp\htdocs\CHproject\backend\vendor\laravel\framework\src\Illuminate\Database\Connection.php:411
+D:\xampp\htdocs\CHproject\backend\vendor\laravel\framework\src\Illuminate\Database\Connection.php:357
+D:\xampp\htdocs\CHproject\backend\tests\TestCase.php:68
+D:\xampp\htdocs\CHproject\backend\tests\TestCase.php:41
+D:\xampp\htdocs\CHproject\backend\vendor\laravel\framework\src\Illuminate\Foundation\Testing\Concerns\InteractsWithTestCaseLifecycle.php:96
+D:\xampp\htdocs\CHproject\backend\vendor\laravel\framework\src\Illuminate\Foundation\Testing\TestCase.php:63
+D:\xampp\htdocs\CHproject\backend\tests\Feature\CompositeForeignKeyTest.php:46
+
+ERRORS!
+Tests: 1, Assertions: 0, Errors: 1.

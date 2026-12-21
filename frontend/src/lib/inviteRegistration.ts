@@ -24,8 +24,8 @@ export interface InviteRegistrationFormState {
   email: string
   birthday: string
   phone: string
+  /** The single address field for the member. There is no second address. */
   address: string
-  member_address: string
   password: string
   password_confirmation: string
 }
@@ -36,7 +36,6 @@ export const EMPTY_INVITE_REGISTRATION_FORM: InviteRegistrationFormState = {
   birthday: '',
   phone: '',
   address: '',
-  member_address: '',
   password: '',
   password_confirmation: '',
 }
@@ -144,7 +143,6 @@ export function buildInviteRegistrationPayload(
     ...(form.birthday ? { birthday: form.birthday } : {}),
     ...(form.phone ? { phone: form.phone } : {}),
     ...(form.address ? { address: form.address } : {}),
-    ...(form.member_address ? { member_address: form.member_address } : {}),
     ...(context.selectedStageId !== null ? { stage_id: context.selectedStageId } : {}),
     ...(context.selectedClassId !== null ? { class_id: context.selectedClassId } : {}),
   }

@@ -183,7 +183,7 @@ class AttendanceService implements AttendanceServiceInterface
         }
     }
 
-    /** @return array<string, mixed> */
+    /** @return array{data: mixed, meta: array<string, mixed>} */
     public function getAttendanceHistory(int $userId, int $perPage = 15): array
     {
         $paginator = $this->attendanceRepository->paginate($perPage, ['user_id' => $userId]);
@@ -307,7 +307,7 @@ class AttendanceService implements AttendanceServiceInterface
             return ['total_attendances' => 0, 'this_month' => 0];
         }
 
-        $user = User::find($userId);
+        $user = User::byChurch()->find($userId);
 
         return $this->cacheService->rememberAttendanceStats($user?->church_id, $userId, function () use ($userId) {
             $total = $this->attendanceRepository->getAttendanceCountByUser($userId);

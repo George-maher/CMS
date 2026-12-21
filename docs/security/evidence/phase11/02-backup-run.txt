@@ -1,0 +1,7 @@
+﻿[backup] Database : church_management
+[backup] Container: church_postgres
+[backup] Target   : D:\xampp\htdocs\CHproject\backups\church_management_20261219T074729Z.dump
+[backup] Format   : pg_dump custom (-Fc, zlib -9, --no-owner --no-acl)
+[backup] Retention: no backups older than 30 days.
+[backup] OK: D:\xampp\htdocs\CHproject\backups\church_management_20261219T074729Z.dump (238740 bytes, sha256=4f5b1c235f5d8c2bac2617394ed53a9ad1bd435d0006ab81eb09b44b1d5a5515, archive entries=573)
+D:\xampp\htdocs\CHproject\backups\church_management_20261219T074729Z.dump

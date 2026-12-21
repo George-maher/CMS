@@ -1,0 +1,8 @@
+﻿# Final focused static/integrity checks
+archive_match[backend/app/Http/Controllers/Api/UserController.php]=True sha256=9ff53a2f6929d22e662a98da8522e1e6bf224ddebe0816a9dcb039ffedb835c8
+archive_match[backend/test_conn.php]=True sha256=030f1335b151b77daa0b925ffc7ce1a93c68c48b6949cfd63f96c13a25e31f70
+archive_match[backend/test_pdo.php]=True sha256=0561b208fa12016f65bf95ac2e65dc0d8f3431b094480f5a4ef5fa3e299a1749
+legacy_controller_active_php_reference_count=0
+docker_entrypoint_bash_n_exit=0
+production_compose_env_file_count=0
+production_compose_DB_SUPABASE_occurrence_count=0

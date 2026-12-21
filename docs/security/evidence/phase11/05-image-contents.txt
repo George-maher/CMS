@@ -1,0 +1,37 @@
+﻿=== backend production image ===
+env_files:
+ls: cannot access '/var/www/.env': No such file or directory
+storage_files:
+/var/www/storage/framework/.gitignore
+/var/www/storage/logs/.gitignore
+/var/www/storage/logs/.gitkeep
+/var/www/storage/app/private/.gitignore
+/var/www/storage/app/public/.gitignore
+storage_file_count:
+7
+dev_deps:
+ls: cannot access '/var/www/vendor/phpunit': No such file or directory
+ls: cannot access '/var/www/vendor/laravel/pint': No such file or directory
+ls: cannot access '/var/www/vendor/larastan': No such file or directory
+composer_no_dev_check:
+=== frontend production image ===
+env_files:
+ls: /usr/share/nginx/html/.env*: No such file or directory
+index:
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <!-- Primary Meta -->
+    <title>Chur
+asset_count:
+89
+=== images ===
+
+chproject_nginx_tls:phase11-prod|c42353647af6|74.4MB
+chproject_frontend:phase11-prod|ae927a28b048|77MB
+chproject_app:phase11-prod|ae07b5b9c654|1.1GB
+
+

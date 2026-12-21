@@ -97,6 +97,71 @@ class PhpunitSuiteConfigurationTest extends TestCase
     }
 
     /**
+     * The suite must never point at a developer/production database.
+     *
+     * The file once contained `<env name="DB_CONNECTION=pgsql"/>` — an embedded
+     * `=` inside the *name*, which PHPUnit ignores. `DB_CONNECTION` therefore
+     * fell back to `.env` and `RefreshDatabase` ran against the real database.
+     */
+    public function test_database_environment_is_explicitly_a_test_database(): void
+    {
+        $env = $this->environment();
+
+        $this->assertArrayHasKey('DB_CONNECTION', $env, 'phpunit.xml must set DB_CONNECTION explicitly.');
+        $this->assertSame('pgsql', $env['DB_CONNECTION'], 'Tests must run on PostgreSQL.');
+
+        $this->assertArrayHasKey('DB_DATABASE', $env, 'phpunit.xml must set DB_DATABASE explicitly.');
+        $this->assertMatchesRegularExpression(
+            '/_test$/',
+            $env['DB_DATABASE'],
+            'The test database name must end with `_test` so it can never be the developer database.'
+        );
+
+        foreach ($env as $name => $value) {
+            $this->assertStringNotContainsString(
+                '=',
+                (string) $name,
+                "phpunit.xml env `{$name}` embeds an `=` in the name attribute; use name and value separately."
+            );
+        }
+    }
+
+    /**
+     * Every configured `<env>` must carry an explicit `value` attribute.
+     *
+     * A missing value makes PHPUnit write the literal environment variable name
+     * with the value `true`, which silently misconfigures the suite.
+     *
+     * @return array<string, string>
+     */
+    private function environment(): array
+    {
+        $xml = $this->configuration();
+        $nodes = $xml->xpath('/phpunit/php/env');
+
+        if (! is_array($nodes)) {
+            return [];
+        }
+
+        $env = [];
+        foreach ($nodes as $node) {
+            if (! $node instanceof SimpleXMLElement) {
+                continue;
+            }
+
+            $name = (string) $node['name'];
+            $env[$name] = (string) $node['value'];
+
+            $this->assertNotNull(
+                $node->attributes()['value'],
+                "phpunit.xml env `{$name}` has no value attribute; an omitted value becomes the literal string `true`."
+            );
+        }
+
+        return $env;
+    }
+
+    /**
      * @return array<int, string>
      */
     private function paths(SimpleXMLElement $xml, string $suite, string $child): array

@@ -1,0 +1,8 @@
+﻿db=church_management_restore
+driver=pgsql
+users=22
+churches=3
+migrations=120
+migrations_last_batch=2
+migrate_status_exit=0
+migrate_status_pending_rows=0

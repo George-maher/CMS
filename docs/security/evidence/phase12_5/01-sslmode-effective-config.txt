@@ -1,0 +1,52 @@
+﻿# DB_SSLMODE declarations in environment files (after correction)
+.env:35: DB_SSLMODE=prefer
+.env.docker:26: DB_SSLMODE=verify-full
+.env.docker.example:30: DB_SSLMODE=prefer
+backend/.env:14: DB_SSLMODE=prefer
+backend/.env.docker:27: DB_SSLMODE=require
+backend/.env.docker.example:30: DB_SSLMODE=prefer
+backend/.env.example:38: DB_SSLMODE=require
+
+# Compose / CI declarations
+docker-compose.override.yml:58: DB_SSLMODE: prefer
+docker-compose.override.yml:82: DB_SSLMODE: prefer
+docker-compose.override.yml:99: DB_SSLMODE: prefer
+docker-compose.production.yml:87: DB_SSLMODE: verify-full
+docker-compose.production.yml:88: PGSSLROOTCERT: /var/www/pg-tls/server.crt
+docker-compose.yml:71: DB_SSLMODE: ${DB_SSLMODE:-prefer}
+docker-compose.yml:73: PGSSLROOTCERT: ${PGSSLROOTCERT:-}
+docker-compose.yml:194: DB_SSLMODE: ${DB_SSLMODE:-prefer}
+docker-compose.yml:195: PGSSLROOTCERT: ${PGSSLROOTCERT:-}
+docker-compose.yml:247: DB_SSLMODE: ${DB_SSLMODE:-prefer}
+docker-compose.yml:248: PGSSLROOTCERT: ${PGSSLROOTCERT:-}
+ci.yml:111: DB_SSLMODE: disable
+
+# Effective Laravel config (host process, backend/.env only)
+effective_sslmode=prefer
+effective_host=127.0.0.1:5433/church_management
+sslrootcert=NULL
+cached_config_file_exists=no
+
+# Direct libpq probe against local PostgreSQL (127.0.0.1:5432, church_management_test)
+verify-full  FAILED     SQLSTATE[08006] [7] server does not support SSL, but SSL was required
+require      FAILED     SQLSTATE[08006] [7] server does not support SSL, but SSL was required
+prefer       CONNECTED  ssl=false
+disable      CONNECTED  ssl=false
+
+# Actual Laravel PDO connection (127.0.0.1:5432/church_management_test)
+--- DB_SSLMODE=prefer
+effective_sslmode=prefer
+effective_host=127.0.0.1:5432/church_management_test
+sslrootcert_config=NULL
+laravel_pdo_pid=16336
+pg_stat_ssl={"ssl":false,"version":null,"cipher":null,"bits":null}
+--- DB_SSLMODE=require
+effective_sslmode=require
+effective_host=127.0.0.1:5432/church_management_test
+sslrootcert_config=NULL
+CONNECT_FAILED: Illuminate\Database\QueryException: SQLSTATE[08006] [7] server does not support SSL, but SSL was required (Connection: pgsql, Host: 127.0.0.1, Port: 5432, Database: church_management_test, SQL: SELECT pg_backend_pid() AS pid)
+--- DB_SSLMODE=verify-full
+effective_sslmode=verify-full
+effective_host=127.0.0.1:5432/church_management_test
+sslrootcert_config=NULL
+CONNECT_FAILED: Illuminate\Database\QueryException: SQLSTATE[08006] [7] server does not support SSL, but SSL was required (Connection: pgsql, Host: 127.0.0.1, Port: 5432, Database: church_management_test, SQL: SELECT pg_backend_pid() AS pid)

@@ -1,0 +1,24 @@
+﻿79. [GET] http://localhost:3000/api/v1/invite/{REDACTED_TOKEN} => [200] OK
+80. [GET] http://localhost:3000/api/v1/invite/{REDACTED_TOKEN} => [200] OK
+82. [POST] http://localhost:3000/api/v1/auth/register => [201] Created
+164. [POST] http://localhost:3000/api/v1/auth/login => [200] OK
+167. [GET] http://localhost:3000/api/v1/notifications/unread-count => [200] OK
+168. [GET] http://localhost:3000/api/v1/notifications?per_page=10 => [200] OK
+169. [GET] http://localhost:3000/api/v1/notifications/unread-count => [200] OK
+170. [GET] http://localhost:3000/api/v1/notifications?per_page=10 => [200] OK
+181. [GET] http://localhost:3000/api/v1/attendances/stats => [200] OK
+182. [GET] http://localhost:3000/api/v1/points/balance => [200] OK
+183. [GET] http://localhost:3000/api/v1/attendances/history?page=1&per_page=5 => [200] OK
+184. [GET] http://localhost:3000/api/v1/events?upcoming=true&active_only=true&per_page=3 => [200] OK
+185. [GET] http://localhost:3000/api/v1/users/my-class-servants => [200] OK
+186. [GET] http://localhost:3000/api/v1/attendances/stats => [200] OK
+187. [GET] http://localhost:3000/api/v1/points/balance => [200] OK
+188. [GET] http://localhost:3000/api/v1/attendances/history?page=1&per_page=5 => [200] OK
+189. [GET] http://localhost:3000/api/v1/events?upcoming=true&active_only=true&per_page=3 => [200] OK
+190. [GET] http://localhost:3000/api/v1/users/my-class-servants => [200] OK
+192. [GET] http://localhost:3000/api/v1/verses/active => [200] OK
+193. [GET] http://localhost:3000/api/v1/verses/active => [200] OK
+194. [GET] http://localhost:3000/api/v1/attendances/history?page=1&per_page=15 => [200] OK
+195. [GET] http://localhost:3000/api/v1/events?per_page=50 => [200] OK
+
+Note: 172 static requests not shown, run with "static" option to see them.

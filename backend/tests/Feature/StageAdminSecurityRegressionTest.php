@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\UserRole;
 use App\Enums\UserScope;
+use App\Models\AssistantAssignment;
 use App\Models\Church;
 use App\Models\Classe;
 use App\Models\Permission;
@@ -437,10 +438,10 @@ class StageAdminSecurityRegressionTest extends TestCase
     }
 
     // ---------------------------------------------------------------
-    // assistant_admin == admin parity
+    // Assistant delegation: only an active assignment grants authority
     // ---------------------------------------------------------------
 
-    public function test_assistant_admin_has_same_church_wide_access_as_admin(): void
+    public function test_assigned_assistant_general_secretary_has_church_wide_reads(): void
     {
         $s = $this->makeScenario();
 
@@ -452,13 +453,23 @@ class StageAdminSecurityRegressionTest extends TestCase
         $adminToken = $admin->createToken('test', ['admin'])->plainTextToken;
 
         $assistant = User::factory()->create([
-            'role' => UserRole::AssistantAdmin,
+            'role' => UserRole::AssistantGeneralSecretary,
             'church_id' => $s['church']->id,
             'application_status' => 'approved',
         ]);
-        $assistantToken = $assistant->createToken('test', ['assistant_admin'])->plainTextToken;
+        AssistantAssignment::create([
+            'assistant_user_id' => $assistant->id,
+            'principal_user_id' => $admin->id,
+            'assistant_type' => UserRole::AssistantGeneralSecretary->value,
+            'church_id' => $s['church']->id,
+            'stage_id' => null,
+            'delegated_permissions' => ['view_users'],
+            'assignment_status' => 'active',
+            'assigned_by' => $admin->id,
+            'assigned_at' => now(),
+        ]);
+        $assistantToken = $assistant->createToken('test', ['assistant_general_secretary'])->plainTextToken;
 
-        // Both should see all stages
         $adminStages = $this->authAs($adminToken)->getJson('/api/v1/stages')->json('data', []);
         $assistantStages = $this->authAs($assistantToken)->getJson('/api/v1/stages')->json('data', []);
 
@@ -472,7 +483,23 @@ class StageAdminSecurityRegressionTest extends TestCase
         $this->assertSame($adminIds, $assistantIds);
     }
 
-    public function test_assistant_admin_cannot_access_other_church(): void
+    public function test_legacy_assistant_admin_without_assignment_has_no_stage_visibility(): void
+    {
+        $s = $this->makeScenario();
+
+        $assistant = User::factory()->create([
+            'role' => UserRole::AssistantAdmin,
+            'church_id' => $s['church']->id,
+            'application_status' => 'approved',
+        ]);
+        $assistantToken = $assistant->createToken('test', ['assistant_admin'])->plainTextToken;
+
+        $stages = $this->authAs($assistantToken)->getJson('/api/v1/stages')->json('data', []);
+
+        $this->assertSame([], array_column($stages, 'id'));
+    }
+
+    public function test_legacy_assistant_admin_cannot_access_other_church(): void
     {
         $s = $this->makeScenario();
 
@@ -494,9 +521,10 @@ class StageAdminSecurityRegressionTest extends TestCase
         ]);
         $assistantToken = $assistant->createToken('test', ['assistant_admin'])->plainTextToken;
 
-        $response = $this->authAs($assistantToken)
-            ->getJson("/api/v1/users/{$otherUser->id}");
-
-        $response->assertStatus(404);
+        // The retired value resolves no permissions, so the user endpoint is
+        // refused before the cross-tenant lookup is even attempted.
+        $this->authAs($assistantToken)
+            ->getJson("/api/v1/users/{$otherUser->id}")
+            ->assertStatus(403);
     }
 }

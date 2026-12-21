@@ -12,7 +12,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $user_id
  * @property int|null $church_id
- * @property int|null $reviewer_id
+ * @property int|null $reviewed_by
  * @property ProfileUpdateRequestStatus $status
  * @property array<string, mixed> $old_values
  * @property array<string, mixed> $new_values
@@ -31,7 +31,7 @@ class ProfileUpdateRequest extends Model
     protected $fillable = [
         'user_id',
         'church_id',
-        'reviewer_id',
+        'reviewed_by',
         'status',
         'old_values',
         'new_values',
@@ -58,7 +58,7 @@ class ProfileUpdateRequest extends Model
     /** @return BelongsTo<User, $this> */
     public function reviewer(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'reviewer_id');
+        return $this->belongsTo(User::class, 'reviewed_by');
     }
 
     public function isPending(): bool

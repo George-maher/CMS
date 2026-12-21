@@ -6,8 +6,6 @@ parameters:
     paths:
         - app/
     level: max
-    excludePaths:
-        - app/Http/Controllers/Api/AttendanceContextController.php
     databaseMigrationsPath:
         - database/migrations
     ignoreErrors:

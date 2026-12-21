@@ -32,8 +32,11 @@ class SystemMail extends Mailable
 
     public function content(): Content
     {
+        /** @var view-string $view */
+        $view = $this->viewName;
+
         return new Content(
-            view: $this->viewName,
+            view: $view,
             with: array_merge($this->viewData, [
                 'user' => $this->user,
                 'locale' => $this->user->preferredLocale(),

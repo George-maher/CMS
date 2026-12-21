@@ -5,6 +5,7 @@ namespace App\Modules\User\Controllers;
 use App\Contracts\ScopeResolverInterface;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
+use App\Http\Resources\UserResource;
 use App\Models\Classe;
 use App\Models\Stage;
 use App\Models\User;
@@ -59,7 +60,7 @@ class UserController extends Controller
 
         $result = $this->userService->listUsers($perPage, $filters);
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     public function show(Request $request, int $id): JsonResponse
@@ -70,20 +71,20 @@ class UserController extends Controller
         if ($authUser !== null && ! $authUser->isPlatformAdmin()) {
             $target = User::byChurch()->find($id);
             if ($target === null) {
-                return response()->json(['message' => 'User not found.'], 404);
+                return $this->notFound('User not found.');
             }
             if (! $this->scopeResolver->canAccessUser($authUser, $target)) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+                return $this->forbidden('Forbidden.');
             }
         }
 
         $user = $this->userService->findById($id);
 
         if (! $user) {
-            return response()->json(['message' => 'User not found.'], 404);
+            return $this->notFound('User not found.');
         }
 
-        return response()->json($user);
+        return $this->respondWithPayload($user);
     }
 
     public function store(CreateUserRequest $request): JsonResponse
@@ -96,12 +97,12 @@ class UserController extends Controller
             /** @var string $role */
             $role = $data['role'] ?? UserRole::Member->value;
             if (! in_array($role, [UserRole::Member->value, UserRole::Servant->value], true)) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+                return $this->forbidden('Forbidden.');
             }
             /** @var int|null $classId */
             $classId = $data['class_id'] ?? null;
             if ($classId === null || ! $this->classWithinScope($authUser, $classId)) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+                return $this->forbidden('Forbidden.');
             }
         }
 
@@ -112,7 +113,7 @@ class UserController extends Controller
             // in the UI — the endpoint is client-reachable, so the UI is not a
             // security boundary.
             if (($data['role'] ?? null) !== UserRole::Servant->value) {
-                return response()->json(['message' => __('user.general_secretary_servant_only')], 403);
+                return $this->forbidden(__('user.general_secretary_servant_only'));
             }
 
             // Stage assignment and class membership are separate
@@ -120,7 +121,7 @@ class UserController extends Controller
             // is a later, explicit action performed on the class itself, so the
             // General Secretary flow never accepts `class_id`.
             if (array_key_exists('class_id', $data) && $data['class_id'] !== null) {
-                return response()->json(['message' => __('user.servant_no_class')], 403);
+                return $this->forbidden(__('user.servant_no_class'));
             }
 
             // `stage_id` is optional, but when supplied it must resolve inside
@@ -131,7 +132,7 @@ class UserController extends Controller
             /** @var int|null $servantStageId */
             $servantStageId = isset($data['stage_id']) && is_numeric($data['stage_id']) ? (int) $data['stage_id'] : null;
             if ($servantStageId !== null && ! $this->stageWithinScope($authUser, $servantStageId)) {
-                return response()->json(['message' => __('user.servant_stage_outside_authority')], 403);
+                return $this->forbidden(__('user.servant_stage_outside_authority'));
             }
         }
 
@@ -146,25 +147,29 @@ class UserController extends Controller
             /** @var int|null $classId */
             $classId = isset($data['class_id']) && is_numeric($data['class_id']) ? (int) $data['class_id'] : null;
             if ($classId !== null && ! $this->classWithinScope($authUser, $classId)) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+                return $this->forbidden('Forbidden.');
             }
 
-            // `stage_id` had the identical gap and was worse: the only
-            // `stageWithinScope()` call sat inside the `stage_admin` branch
-            // below, so a `member`/`servant` payload carrying a foreign stage
-            // id was passed straight to the service. Nothing re-checked it
-            // there, and the composite FK `users_church_stage_fk` stopped the
-            // write by throwing — a 500 `INTERNAL_ERROR` on a fully
-            // client-reachable input, with the raw driver message logged, and
-            // a 500-vs-422 split that turned the endpoint into a
-            // cross-tenant stage-existence oracle.
-            //
-            // This is the same check, in the same place, that `update()`
-            // already performed for every role. That asymmetry was the bug.
-            /** @var int|null $requestedStageId */
-            $requestedStageId = isset($data['stage_id']) && is_numeric($data['stage_id']) ? (int) $data['stage_id'] : null;
-            if ($requestedStageId !== null && ! $this->stageWithinScope($authUser, $requestedStageId)) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+            // stage_id validation for all non-stage-admin principals.
+            // Assistant Admin (`assistant_admin`) may only create users within
+            // its own assigned stage — stage_id is required and must resolve
+            // inside the actor's church scope; a null or foreign stage_id is
+            // rejected close‑before the service layer so the composite FK
+            // `users_church_stage_fk` never sees an inconsistent row.
+            if ($authUser->role?->value === UserRole::AssistantAdmin->value) {
+                $requestedStageId = isset($data['stage_id']) && is_numeric($data['stage_id']) ? (int) $data['stage_id'] : null;
+                if ($requestedStageId === null || ! $this->stageWithinScope($authUser, $requestedStageId)) {
+                    return $this->forbidden(__('user.servant_stage_outside_authority'));
+                }
+            } else {
+                // Original check for every other role (Servant, Member,
+                // StageSecretary): stage_id is optional but, if supplied,
+                // must resolve within scope.
+                /** @var int|null $requestedStageId */
+                $requestedStageId = isset($data['stage_id']) && is_numeric($data['stage_id']) ? (int) $data['stage_id'] : null;
+                if ($requestedStageId !== null && ! $this->stageWithinScope($authUser, $requestedStageId)) {
+                    return $this->forbidden('Forbidden.');
+                }
             }
         }
 
@@ -174,13 +179,13 @@ class UserController extends Controller
             /** @var int|null $stageId */
             $stageId = isset($data['stage_id']) && is_numeric($data['stage_id']) ? (int) $data['stage_id'] : null;
             if ($stageId === null || ! $this->stageWithinScope($authUser, $stageId)) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+                return $this->forbidden('Forbidden.');
             }
         }
 
         $result = $this->userService->create($data, $authUser?->id);
 
-        return response()->json($result, 201);
+        return $this->respondWithPayload($result, 201);
     }
 
     public function update(UpdateUserRequest $request, int $id): JsonResponse
@@ -192,17 +197,17 @@ class UserController extends Controller
         if ($authUser !== null && ! $authUser->isPlatformAdmin()) {
             $target = User::byChurch()->find($id);
             if ($target === null) {
-                return response()->json(['message' => 'User not found.'], 404);
+                return $this->notFound('User not found.');
             }
             if (! $this->scopeResolver->canAccessUser($authUser, $target)) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+                return $this->forbidden('Forbidden.');
             }
             if ($authUser->isStageAdmin()) {
                 /** @var int|null $classId */
                 $classId = isset($data['class_id']) && is_numeric($data['class_id']) ? (int) $data['class_id'] : $target->class_id;
                 $classe = $classId !== null ? $this->resolveClasse($classId) : null;
                 if ($classe === null || ! $this->scopeResolver->canAccessClass($authUser, $classe)) {
-                    return response()->json(['message' => 'Forbidden.'], 403);
+                    return $this->forbidden('Forbidden.');
                 }
             } elseif (isset($data['class_id']) && is_numeric($data['class_id'])) {
                 // `class_id` is validated only for structural validity
@@ -213,7 +218,7 @@ class UserController extends Controller
                 // ownership test mirrors create().
                 $classId = (int) $data['class_id'];
                 if (! $this->classWithinScope($authUser, $classId)) {
-                    return response()->json(['message' => 'Forbidden.'], 403);
+                    return $this->forbidden('Forbidden.');
                 }
             }
 
@@ -226,11 +231,11 @@ class UserController extends Controller
                     $checkStageId = $target->stage_id !== null ? (int) $target->stage_id : null;
                 }
                 if ($checkStageId === null || ! $this->stageWithinScope($authUser, $checkStageId)) {
-                    return response()->json(['message' => 'Forbidden.'], 403);
+                    return $this->forbidden('Forbidden.');
                 }
             } elseif ($requestedStageId !== null) {
                 if (! $this->stageWithinScope($authUser, $requestedStageId)) {
-                    return response()->json(['message' => 'Forbidden.'], 403);
+                    return $this->forbidden('Forbidden.');
                 }
             }
 
@@ -239,7 +244,7 @@ class UserController extends Controller
             // targets are church-admin tier only — update() must never bypass the
             // authority rules enforced on the promote()/destroy() endpoints.
             if (($target->isAdmin() || $target->isPlatformAdmin()) && ! $authUser->isAdmin()) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+                return $this->forbidden('Forbidden.');
             }
 
             if (array_key_exists('role', $data) && ! $authUser->isAdmin()) {
@@ -247,26 +252,41 @@ class UserController extends Controller
                 $currentRoleValue = $target->role?->value;
                 if (in_array($requestedRoleValue, $this->privilegedRoleValues(), true)
                     || in_array($currentRoleValue, $this->privilegedRoleValues(), true)) {
-                    return response()->json(['message' => 'Forbidden.'], 403);
+                    return $this->forbidden('Forbidden.');
                 }
             }
 
             if (array_key_exists('password', $data) && ! $authUser->isAdmin()) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+                return $this->forbidden('Forbidden.');
             }
         }
 
         if ($authUser === null) {
-            return response()->json(['message' => 'Unauthenticated.'], 401);
+            return $this->unauthorized('Unauthenticated.');
+        }
+
+        // Nobody edits their own role through the user-management endpoint.
+        // Self-service promotion is limited to the explicit member -> servant
+        // invite onboarding handled by QRInviteService; everything else must be
+        // performed by another administrator so a single account can never
+        // escalate itself.
+        if (array_key_exists('role', $data)
+            && is_string($data['role'])
+            && $data['role'] !== $authUser->role->value
+            && (int) $authUser->id === $id) {
+            return $this->validationError(
+                __('role.self_change_forbidden'),
+                ['role' => [__('role.self_change_forbidden')]],
+            );
         }
 
         $result = $this->userService->update($id, $data, (int) $authUser->id);
 
         if (! $result) {
-            return response()->json(['message' => 'User not found.'], 404);
+            return $this->notFound('User not found.');
         }
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     /**
@@ -278,6 +298,7 @@ class UserController extends Controller
             UserRole::Admin->value,
             UserRole::AssistantAdmin->value,
             UserRole::StageAdmin->value,
+            UserRole::StageSecretary->value,
         ];
     }
 
@@ -286,31 +307,31 @@ class UserController extends Controller
         /** @var User|null $authUser */
         $authUser = $request->user();
         if ($authUser === null) {
-            return response()->json(['message' => 'Unauthenticated.'], 401);
+            return $this->unauthorized('Unauthenticated.');
         }
         if (! $authUser->isAdmin() && ! $authUser->isStageAdmin()) {
-            return response()->json(['message' => 'Forbidden.'], 403);
+            return $this->forbidden('Forbidden.');
         }
 
         $target = User::byChurch()->find($id);
         if ($target === null) {
-            return response()->json(['message' => 'User not found.'], 404);
+            return $this->notFound('User not found.');
         }
 
         if (! $this->scopeResolver->canAccessUser($authUser, $target)) {
-            return response()->json(['message' => 'Forbidden.'], 403);
+            return $this->forbidden('Forbidden.');
         }
         if ($target->isAdmin() || $target->isPlatformAdmin()) {
-            return response()->json(['message' => 'Forbidden.'], 403);
+            return $this->forbidden('Forbidden.');
         }
 
         $deleted = $this->userService->delete($id);
 
         if (! $deleted) {
-            return response()->json(['message' => 'User not found.'], 404);
+            return $this->notFound('User not found.');
         }
 
-        return response()->json(['message' => 'User deleted successfully.']);
+        return $this->success(null, 'User deleted successfully.');
     }
 
     public function servants(Request $request): JsonResponse
@@ -319,14 +340,14 @@ class UserController extends Controller
         $churchId = $authUser?->church_id;
 
         if ($churchId === null) {
-            return response()->json(['message' => 'Unauthenticated.'], 401);
+            return $this->unauthorized('Unauthenticated.');
         }
 
         if ($authUser->isStageAdmin()) {
             $stageIds = $this->scopeResolver->allowedStageIds($authUser);
             $classIds = $this->scopeResolver->allowedClassIds($authUser);
             if (count($stageIds) !== 1 || $classIds === null) {
-                return response()->json(['data' => []]);
+                return $this->success([]);
             }
 
             $stageId = $stageIds[0];
@@ -346,12 +367,12 @@ class UserController extends Controller
                 ->orderBy('name')
                 ->get();
 
-            return response()->json(['data' => $servants]);
+            return $this->success(UserResource::collection($servants));
         }
 
         $result = $this->userService->servants($churchId);
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     public function members(Request $request): JsonResponse
@@ -360,12 +381,12 @@ class UserController extends Controller
         $servantId = $authUser?->id;
 
         if ($servantId === null) {
-            return response()->json(['message' => 'Unauthenticated.'], 401);
+            return $this->unauthorized('Unauthenticated.');
         }
 
         $result = $this->userService->getMembers($servantId);
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     public function servantsMembers(Request $request, int $servantId): JsonResponse
@@ -373,21 +394,21 @@ class UserController extends Controller
         /** @var User|null $authUser */
         $authUser = $request->user();
         if ($authUser === null) {
-            return response()->json(['message' => 'Unauthenticated.'], 401);
+            return $this->unauthorized('Unauthenticated.');
         }
         if (! $authUser->isPlatformAdmin()) {
             $servant = User::byChurch()->find($servantId);
             if ($servant === null) {
-                return response()->json(['message' => 'Servant not found.'], 404);
+                return $this->notFound('Servant not found.');
             }
             if (! $this->scopeResolver->canAccessUser($authUser, $servant)) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+                return $this->forbidden('Forbidden.');
             }
         }
 
         $result = $this->userService->getMembers($servantId);
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     /**
@@ -439,27 +460,27 @@ class UserController extends Controller
 
         $target = User::byChurch()->find($id);
         if ($target === null) {
-            return response()->json(['message' => 'User not found.'], 404);
+            return $this->notFound('User not found.');
         }
 
         if (! $this->scopeResolver->canAccessUser($authUser, $target)) {
-            return response()->json(['message' => 'Forbidden.'], 403);
+            return $this->forbidden('Forbidden.');
         }
 
-        if (in_array($newRole, [UserRole::Admin->value, UserRole::AssistantAdmin->value, UserRole::StageAdmin->value], true)) {
+        if (in_array($newRole, [UserRole::Admin->value, UserRole::AssistantAdmin->value, UserRole::StageAdmin->value, UserRole::StageSecretary->value], true)) {
             // Only church admins may grant privileged roles.
             if (! $authUser->isAdmin()) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+                return $this->forbidden('Forbidden.');
             }
         }
 
         /** @var int|null $stageId */
         $stageId = null;
-        if ($newRole === UserRole::StageAdmin->value) {
+        if ($newRole === UserRole::StageAdmin->value || $newRole === UserRole::StageSecretary->value) {
             /** @var int|null $requestedStageId */
             $requestedStageId = isset($data['stage_id']) && is_numeric($data['stage_id']) ? (int) $data['stage_id'] : null;
             if ($requestedStageId === null || ! $this->stageWithinScope($authUser, $requestedStageId)) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+                return $this->forbidden('Forbidden.');
             }
             $stageId = $requestedStageId;
         }
@@ -468,7 +489,7 @@ class UserController extends Controller
         $authId = $authUser->id;
         $result = $this->userService->promote($id, $authId, $newRole, $stageId);
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     public function demote(Request $request, int $id): JsonResponse
@@ -481,39 +502,41 @@ class UserController extends Controller
 
         $target = User::byChurch()->find($id);
         if ($target === null) {
-            return response()->json(['message' => 'User not found.'], 404);
+            return $this->notFound('User not found.');
         }
 
         if (! $this->scopeResolver->canAccessUser($authUser, $target)) {
-            return response()->json(['message' => 'Forbidden.'], 403);
+            return $this->forbidden('Forbidden.');
         }
 
         // Privileged targets (admin / assistant_admin / stage_admin / platform
         // admin) may only be demoted by church-admin tier — mirrors the
         // update() authority guard; stage admins cannot remove peers.
         $targetIsPrivileged = $target->isAdmin()
+            || $target->isAssistantGeneralSecretary()
+            || $target->isAssistantStageAdmin()
             || $target->isAssistantAdmin()
             || $target->isStageAdmin()
             || $target->isPlatformAdmin();
         if ($targetIsPrivileged && ! $authUser->isAdmin() && ! $authUser->isPlatformAdmin()) {
-            return response()->json(['message' => 'Forbidden.'], 403);
+            return $this->forbidden('Forbidden.');
         }
 
         if (! in_array($newRole, [UserRole::Member->value, UserRole::Servant->value], true)) {
-            return response()->json(['message' => 'Forbidden.'], 403);
+            return $this->forbidden('Forbidden.');
         }
 
         // Stage admins may not demote a member/servant to servant if not in scope;
         // canAccessUser already covers scope. Church admins may demote anyone non-privileged.
         if ($authUser->isStageAdmin() && ! in_array($newRole, [UserRole::Member->value], true)) {
-            return response()->json(['message' => 'Forbidden.'], 403);
+            return $this->forbidden('Forbidden.');
         }
 
         /** @var int $authId */
         $authId = $authUser->id;
         $result = $this->userService->demoteFromAdmin($id, $authId, $newRole);
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     public function attendanceHistory(Request $request, int $userId): JsonResponse
@@ -521,15 +544,15 @@ class UserController extends Controller
         /** @var User|null $authUser */
         $authUser = $request->user();
         if ($authUser === null) {
-            return response()->json(['message' => 'Unauthenticated.'], 401);
+            return $this->unauthorized('Unauthenticated.');
         }
         if (! $authUser->isPlatformAdmin()) {
             $target = User::byChurch()->find($userId);
             if ($target === null) {
-                return response()->json(['message' => 'User not found.'], 404);
+                return $this->notFound('User not found.');
             }
             if (! $this->scopeResolver->canAccessUser($authUser, $target)) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+                return $this->forbidden('Forbidden.');
             }
         }
 
@@ -538,7 +561,7 @@ class UserController extends Controller
         $perPage = (int) $perPage;
         $result = $this->userService->getAttendanceHistory($userId, $perPage);
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     public function availablePermissions(Request $request, int $userId): JsonResponse
@@ -546,21 +569,21 @@ class UserController extends Controller
         /** @var User|null $authUser */
         $authUser = $request->user();
         if ($authUser === null) {
-            return response()->json(['message' => 'Unauthenticated.'], 401);
+            return $this->unauthorized('Unauthenticated.');
         }
         if (! $authUser->isPlatformAdmin()) {
             $target = User::byChurch()->find($userId);
             if ($target === null) {
-                return response()->json(['message' => 'User not found.'], 404);
+                return $this->notFound('User not found.');
             }
             if (! $this->scopeResolver->canAccessUser($authUser, $target)) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+                return $this->forbidden('Forbidden.');
             }
         }
 
         $result = $this->userService->getAvailablePermissions($userId);
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     public function updatePermissions(Request $request, int $userId): JsonResponse
@@ -576,13 +599,13 @@ class UserController extends Controller
 
         $target = User::byChurch()->find($userId);
         if ($target === null) {
-            return response()->json(['message' => 'User not found.'], 404);
+            return $this->notFound('User not found.');
         }
         if (! $this->scopeResolver->canAccessUser($authUser, $target)) {
-            return response()->json(['message' => 'Forbidden.'], 403);
+            return $this->forbidden('Forbidden.');
         }
         if ($target->isAdmin() && ! $authUser->isAdmin()) {
-            return response()->json(['message' => 'Forbidden.'], 403);
+            return $this->forbidden('Forbidden.');
         }
 
         /** @var array<int, string> $permissions */
@@ -591,7 +614,7 @@ class UserController extends Controller
         $authId = $authUser->id;
         $result = $this->userService->updatePermissions($userId, $permissions, $authId);
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     public function bulkUpdatePermissions(Request $request): JsonResponse
@@ -612,13 +635,13 @@ class UserController extends Controller
         foreach ($userIds as $userId) {
             $target = User::byChurch()->find($userId);
             if ($target === null) {
-                return response()->json(['message' => 'User not found.'], 404);
+                return $this->notFound('User not found.');
             }
             if (! $this->scopeResolver->canAccessUser($authUser, $target)) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+                return $this->forbidden('Forbidden.');
             }
             if ($target->isAdmin() && ! $authUser->isAdmin()) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+                return $this->forbidden('Forbidden.');
             }
         }
 
@@ -627,7 +650,7 @@ class UserController extends Controller
 
         $result = $this->userService->bulkUpdatePermissions($userIds, $data['permissions'], $authId);
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     public function regenerateAttendanceToken(Request $request, int $userId): JsonResponse
@@ -635,16 +658,16 @@ class UserController extends Controller
         /** @var User|null $authUser */
         $authUser = $request->user();
         if ($authUser === null) {
-            return response()->json(['message' => 'Unauthenticated.'], 401);
+            return $this->unauthorized('Unauthenticated.');
         }
 
         if (! $authUser->isPlatformAdmin()) {
             $target = User::byChurch()->find($userId);
             if ($target === null) {
-                return response()->json(['message' => 'User not found.'], 404);
+                return $this->notFound('User not found.');
             }
             if (! $this->scopeResolver->canAccessUser($authUser, $target)) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+                return $this->forbidden('Forbidden.');
             }
         }
 
@@ -653,22 +676,18 @@ class UserController extends Controller
 
         $result = $this->userService->regenerateAttendanceToken($userId);
 
-        return response()->json(['data' => [
-            'token' => $result['token'] ?? '',
-        ]]);
+        return $this->success(['token' => $result['token'] ?? '']);
     }
 
     public function regenerateOwnQrToken(Request $request): JsonResponse
     {
         $authUser = $request->user();
         if ($authUser === null) {
-            return response()->json(['message' => 'Unauthenticated.'], 401);
+            return $this->unauthorized('Unauthenticated.');
         }
 
         $result = $this->userService->regenerateAttendanceToken((int) $authUser->id);
 
-        return response()->json(['data' => [
-            'token' => $result['token'] ?? '',
-        ]]);
+        return $this->success(['token' => $result['token'] ?? '']);
     }
 }

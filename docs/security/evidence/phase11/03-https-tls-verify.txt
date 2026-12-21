@@ -1,0 +1,40 @@
+﻿=== development nginx config hygiene ===
+default.conf first_bytes=35,32,72 (expected 35,32,72 => '# H' comment, no UTF-8 BOM)
+nginx -t exit=0 output=nginx: the configuration file /etc/nginx/nginx.conf syntax is ok; nginx: configuration file /etc/nginx/nginx.conf test is successful
+=== dev HTTP :8000 (localhost) ===
+dev HTTP GET / -> HTTP/1.1 200 OK http_code=200 body_bytes=80667 Strict-Transport-Security=0 Content-Security-Policy=1 [default-src 'self'; script-src 'self' https://www.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*; font-src 'self'; connect-src 'self'; frame-ancestors 'self';] X-Content-Type-Options=1 [nosniff] X-Frame-Options=1 [DENY] Referrer-Policy=1 [strict-origin-when-cross-origin] Permissions-Policy=1 [camera=(), microphone=(), geolocation=(), payment=(), interest-cohort=()] X-XSS-Protection=1 [1; mode=block] X-Permitted-Cross-Domain-Policies=1 [none]
+dev HTTP GET /api/v1/auth/me unauthenticated -> HTTP/1.1 401 Unauthorized http_code=401 body_bytes=68 Strict-Transport-Security=0 Content-Security-Policy=1 [default-src 'self'; script-src 'self' https://www.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*; font-src 'self'; connect-src 'self'; frame-ancestors 'self';] X-Content-Type-Options=0 X-Frame-Options=0 Referrer-Policy=0 Permissions-Policy=0 X-XSS-Protection=1 [1; mode=block] X-Permitted-Cross-Domain-Policies=0
+dev HTTP POST /api/v1/auth/login invalid {} -> HTTP/1.1 422 Unprocessable Content http_code=422 body_bytes=173 Strict-Transport-Security=0 Content-Security-Policy=1 [default-src 'self'; script-src 'self' https://www.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*; font-src 'self'; connect-src 'self'; frame-ancestors 'self';] X-Content-Type-Options=1 [nosniff] X-Frame-Options=1 [DENY] Referrer-Policy=1 [strict-origin-when-cross-origin] Permissions-Policy=1 [camera=(), microphone=(), geolocation=(), payment=(), interest-cohort=()] X-XSS-Protection=1 [1; mode=block] X-Permitted-Cross-Domain-Policies=1 [none]
+=== prodtest production edge (localhost:18080 / localhost:8443) ===
+prodtest HTTP :18080 GET / (expect 301 redirect) -> HTTP/1.1 301 Moved Permanently http_code=301 body_bytes=162 Strict-Transport-Security=0 Content-Security-Policy=0 X-Content-Type-Options=0 X-Frame-Options=0 Referrer-Policy=0 Permissions-Policy=0 X-XSS-Protection=0 X-Permitted-Cross-Domain-Policies=0
+prodtest HTTPS GET /healthcheck.txt -> HTTP/1.1 200 OK http_code=200 body_bytes=3 Strict-Transport-Security=1 [max-age=31536000; includeSubDomains] Content-Security-Policy=1 [default-src 'none'; frame-ancestors 'none'] X-Content-Type-Options=1 [nosniff] X-Frame-Options=0 Referrer-Policy=0 Permissions-Policy=0 X-XSS-Protection=0 X-Permitted-Cross-Domain-Policies=0
+prodtest HTTPS GET / (SPA) -> HTTP/1.1 200 OK http_code=200 body_bytes=3710 Strict-Transport-Security=1 [max-age=31536000; includeSubDomains; preload] Content-Security-Policy=1 [default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https:; media-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests] X-Content-Type-Options=1 [nosniff] X-Frame-Options=1 [SAMEORIGIN] Referrer-Policy=1 [strict-origin-when-cross-origin] Permissions-Policy=1 [geolocation=(), microphone=(), camera=(self)] X-XSS-Protection=0 X-Permitted-Cross-Domain-Policies=0
+prodtest HTTPS GET /api/v1/auth/me unauthenticated -> HTTP/1.1 401 Unauthorized http_code=401 body_bytes=68 Strict-Transport-Security=1 [max-age=31536000; includeSubDomains] Content-Security-Policy=1 [default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests] X-Content-Type-Options=1 [nosniff] X-Frame-Options=1 [DENY] Referrer-Policy=1 [strict-origin-when-cross-origin] Permissions-Policy=1 [camera=(), microphone=(), geolocation=(), payment=(), interest-cohort=()] X-XSS-Protection=1 [1; mode=block] X-Permitted-Cross-Domain-Policies=1 [none]
+prodtest HTTPS POST /api/v1/auth/login invalid {} -> HTTP/1.1 422 Unprocessable Content http_code=422 body_bytes=173 Strict-Transport-Security=1 [max-age=31536000; includeSubDomains] Content-Security-Policy=1 [default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests] X-Content-Type-Options=1 [nosniff] X-Frame-Options=1 [DENY] Referrer-Policy=1 [strict-origin-when-cross-origin] Permissions-Policy=1 [camera=(), microphone=(), geolocation=(), payment=(), interest-cohort=()] X-XSS-Protection=1 [1; mode=block] X-Permitted-Cross-Domain-Policies=1 [none]
+=== development TLS handshake / certificate (inside church_nginx) ===
+SSL connection using TLSv1.3 / TLS_AES_256_GCM_SHA384 / X25519 / RSASSA-PSS
+subject: C=US; ST=State; L=City; O=Church; CN=localhost
+subjectAltName: host "localhost" matched cert's "localhost"
+issuer: C=US; ST=State; L=City; O=Church; CN=localhost
+dev -rw-r--r--    1 root     root          1322 Dec 19 07:43 server.crt
+dev -rw-------    1 root     root          1708 Dec 19 07:43 server.key
+dev cert: subject=C=US, ST=State, L=City, O=Church, CN=localhost
+dev cert: issuer=C=US, ST=State, L=City, O=Church, CN=localhost
+dev cert: notBefore=Dec 19 07:43:50 2026 GMT
+dev cert: notAfter=Dec 19 07:43:50 2027 GMT
+dev cert: X509v3 Subject Alternative Name:
+dev cert: DNS:localhost, DNS:app.local
+=== prodtest TLS handshake / certificate ===
+prodtest TLS: CONNECTION ESTABLISHED
+prodtest TLS: Protocol version: TLSv1.3
+prodtest TLS: Ciphersuite: TLS_AES_256_GCM_SHA384
+prodtest cert: subject=CN=localhost
+prodtest cert: issuer=CN=localhost
+prodtest cert: notBefore=Dec 19 08:34:57 2026 GMT
+prodtest cert: notAfter=Dec 19 08:34:57 2027 GMT
+prodtest cert: X509v3 Subject Alternative Name:
+prodtest cert: DNS:localhost, IP Address:127.0.0.1
+prodtest host curl --cacert (no -k) -> HTTP 200 ssl_verify=0
+=== summary ===
+production API security headers are emitted once by the edge (including 401 short-circuits); dev API 401 lacks Laravel middleware headers but production edge closes this gap
+HTTP edge redirects to HTTPS; HTTP healthcheck intentionally served in clear text; HTTPS responses carry HSTS

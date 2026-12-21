@@ -1,0 +1,18 @@
+﻿=== final production images after late dotfile/healthcheck fixes ===
+chproject_nginx_tls:phase11-prod|6a9a187222cb|74.4MB|2026-12-19 11:10:51 +0200 EET
+chproject_app:phase11-prod|364b94d7be66|1.15GB|2026-12-19 11:07:35 +0200 EET
+chproject_postgres:phase11-prod|0f0a7b39b28b|432MB|2026-12-19 11:00:42 +0200 EET
+chproject_frontend:phase11-prod|71f7b62d92e7|77MB|2026-12-19 10:50:36 +0200 EET
+
+=== final chproject_app:phase11-prod hygiene (rebuilt after dotfile guard) ===
+dotenv=absent
+env_docker=absent
+public_files=4
+public_logs=0
+phpunit=absent
+larastan=absent
+pint=absent
+
+=== final chproject_nginx_tls:phase11-prod hygiene ===
+baked_key=absent
+8

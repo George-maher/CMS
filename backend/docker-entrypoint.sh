@@ -76,6 +76,24 @@ if [ "$PRODUCTION_MODE" -eq 1 ]; then
         BLOCKERS="${BLOCKERS}\n  - DB_CONNECTION must be pgsql."
     fi
 
+    # TLS boundary: production must validate the server certificate and
+    # hostname against the CA (Supabase Direct Connection). An unset value
+    # would fall back to config/database.php's `require` default, which
+    # encrypts the link but verifies neither the CA nor the hostname — fail
+    # closed instead of silently downgrading to a local-development posture.
+    # DB_SSLMODE comes from the hosting platform environment; it is never read
+    # from the repository's backend/.env in production.
+    if [ "${DB_SSLMODE:-}" != "verify-full" ]; then
+        BLOCKERS="${BLOCKERS}\n  - DB_SSLMODE must be verify-full in production (TLS with CA and hostname validation)."
+    fi
+
+    # When a CA bundle is declared it must be an actual readable file; an
+    # unreadable PGSSLROOTCERT would make libpq fall back to ~/.postgresql or
+    # fail later with a less actionable message.
+    if [ -n "${PGSSLROOTCERT:-}" ] && [ ! -r "${PGSSLROOTCERT}" ]; then
+        BLOCKERS="${BLOCKERS}\n  - PGSSLROOTCERT is set but the CA certificate file is not readable."
+    fi
+
     # DATABASE_URL is sufficient. Otherwise require the explicit Laravel
     # PostgreSQL connection settings. Values are never printed.
     if [ -z "${DATABASE_URL:-}" ]; then

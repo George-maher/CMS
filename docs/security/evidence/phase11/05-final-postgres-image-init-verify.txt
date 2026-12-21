@@ -1,0 +1,17 @@
+﻿=== fresh production PG image init (tmpfs data dir, no Docker volume) ===
+p11_pginit_check|Up 15 seconds|chproject_postgres:phase11-prod
+=== init logs (sanitized) ===
+2026-12-19 09:01:29.952 UTC [42] LOG:  database system is ready to accept connections
+/usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/02-init-ssl.sh
+[init-ssl] TLS enabled (server.crt installed, key mode 0600, hostssl enforced).
+PostgreSQL init process complete; ready for start up.
+2026-12-19 09:01:30.291 UTC [1] LOG:  database system is ready to accept connections
+=== ssl + pg_hba rules ===
+on|ssl/server.crt|ssl/server.key|TLSv1.2
+hostssl|{all}|{all}|all|scram-sha-256
+=== init-sql extensions ===
+pgcrypto,plpgsql,uuid-ossp
+=== cert key mode ===
+total 8
+-rw-r--r--    1 postgres postgres      1164 Dec 19 09:01 server.crt
+-rw-------    1 postgres postgres      1704 Dec 19 09:01 server.key

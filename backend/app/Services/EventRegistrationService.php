@@ -24,7 +24,10 @@ class EventRegistrationService implements EventRegistrationServiceInterface
         private readonly ScopeResolverInterface $scopeResolver,
     ) {}
 
-    /** @param array<string, mixed> $filters */
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{data: mixed, meta: array<string, mixed>}
+     */
     public function listForEvent(Event $event, int $perPage = 20, array $filters = []): array
     {
         $paginator = $this->repository->paginateForEvent($event, $perPage, $filters);
@@ -304,7 +307,7 @@ class EventRegistrationService implements EventRegistrationServiceInterface
         return $this->repository->update($registration, $data);
     }
 
-    /** @return array<string, mixed> */
+    /** @return array{data: mixed} */
     public function myRegistrations(int $userId): array
     {
         $registrations = EventRegistration::query()

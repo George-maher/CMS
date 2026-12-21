@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\PointType;
 use App\Enums\UserRole;
+use App\Models\AssistantAssignment;
 use App\Models\Attendance;
 use App\Models\AttendanceContext;
 use App\Models\Church;
@@ -14,6 +15,7 @@ use App\Models\Stage;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
@@ -31,6 +33,8 @@ class DashboardScopeTest extends TestCase
 
     private User $assistant;
 
+    private User $assignedAssistant;
+
     private User $stageAdmin;
 
     private User $member;
@@ -44,6 +48,13 @@ class DashboardScopeTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // The fixtures below build "this month" and "last month" attendance
+        // with relative dates, which makes the assertions month-boundary
+        // dependent: on the 1st, now()->subDays(2) is already the previous
+        // month. Pinning the clock keeps the test deterministic.
+        $this->travelTo(Carbon::parse('2026-03-15 10:00:00'));
+
         $this->seed(PermissionSeeder::class);
         Permission::clearCache();
         Cache::flush();
@@ -59,7 +70,22 @@ class DashboardScopeTest extends TestCase
         $foreignClass = Classe::factory()->forChurch($foreignChurch)->state(['stage_id' => $foreignStage->id])->create();
 
         $this->admin = $this->makeUser(UserRole::Admin, $this->church);
+        // The retired legacy value, inert without an assignment.
         $this->assistant = $this->makeUser(UserRole::AssistantAdmin, $this->church);
+        // A valid Assistant General Secretary: explicit, active delegation by
+        // the church Admin. This is the only assistant type with church scope.
+        $this->assignedAssistant = $this->makeUser(UserRole::AssistantGeneralSecretary, $this->church);
+        AssistantAssignment::create([
+            'assistant_user_id' => $this->assignedAssistant->id,
+            'principal_user_id' => $this->admin->id,
+            'assistant_type' => UserRole::AssistantGeneralSecretary->value,
+            'church_id' => $this->church->id,
+            'stage_id' => null,
+            'delegated_permissions' => ['view_users', 'view_points', 'view_attendance'],
+            'assignment_status' => 'active',
+            'assigned_by' => $this->admin->id,
+            'assigned_at' => now(),
+        ]);
         $this->stageAdmin = $this->makeUser(UserRole::StageAdmin, $this->church, $this->stage, $this->class);
         $this->makeUser(UserRole::Servant, $this->church, $this->stage, $this->class);
         $this->member = $this->makeUser(UserRole::Member, $this->church, $this->stage, $this->class);
@@ -128,7 +154,7 @@ class DashboardScopeTest extends TestCase
         return $this->withHeader('Authorization', "Bearer {$token}");
     }
 
-    public function test_admin_and_assistant_share_church_wide_dashboard_aggregates(): void
+    public function test_admin_and_assigned_assistant_share_church_wide_dashboard_aggregates(): void
     {
         // Prime the narrow-stage cache first to catch scope key collisions.
         $this->authAs($this->stageAdmin)
@@ -140,11 +166,26 @@ class DashboardScopeTest extends TestCase
             ->assertJsonPath('data.total_points', 7);
 
         $adminResponse = $this->authAs($this->admin)->getJson('/api/v1/dashboard/stats')->assertOk();
-        $assistantResponse = $this->authAs($this->assistant)->getJson('/api/v1/dashboard/stats')->assertOk();
+        $assistantResponse = $this->authAs($this->assignedAssistant)->getJson('/api/v1/dashboard/stats')->assertOk();
         $this->assertSame($adminResponse->json('data'), $assistantResponse->json('data'));
         $this->assertSame(2, $adminResponse->json('data.total_members'));
         $this->assertSame(4, $adminResponse->json('data.total_attendances'));
         $this->assertSame(18, $adminResponse->json('data.total_points'));
+    }
+
+    public function test_legacy_assistant_admin_without_assignment_sees_no_church_aggregates(): void
+    {
+        // The role value is recognised, but it grants no scope: the dashboard
+        // must fail closed instead of returning the church-wide aggregate.
+        $data = $this->authAs($this->assistant)
+            ->getJson('/api/v1/dashboard/stats')
+            ->assertOk()
+            ->json('data');
+
+        $this->assertSame(0, $data['total_members']);
+        $this->assertSame(0, $data['total_servants']);
+        $this->assertSame(0, $data['total_attendances']);
+        $this->assertSame(0, $data['total_points']);
     }
 
     public function test_dashboard_stats_are_scoped_to_the_callers_own_class_for_members(): void

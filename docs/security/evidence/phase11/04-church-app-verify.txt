@@ -1,0 +1,31 @@
+﻿--- identity (TCP, scram-sha-256) ---
+current_user=church_app
+--- role attributes ---
+rolsuper=false createdb=false createrole=false replication=false bypassrls=false login=true
+--- database privileges ---
+connect_main=true create_main=false temp_main=false connect_test=false
+--- schema privileges ---
+schema_usage=true schema_create=false
+--- table / sequence privilege coverage ---
+tables_total=45 select=45 insert=45 update=45 delete=45
+tables_owned_by_church_app=0
+sequences_usage=40/40
+--- runtime queries as church_app ---
+users=22
+BEGIN
+UPDATE 1
+ROLLBACK
+update_in_txn_rollback=ok
+migrations=120
+--- denied operations (expect permission errors) ---
+[A] connect to church_management_test:
+psql: error: connection to server at "172.18.0.2", port 5432 failed: FATAL:  permission denied for database "church_management_test"
+[B] CREATE ROLE:
+ERROR:  permission denied to create role
+[C] CREATE TABLE in public:
+ERROR:  permission denied for schema public
+[D] pg_read_file:
+ERROR:  permission denied for function pg_read_file
+[E] ALTER TABLE:
+ERROR:  must be owner of table users
+--- done ---

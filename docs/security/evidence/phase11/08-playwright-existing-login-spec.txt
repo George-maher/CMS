@@ -1,0 +1,6 @@
+
+Running 2 tests using 1 worker
+
+[1/2] playwright-tests\02-login-test.spec.ts:5:1 › Login page - app loads and shows auth form
+[2/2] playwright-tests\02-login-test.spec.ts:17:1 › Login page - Sign In entry point from landing
+  2 passed (9.0s)

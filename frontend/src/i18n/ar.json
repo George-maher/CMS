@@ -67,6 +67,7 @@
     "createdAt": "تاريخ الإنشاء",
     "download": "تحميل",
     "regenerate": "إعادة إنشاء",
+    "replace": "استبدال",
     "confirm": "تأكيد",
     "profilePicture": "الصورة الشخصية",
     "retry": "إعادة المحاولة",
@@ -144,6 +145,9 @@
     "inviteUsed": "اللينك ده استخدم قبل كده.",
     "inviteRegister": "كمل تسجيلك",
     "signInTo": "سجل دخول بحسابك",
+    "inviteSignedInTitle": "أنت مسجل الدخول بالفعل",
+    "inviteSignedInBody": "مش ممكن تطبق الدعوة دي وأنت مسجل الدخول بدور {{ role }}. اطلب من أمين عام تغيير دورك.",
+    "inviteSignedInHint": "سجل خروج واطلب من أمين عام لو محتاج دور مختلف.",
     "registerViaInvite": "تسجيل بدعوة",
     "noTokenProvided": "مفيش رابط دعوة.",
     "inviteRevoked": "الدعوة دي أتلغت.",
@@ -1526,7 +1530,9 @@
     "rejectFailed": "فشل رفض تحديث الملف الشخصي.",
     "noRequests": "لم يتم العثور على طلبات.",
     "noRequestsYet": "لا توجد طلبات تحديث الملف الشخصي بعد.",
-    "reviewedBy": "تمت المراجعة بواسطة"
+    "reviewedBy": "تمت المراجعة بواسطة",
+    "approval_request_submitted_title": "تم إرسال طلب موافقة جديد",
+    "approval_request_submitted_body": "تم إرسال طلب تحديث ملف تعريفي أو طلب للانضمام إلى القائمة ويبانتظار مراجعة السكرتير التنفيذي."
   },
   "spiritualLog": {
     "title": "سجل الأنشطة الروحية",

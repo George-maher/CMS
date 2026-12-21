@@ -28,6 +28,7 @@ class PasswordResetRequestService implements PasswordResetRequestServiceInterfac
 {
     public function __construct(
         private readonly NotificationServiceInterface $notificationService,
+        private readonly AuthTokenService $authTokenService,
     ) {}
 
     /** @param array<string, mixed> $data */
@@ -262,6 +263,7 @@ class PasswordResetRequestService implements PasswordResetRequestServiceInterfac
             // Revoke all existing sessions/tokens — they were issued under
             // credentials that are no longer valid.
             $user->tokens()->delete();
+            $this->authTokenService->revokeAllForUser((int) $user->id, 'password_reset');
 
             $request->update([
                 'status' => PasswordResetRequestStatus::Completed,
@@ -317,8 +319,10 @@ class PasswordResetRequestService implements PasswordResetRequestServiceInterfac
         return $request->fresh(['user.classe.stage', 'reviewer']) ?? $request;
     }
 
-    /** @param array<string, mixed> $filters */
-    /** @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{data: mixed, meta: array<string, mixed>}
+     */
     public function listRequests(int $churchId, int $perPage = 15, array $filters = []): array
     {
         $query = PasswordResetRequest::with(['user.classe.stage', 'reviewer'])

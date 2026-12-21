@@ -1,22 +1,38 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Upload, X } from 'lucide-react'
+import { DEFAULT_IMAGE_MAX_BYTES, DEFAULT_IMAGE_TYPES } from '@/lib/imageUploadLimits'
 
 interface Props {
   value: File | string | null
   onChange: (file: File | null) => void
+  /** Field label. Defaults to the generic image label. */
+  label?: string
+  /** Accepted MIME types. Defaults to the storage-driver allow-list. */
+  accept?: readonly string[]
+  /** Maximum file size in bytes. Defaults to the storage-driver limit. */
+  maxBytes?: number
 }
 
-/**
- * Mirrors the backend allow-list (config/supabase-storage.php → image_types)
- * and the 5120 KB limit enforced by the storage drivers. Checking here gives
- * an immediate, localised message instead of a failed round-trip; the server
- * still validates the same rules.
- */
-const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+const MIME_LABELS: Record<string, string> = {
+  'image/jpeg': 'JPG',
+  'image/png': 'PNG',
+  'image/gif': 'GIF',
+  'image/webp': 'WebP',
+}
 
-export default function ImageUpload({ value, onChange }: Props) {
+function formatBytes(bytes: number): string {
+  const megabytes = bytes / (1024 * 1024)
+  return `${Number.isInteger(megabytes) ? megabytes : megabytes.toFixed(1)} MB`
+}
+
+export default function ImageUpload({
+  value,
+  onChange,
+  label,
+  accept: acceptedTypes = DEFAULT_IMAGE_TYPES,
+  maxBytes = DEFAULT_IMAGE_MAX_BYTES,
+}: Props) {
   const { t } = useTranslation()
   const inputRef = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
@@ -50,6 +66,22 @@ export default function ImageUpload({ value, onChange }: Props) {
 
   const previewUrl = value instanceof File ? objectUrl : value
 
+  const formatsLabel = acceptedTypes
+    .map((mime) => MIME_LABELS[mime] ?? mime)
+    .join(', ')
+
+  const openPicker = () => inputRef.current?.click()
+
+  const clearPreview = () => {
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current)
+      objectUrlRef.current = null
+    }
+    setObjectUrl(null)
+    setError(null)
+    onChange(null)
+  }
+
   const handleDrop = (e: DragEvent) => {
     e.preventDefault()
     setDragging(false)
@@ -59,13 +91,13 @@ export default function ImageUpload({ value, onChange }: Props) {
   const accept = (file: File | null) => {
     if (!file) return
 
-    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-      setError(t('events.imageInvalidType'))
+    if (!acceptedTypes.includes(file.type)) {
+      setError(t('events.imageInvalidType', { formats: formatsLabel }))
       return
     }
 
-    if (file.size > MAX_IMAGE_BYTES) {
-      setError(t('events.imageTooLarge'))
+    if (file.size > maxBytes) {
+      setError(t('events.imageTooLarge', { size: formatBytes(maxBytes) }))
       return
     }
 
@@ -74,15 +106,27 @@ export default function ImageUpload({ value, onChange }: Props) {
   }
 
   return (
-    <div>
-      <label className="label">{t('events.image')}</label>
+    <div className="min-w-0">
+      <label className="label">{label ?? t('events.image')}</label>
       {previewUrl ? (
-        <div className="relative rounded-lg overflow-hidden border">
-          <img src={previewUrl} alt={t('common.preview')} className="w-full h-32 object-cover" />
+        <div className="relative overflow-hidden rounded-lg border">
           <button
             type="button"
-            onClick={() => { if (objectUrlRef.current) { URL.revokeObjectURL(objectUrlRef.current); objectUrlRef.current = null; setObjectUrl(null) }; onChange(null) }}
-            className="absolute top-2 right-2 rounded-full bg-black/60 p-1.5 text-white hover:bg-black/80 transition-colors"
+            onClick={openPicker}
+            aria-label={t('common.replace')}
+            className="group relative block w-full"
+          >
+            <img src={previewUrl} alt={t('common.preview')} className="h-32 w-full object-cover" />
+            <span className="absolute inset-0 flex items-center justify-center gap-2 bg-black/50 text-sm font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+              <Upload className="h-4 w-4" />
+              {t('common.replace')}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={clearPreview}
+            aria-label={t('common.remove')}
+            className="absolute end-2 top-2 rounded-full bg-black/60 p-1.5 text-white transition-colors hover:bg-black/80"
           >
             <X className="h-4 w-4" />
           </button>
@@ -92,16 +136,16 @@ export default function ImageUpload({ value, onChange }: Props) {
           onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
           onDragLeave={() => setDragging(false)}
           onDrop={handleDrop}
-          onClick={() => inputRef.current?.click()}
+          onClick={openPicker}
           className={`flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed p-6 transition-colors ${
             dragging
-              ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
+              ? 'border-primary-500 bg-primary-50'
               : 'border-border hover:border-muted'
           }`}
         >
           <Upload className="mb-2 h-8 w-8 text-muted" />
           <p className="text-sm text-secondary">{t('events.dragDrop')}</p>
-          <p className="mt-1 text-xs text-muted">{t('events.imageFormats')}</p>
+          <p className="mt-1 text-xs text-muted">{t('events.imageFormats', { formats: formatsLabel })}</p>
         </div>
       )}
       {error && (
@@ -110,9 +154,13 @@ export default function ImageUpload({ value, onChange }: Props) {
       <input
         ref={inputRef}
         type="file"
-        accept={ALLOWED_IMAGE_TYPES.join(',')}
+        accept={acceptedTypes.join(',')}
         className="hidden"
-        onChange={(e) => accept(e.target.files?.[0] ?? null)}
+        onChange={(e) => {
+          accept(e.target.files?.[0] ?? null)
+          // Allow choosing the same file again after removing/replacing it.
+          e.target.value = ''
+        }}
       />
     </div>
   )

@@ -142,7 +142,7 @@ export default function AbsentMembers() {
           {result.summary.absent_count > 0 && (
             <div className="card p-4">
               <div className="flex items-center gap-2 mb-4">
-                <AlertTriangle className="h-5 w-5 text-warning-500" />
+                <AlertTriangle className="h-5 w-5 text-warning-dark" />
                 <h2 className="text-lg font-semibold">{t('absentMembers.absentList')} ({result.summary.absent_count})</h2>
               </div>
               {/* Desktop table */}
@@ -176,24 +176,24 @@ export default function AbsentMembers() {
                         <td className="px-4 py-3 text-secondary">
                           {member.last_attendance_date
                             ? fmtDate(new Date(member.last_attendance_date))
-                            : <span className="text-danger-500">{t('absentMembers.never')}</span>}
+                            : <span className="text-danger-dark">{t('absentMembers.never')}</span>}
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
                             <div className="h-1.5 w-16 rounded-full bg-surface-secondary overflow-hidden">
                               <div
                                 className={`h-full rounded-full transition-all ${
-                                  member.attendance_percentage >= 75 ? 'bg-success-500'
-                                    : member.attendance_percentage >= 50 ? 'bg-warning-500'
-                                      : 'bg-danger-500'
+                                  member.attendance_percentage >= 75 ? 'bg-success'
+                                    : member.attendance_percentage >= 50 ? 'bg-warning'
+                                      : 'bg-danger'
                                 }`}
                                 style={{ width: `${Math.min(member.attendance_percentage, 100)}%` }}
                               />
                             </div>
                             <span className={`text-xs font-medium ${
-                              member.attendance_percentage >= 75 ? 'text-success-600'
-                                : member.attendance_percentage >= 50 ? 'text-warning-600'
-                                  : 'text-danger-600'
+                              member.attendance_percentage >= 75 ? 'text-success-dark'
+                                : member.attendance_percentage >= 50 ? 'text-warning-dark'
+                                  : 'text-danger-dark'
                             }`}>
                               {member.attendance_percentage}%
                             </span>
@@ -289,8 +289,8 @@ export default function AbsentMembers() {
 
           {result.summary.absent_count === 0 && loaded && (
             <div className="card p-8 text-center">
-              <UserCheck className="h-12 w-12 mx-auto text-success-500 mb-3" />
-              <p className="text-lg font-medium text-success-600">{t('absentMembers.allPresent')}</p>
+              <UserCheck className="h-12 w-12 mx-auto text-success-dark mb-3" />
+              <p className="text-lg font-medium text-success-dark">{t('absentMembers.allPresent')}</p>
               <p className="text-sm text-secondary mt-1">{t('absentMembers.noAbsentMessage')}</p>
             </div>
           )}

@@ -20,14 +20,12 @@ class EventBusController extends Controller
         $event = Event::query()->find($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         $buses = $event->buses()->withCount('registrations')->orderBy('id')->get();
 
-        return response()->json([
-            'data' => EventBusResource::collection($buses),
-        ]);
+        return $this->success(EventBusResource::collection($buses));
     }
 
     public function store(StoreEventBusRequest $request, int $id): JsonResponse
@@ -35,7 +33,7 @@ class EventBusController extends Controller
         $event = Event::query()->find($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         /** @var array<string, mixed> $data */
@@ -43,10 +41,7 @@ class EventBusController extends Controller
 
         $bus = $this->scheduleService->createBus($event, $data);
 
-        return response()->json([
-            'message' => 'Bus created.',
-            'data' => new EventBusResource($bus->loadCount('registrations')),
-        ], 201);
+        return $this->created(new EventBusResource($bus->loadCount('registrations')), 'Bus created.');
     }
 
     public function update(StoreEventBusRequest $request, int $id, int $busId): JsonResponse
@@ -54,7 +49,7 @@ class EventBusController extends Controller
         $event = Event::query()->find($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         /** @var array<string, mixed> $data */
@@ -62,10 +57,7 @@ class EventBusController extends Controller
 
         $bus = $this->scheduleService->updateBus($event, $busId, $data);
 
-        return response()->json([
-            'message' => 'Bus updated.',
-            'data' => new EventBusResource($bus->loadCount('registrations')),
-        ]);
+        return $this->success(new EventBusResource($bus->loadCount('registrations')), 'Bus updated.', 200);
     }
 
     public function destroy(int $id, int $busId): JsonResponse
@@ -73,13 +65,11 @@ class EventBusController extends Controller
         $event = Event::query()->find($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         $this->scheduleService->deleteBus($event, $busId);
 
-        return response()->json([
-            'message' => 'Bus deleted.',
-        ]);
+        return $this->success(null, 'Bus deleted.');
     }
 }

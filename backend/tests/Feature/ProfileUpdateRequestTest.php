@@ -205,7 +205,7 @@ class ProfileUpdateRequestTest extends TestCase
         ProfileUpdateRequest::create([
             'user_id' => $this->member->id,
             'church_id' => $this->church->id,
-            'reviewer_id' => $this->servant->id,
+            'reviewed_by' => $this->servant->id,
             'status' => 'pending',
             'old_values' => ['phone' => $this->member->phone],
             'new_values' => ['phone' => '01234567890'],
@@ -224,7 +224,7 @@ class ProfileUpdateRequestTest extends TestCase
         $request = ProfileUpdateRequest::create([
             'user_id' => $this->member->id,
             'church_id' => $this->church->id,
-            'reviewer_id' => $this->servant->id,
+            'reviewed_by' => $this->servant->id,
             'status' => 'pending',
             'old_values' => ['phone' => $this->member->phone],
             'new_values' => ['phone' => '01234567890'],
@@ -248,7 +248,7 @@ class ProfileUpdateRequestTest extends TestCase
         $request = ProfileUpdateRequest::create([
             'user_id' => $this->member->id,
             'church_id' => $this->church->id,
-            'reviewer_id' => $this->servant->id,
+            'reviewed_by' => $this->servant->id,
             'status' => 'pending',
             'old_values' => ['phone' => $this->member->phone],
             'new_values' => ['phone' => '01234567890'],
@@ -282,7 +282,7 @@ class ProfileUpdateRequestTest extends TestCase
         $request = ProfileUpdateRequest::create([
             'user_id' => $this->member->id,
             'church_id' => $this->church->id,
-            'reviewer_id' => $this->servant->id,
+            'reviewed_by' => $this->servant->id,
             'status' => 'pending',
             'old_values' => ['phone' => $this->member->phone],
             'new_values' => ['phone' => '01234567890'],
@@ -309,7 +309,7 @@ class ProfileUpdateRequestTest extends TestCase
         $request = ProfileUpdateRequest::create([
             'user_id' => $this->member->id,
             'church_id' => $this->church->id,
-            'reviewer_id' => $this->servant->id,
+            'reviewed_by' => $this->servant->id,
             'status' => 'pending',
             'old_values' => ['phone' => $this->member->phone],
             'new_values' => ['phone' => '01234567890'],
@@ -334,11 +334,10 @@ class ProfileUpdateRequestTest extends TestCase
         $request = ProfileUpdateRequest::create([
             'user_id' => $this->member->id,
             'church_id' => $this->church->id,
-            'reviewer_id' => $this->servant->id,
+            'reviewed_by' => $this->servant->id,
             'status' => 'approved',
             'old_values' => ['phone' => $this->member->phone],
             'new_values' => ['phone' => '01234567890'],
-            'reviewed_by' => $this->servant->id,
             'reviewed_at' => now(),
         ]);
 
@@ -373,7 +372,7 @@ class ProfileUpdateRequestTest extends TestCase
         $request = ProfileUpdateRequest::create([
             'user_id' => $this->member->id,
             'church_id' => $this->church->id,
-            'reviewer_id' => $this->servant->id,
+            'reviewed_by' => $this->servant->id,
             'status' => 'pending',
             'old_values' => ['email' => $this->member->email],
             'new_values' => ['email' => 'taken@test.com'],
@@ -396,7 +395,7 @@ class ProfileUpdateRequestTest extends TestCase
         $request = ProfileUpdateRequest::create([
             'user_id' => $this->member->id,
             'church_id' => $this->church->id,
-            'reviewer_id' => $this->servant->id,
+            'reviewed_by' => $this->servant->id,
             'status' => 'pending',
             'old_values' => ['name' => $this->member->name],
             'new_values' => ['name' => 'Admin Approved Name'],

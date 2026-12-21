@@ -1,0 +1,1 @@
+﻿phpstan_exit=0

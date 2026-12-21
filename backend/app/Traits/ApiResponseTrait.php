@@ -27,6 +27,27 @@ trait ApiResponseTrait
         return $this->success($data, $message, 201);
     }
 
+    /**
+     * Wrap an already-composed payload in the standard envelope without
+     * reshaping it.
+     *
+     * Some services return payloads whose top-level keys are part of the
+     * client contract (`count`, `summary`, `unresolved_count`, `url`, …).
+     * Folding those into `data`/`meta` would be a breaking API change, so the
+     * envelope is applied *around* them instead: `success` and `message` are
+     * guaranteed, every payload key is preserved verbatim, and a payload that
+     * already carries `success`/`message` wins over the defaults.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    protected function respondWithPayload(array $payload, int $status = 200): JsonResponse
+    {
+        return response()->json(array_merge([
+            'success' => true,
+            'message' => 'Success.',
+        ], $payload), $status);
+    }
+
     protected function error(string $message = 'Error occurred.', int $status = 400, mixed $errors = null, ?string $code = null): JsonResponse
     {
         $response = [

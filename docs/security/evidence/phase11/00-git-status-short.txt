@@ -1,0 +1,300 @@
+﻿D  .env.docker
+ M .github/workflows/ci.yml
+ M ARCHITECTURE.md
+D  backend/.env.docker
+ M backend/.env.example
+ M backend/.gitignore
+ M backend/app/Casts/AuditLogValues.php
+ M backend/app/Console/Commands/DetachStageAdminClassLinks.php
+ M backend/app/Console/Commands/ResetApplicationData.php
+ M backend/app/Contracts/AttendanceServiceInterface.php
+ M backend/app/Contracts/EmailServiceInterface.php
+ M backend/app/Contracts/EventRegistrationServiceInterface.php
+ M backend/app/Contracts/EventServiceInterface.php
+ M backend/app/Contracts/FeedbackServiceInterface.php
+ M backend/app/Contracts/FileUploadServiceInterface.php
+ M backend/app/Contracts/MembershipRequestServiceInterface.php
+ M backend/app/Contracts/PasswordResetRequestServiceInterface.php
+ M backend/app/Contracts/PointServiceInterface.php
+ M backend/app/Contracts/StorageServiceInterface.php
+ M backend/app/Contracts/UserRepositoryInterface.php
+ M backend/app/Contracts/VerseServiceInterface.php
+ M backend/app/Enums/UserRole.php
+ M backend/app/Http/Controllers/Api/AttendanceContextController.php
+ M backend/app/Http/Controllers/Api/AttendanceController.php
+ M backend/app/Http/Controllers/Api/AuthController.php
+ M backend/app/Http/Controllers/Api/ChurchApplicationController.php
+ M backend/app/Http/Controllers/Api/ChurchDeletionController.php
+ M backend/app/Http/Controllers/Api/ClasseController.php
+ M backend/app/Http/Controllers/Api/DailyVerseController.php
+ M backend/app/Http/Controllers/Api/DashboardController.php
+ M backend/app/Http/Controllers/Api/EventAccommodationController.php
+ M backend/app/Http/Controllers/Api/EventAnalyticsController.php
+ M backend/app/Http/Controllers/Api/EventBusController.php
+ M backend/app/Http/Controllers/Api/EventController.php
+ M backend/app/Http/Controllers/Api/EventDashboardController.php
+ M backend/app/Http/Controllers/Api/EventPaymentController.php
+ M backend/app/Http/Controllers/Api/EventRegistrationController.php
+ M backend/app/Http/Controllers/Api/EventReservationController.php
+ M backend/app/Http/Controllers/Api/EventScheduleController.php
+ M backend/app/Http/Controllers/Api/FeedbackController.php
+ M backend/app/Http/Controllers/Api/LeaderboardController.php
+ M backend/app/Http/Controllers/Api/MemberProfileController.php
+ M backend/app/Http/Controllers/Api/MembershipRequestController.php
+ M backend/app/Http/Controllers/Api/NotificationController.php
+ M backend/app/Http/Controllers/Api/PasswordResetRequestController.php
+ M backend/app/Http/Controllers/Api/PendingDashboardController.php
+ M backend/app/Http/Controllers/Api/PlatformController.php
+ M backend/app/Http/Controllers/Api/PointController.php
+ M backend/app/Http/Controllers/Api/ProfileUpdateRequestController.php
+ M backend/app/Http/Controllers/Api/QRInviteController.php
+ M backend/app/Http/Controllers/Api/StageController.php
+ M backend/app/Http/Controllers/Api/StorageController.php
+ M backend/app/Http/Controllers/Api/StructureController.php
+ M backend/app/Http/Controllers/Api/UserController.php
+ M backend/app/Http/Middleware/DenyGeneralSecretary.php
+ M backend/app/Http/Middleware/EnsureApproval.php
+ M backend/app/Http/Middleware/PermissionMiddleware.php
+ D backend/app/Http/Middleware/RequireReauth.php
+ M backend/app/Http/Middleware/RoleMiddleware.php
+ M backend/app/Http/Middleware/TrackActivity.php
+ M backend/app/Http/Requests/RegisterRequest.php
+ M backend/app/Http/Requests/StoreProfileUpdateRequest.php
+ M backend/app/Http/Requests/UpdateOwnProfileRequest.php
+ M backend/app/Http/Resources/ChurchApplicationResource.php
+ M backend/app/Http/Resources/ProfileUpdateRequestResource.php
+ M backend/app/Http/Resources/UserResource.php
+ M backend/app/Models/EventAccommodation.php
+ M backend/app/Models/EventBus.php
+ M backend/app/Models/EventBusSheet.php
+ M backend/app/Models/EventPayment.php
+ M backend/app/Models/EventRegistration.php
+ M backend/app/Models/EventRoom.php
+ M backend/app/Models/EventRoomCell.php
+ M backend/app/Models/EventSession.php
+ M backend/app/Models/EventSpeaker.php
+ M backend/app/Models/Permission.php
+ M backend/app/Models/ProfileUpdateRequest.php
+ M backend/app/Models/User.php
+ M backend/app/Modules/User/Controllers/UserController.php
+ M backend/app/Modules/User/Policies/UserPolicy.php
+ M backend/app/Modules/User/Repositories/UserRepository.php
+ M backend/app/Modules/User/Requests/CreateUserRequest.php
+ M backend/app/Modules/User/Requests/RoleRequest.php
+ M backend/app/Modules/User/Requests/UpdateUserRequest.php
+ D backend/app/Modules/User/Resources/UserResource.php
+ M backend/app/Modules/User/Services/UserService.php
+ M backend/app/Policies/AttendanceContextPolicy.php
+ M backend/app/Policies/PasswordResetRequestPolicy.php
+ M backend/app/Policies/ProfileUpdateRequestPolicy.php
+ M backend/app/Services/AttendanceService.php
+ M backend/app/Services/AuthService.php
+ M backend/app/Services/ChurchApplicationService.php
+ M backend/app/Services/ClassMembershipNormalizer.php
+ M backend/app/Services/EmailService.php
+ M backend/app/Services/EmailVerificationService.php
+ M backend/app/Services/EventAuthorizationService.php
+ M backend/app/Services/EventRegistrationService.php
+ M backend/app/Services/EventService.php
+ M backend/app/Services/FeedbackService.php
+ M backend/app/Services/FileUploadService.php
+ M backend/app/Services/LocalStorageService.php
+ M backend/app/Services/MembershipRequestService.php
+ M backend/app/Services/PasswordResetRequestService.php
+ M backend/app/Services/PointService.php
+ M backend/app/Services/ProfileUpdateRequestService.php
+ M backend/app/Services/QRInviteService.php
+ M backend/app/Services/ScopeResolver.php
+ M backend/app/Services/SupabaseStorageService.php
+ M backend/app/Services/VerseService.php
+ M backend/app/Traits/ApiResponseTrait.php
+ M backend/app/Traits/HasPermissions.php
+ M backend/bootstrap/app.php
+ M backend/config/database.php
+ M backend/config/supabase-storage.php
+ M backend/database/migrations/2025_07_02_000001_prevent_duplicate_attendance_points.php
+ M backend/database/migrations/2026_06_22_000001_fix_batch2_failed_migrations.php
+ M backend/database/migrations/2026_07_08_000001_add_attended_date_to_attendances.php
+ M backend/database/migrations/2026_09_12_000001_add_stage_scope_to_users.php
+ M backend/database/migrations/2026_09_24_000001_add_tenant_uniqueness_and_indexes.php
+ M backend/database/migrations/2026_09_29_000001_add_composite_tenant_foreign_keys.php
+ M backend/database/migrations/2026_11_09_000001_add_class_secretary_id_to_classes.php
+ M backend/database/migrations/2026_11_16_000001_add_stage_id_to_events_table.php
+ M backend/phpstan.neon.dist
+ M backend/phpunit.xml
+ M backend/resources/lang/ar.json
+ M backend/resources/lang/en.json
+ M backend/routes/api.php
+ M backend/routes/console.php
+ M backend/tests/Feature/AttendanceContextTest.php
+ M backend/tests/Feature/ChurchApplicationAccessTest.php
+ M backend/tests/Feature/ClassSecretaryScopeTest.php
+ M backend/tests/Feature/DashboardScopeTest.php
+ M backend/tests/Feature/EventGeneralSecretaryAccessTest.php
+ M backend/tests/Feature/GeneralSecretaryQrInviteTest.php
+ M backend/tests/Feature/GeneralSecretaryServantCreationTest.php
+ M backend/tests/Feature/InviteRegistrationFlowTest.php
+ M backend/tests/Feature/MemberProfileAccessTest.php
+ M backend/tests/Feature/MigrationRollbackTest.php
+ M backend/tests/Feature/MultiTenantAuthorizationAuditTest.php
+ M backend/tests/Feature/PointLeaderboardScopeTest.php
+ M backend/tests/Feature/ProfileUpdateRequestTest.php
+ M backend/tests/Feature/StageAdminAuthorizationMatrixTest.php
+ M backend/tests/Feature/StageAdminInviteRegistrationTest.php
+ M backend/tests/Feature/StageAdminMembershipTest.php
+ M backend/tests/Feature/StageAdminScopeTest.php
+ M backend/tests/Feature/StageAdminSecurityRegressionTest.php
+ M backend/tests/Feature/StageClassManagementTest.php
+ M backend/tests/Feature/TenantArchitectureTest.php
+ M backend/tests/Feature/TenantOrphanRepairTest.php
+ M backend/tests/Feature/TransactionSafetyTest.php
+ M backend/tests/TestCase.php
+ M backend/tests/Unit/PhpunitSuiteConfigurationTest.php
+ M docker/nginx/default.conf
+ M frontend/package-lock.json
+ M frontend/package.json
+ M frontend/src/api/auth.ts
+ M frontend/src/api/qr.ts
+ M frontend/src/components/common/ImageUpload.tsx
+ M frontend/src/components/invite/InviteStageClassSelector.tsx
+ M frontend/src/i18n/ar.json
+ M frontend/src/i18n/en.json
+ M frontend/src/index.css
+ M frontend/src/lib/inviteRegistration.ts
+ M frontend/src/pages/AbsentMembers.tsx
+ M frontend/src/pages/AttendanceContextManagement.tsx
+ M frontend/src/pages/Profile.tsx
+ M frontend/src/pages/admin/QRManagement.tsx
+ M frontend/src/pages/admin/UserDetail.tsx
+ M frontend/src/pages/auth/InviteLanding.tsx
+ M frontend/src/pages/auth/InviteRegister.tsx
+ M frontend/src/pages/servant/MemberDetail.tsx
+ M frontend/src/pages/servant/ProfileUpdateRequests.tsx
+ M frontend/src/pages/servant/QRInvites.tsx
+ M frontend/src/test/imageUpload.test.tsx
+ M frontend/src/types/index.ts
+?? .env.docker.example
+?? .opencode/
+?? .tmp-pint-head/
+?? CORRECTION_STATUS.md
+?? FINAL_SUMMARY.md
+?? PHASE1_CLOSURE_AND_VERIFICATION_REPORT.md
+?? PHASE1_IMPLEMENTATION_REPORT.md
+?? PROJECT_MASTER_DOCUMENTATION.md
+?? SECURITY_AUDIT_AND_RELEASE_REPORT.md
+?? VERIFICATION_COMPLETE.md
+?? backend/.env.docker.example
+?? backend/TestAuthUnauth.php
+?? backend/analyze.py
+?? backend/analyze_test.py
+?? backend/app/Enums/PermissionKey.php
+?? backend/app/Enums/RoleChangeReason.php
+?? backend/app/Exceptions/RoleChangeDeniedException.php
+?? backend/app/Http/Controllers/Api/MediaController.php
+?? backend/app/Http/Controllers/Api/UserController.py
+?? backend/app/Mail/ApprovalRequestMail.php
+?? backend/app/Models/AssistantAssignment.php
+?? backend/app/Models/Scopes/UserTenantScope.php
+?? backend/app/Rules/HtmlSanitize.php
+?? backend/app/Rules/HtmlSanitize.py
+?? backend/app/Services/RoleAssignmentService.php
+?? backend/app/Support/
+?? backend/app/Traits/DerivesChurchFromParent.php
+?? backend/batch1_verify.txt
+?? backend/batch1_verify2.txt
+?? backend/batch2_verify.txt
+?? backend/config/authorization.php
+?? backend/create_test_user.php
+?? backend/database/migrations/2026_09_24_000001_add_tenant_uniqueness_and_indexes.php.bak
+?? backend/database/migrations/2026_11_30_000001_add_church_id_to_event_child_tables.php
+?? backend/database/migrations/2026_12_01_000001_add_enum_check_constraints.php
+?? backend/database/migrations/2026_12_04_000001_unify_profile_update_request_reviewer_column.php
+?? backend/database/migrations/2026_12_13_000001_create_assistant_assignments_table.php
+?? backend/database/migrations/2026_12_14_000001_widen_users_role_for_assistant_types.php
+?? backend/database/migrations/2026_12_14_000002_harden_assistant_assignments.php
+?? backend/database/seeders/E2eFixtureSeeder.php
+?? backend/debug_access.php
+?? backend/debug_access2.php
+?? backend/debug_access3.php
+?? backend/debug_class_access.php
+?? backend/debug_class_access2.php
+?? backend/debug_perms.php
+?? backend/debug_perms2.php
+?? backend/debug_refresh.php
+?? backend/debug_test_scenario.php
+?? backend/debug_test_state.php
+?? backend/debug_truncate.php
+?? backend/final_verify.txt
+?? backend/fix_hierarchy.py
+?? backend/gen_hash.php
+?? backend/gen_hash2.php
+?? backend/hash_password.php
+?? backend/hello.php
+?? backend/info.php
+?? backend/log.txt
+?? backend/phase6_current.txt
+?? backend/phpstan_new.txt
+?? backend/phpstan_output.txt
+?? backend/phpstan_output2.txt
+?? backend/phpstan_phase6_raw.txt
+?? backend/resources/views/emails/approval-request.blade.php
+?? backend/test_output.txt
+?? backend/test_output2.txt
+?? backend/test_pen_base.php
+?? backend/test_result.txt
+?? backend/test_results.txt
+?? backend/test_results2.txt
+?? backend/test_unauth.php
+?? backend/test_unauth_result.txt
+?? backend/test_write.php
+?? backend/tests/Feature/ApiResponseContractTest.php
+?? backend/tests/Feature/AttendanceReadAuthorizationTest.php
+?? backend/tests/Feature/EnumColumnConstraintTest.php
+?? backend/tests/Feature/EventLegacyAssistantAdminAccessTest.php
+?? backend/tests/Feature/EventTenantIsolationTest.php
+?? backend/tests/Feature/InviteRoleEscalationTest.php
+?? backend/tests/Feature/MyClassServantsEndpointTest.php
+?? backend/tests/Feature/PrivateDocumentAccessTest.php
+?? backend/tests/Feature/ProfileUpdateRequestReviewerTest.php
+?? backend/tests/Feature/RoleIntegrityTest.php
+?? backend/tests/Feature/RouteAuthorizationCoverageTest.php
+?? backend/tests/Feature/TenantArchitectureTest.php.fixed
+?? backend/tests/Feature/UserNameXssTest.php
+?? backend/tests/Feature/UserResourceContractTest.php
+?? backend/tests/Feature/UserServantsResponseContractTest.php
+?? backend/tests/Feature/UserTenantScopeTest.php
+?? backend/tests/Support/DatabaseSafety.php
+?? backend/tests/Unit/PlainTextTest.php
+?? backend/tests/Unit/TestDatabaseGuardTest.php
+?? backend/verify3.txt
+?? backend/verify_output.txt
+?? backup_postgres.sh
+?? baseline_phase6.txt
+?? class_secretary_test.txt
+?? con
+?? docs/
+?? frontend/playwright-report/
+?? frontend/playwright-tests/
+?? frontend/playwright.config.ts
+?? frontend/src/lib/imageUploadLimits.ts
+?? frontend/src/pages/auth/InviteLanding.test.tsx
+?? frontend/test-results/
+?? get_content.ps1
+?? init_test_data.sql
+?? inspect.ps1
+?? inspect2.ps1
+?? page_content.txt
+?? playwright-tests/
+?? run_playwright.js
+?? run_tests.ps1
+?? sec_baseline.txt
+?? sec_output.txt
+?? stage_admin_test.txt
+?? tenant_arch_test.txt
+?? test-results/
+?? test_api.ps1
+?? test_output.txt
+?? test_output2.txt
+?? test_write.txt
+?? write_docker.ps1
+?? xss_baseline.txt

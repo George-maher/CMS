@@ -13,8 +13,8 @@ class ResetApplicationData extends Command
 {
     protected $signature = 'app:reset-data
         {--force : Skip confirmation prompt}
-        {--platform-email=platform@churchplatform.local : Platform admin email}
-        {--platform-password=password : Platform admin password}';
+        {--platform-email=CHANGE_ME@example.test : Platform admin email}
+        {--platform-password=changeme : Platform admin password}';
 
     protected $description = 'Delete all application data while preserving schema, then create a fresh Platform Admin';
 

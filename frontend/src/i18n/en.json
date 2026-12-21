@@ -67,6 +67,7 @@
     "createdAt": "Created At",
     "download": "Download",
     "regenerate": "Regenerate",
+    "replace": "Replace",
     "confirm": "Confirm",
     "profilePicture": "Profile Picture",
     "retry": "Retry",
@@ -144,6 +145,9 @@
     "inviteUsed": "This invite has already been used.",
     "inviteRegister": "Complete your registration",
     "signInTo": "Sign in to your account",
+    "inviteSignedInTitle": "You are already signed in",
+    "inviteSignedInBody": "This invitation cannot be applied while you are signed in as {{ role }}. Ask a General Secretary to change your role.",
+    "inviteSignedInHint": "Sign out and ask a General Secretary if you need a different role.",
     "registerViaInvite": "Register via Invite",
     "noTokenProvided": "No invite token provided.",
     "inviteRevoked": "This invite has been revoked.",
@@ -1526,7 +1530,9 @@
     "rejectFailed": "Failed to reject profile update.",
     "noRequests": "No requests found.",
     "noRequestsYet": "No profile update requests yet.",
-    "reviewedBy": "Reviewed by"
+    "reviewedBy": "Reviewed by",
+    "approval_request_submitted_title": "New Approval Request Submitted",
+    "approval_request_submitted_body": "A new profile update or membership request has been submitted and is awaiting review by the General Secretary."
   },
   "spiritualLog": {
     "title": "Spiritual Activity Log",

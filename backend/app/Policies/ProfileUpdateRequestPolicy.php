@@ -12,7 +12,7 @@ class ProfileUpdateRequestPolicy
 
     public function viewAny(User $user): bool
     {
-        return $user->isAdminOrAssistantAdmin() || $user->isServant() || $user->isStageAdmin();
+        return $user->isAdmin() || $user->isServant() || $user->isStageAdmin();
     }
 
     public function view(User $user, ProfileUpdateRequest $request): bool
@@ -22,13 +22,13 @@ class ProfileUpdateRequestPolicy
             return true;
         }
 
-        // Admin/assistant admin in the same church can view
-        if ($user->isAdminOrAssistantAdmin() && $request->church_id === $user->church_id) {
+        // Admin in the same church can view
+        if ($user->isAdmin() && $request->church_id === $user->church_id) {
             return true;
         }
 
         // Servant who is responsible for the member can view
-        if ($user->isServant() && $request->reviewer_id === $user->id) {
+        if ($user->isServant() && $request->reviewed_by === $user->id) {
             return true;
         }
 
@@ -50,7 +50,7 @@ class ProfileUpdateRequestPolicy
             return false;
         }
 
-        if ($user->isAdminOrAssistantAdmin()) {
+        if ($user->isAdmin()) {
             return true;
         }
 

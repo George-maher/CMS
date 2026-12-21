@@ -1,0 +1,13 @@
+﻿# Proof that backend/phpunit.xml inherited backend/.env DB_SSLMODE=verify-full (BEFORE fix)
+
+Command (from backend/):
+  DB_HOST=127.0.0.1 DB_PORT=5432 php vendor/phpunit/phpunit/phpunit -c phpunit.xml tests/Feature/RequestIdTest.php --colors=never --no-coverage
+Exit code: 2
+
+Key error observed (one of 7):
+  RuntimeException: Refusing to run tests against 'church_management_test' (driver: pgsql). ... The connection could not be opened to verify it: SQLSTATE[08006] [7] server does not support SSL, but SSL was required (Connection: pgsql, Host: 127.0.0.1, Port: 5432, Database: church_management_test, SQL: select current_database() as name)
+  Caused by PDOException: SQLSTATE[08006] [7] server does not support SSL, but SSL was required
+
+# Same command AFTER pinning DB_SSLMODE=prefer in backend/phpunit.xml
+Exit code: 0
+OK (7 tests, 26 assertions)

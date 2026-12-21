@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\PermissionKey;
 use App\Enums\UserRole;
 use App\Http\Controllers\Api\AttendanceContextController;
 use App\Http\Controllers\Api\AttendanceController;
@@ -21,6 +22,7 @@ use App\Http\Controllers\Api\EventReservationController;
 use App\Http\Controllers\Api\EventScheduleController;
 use App\Http\Controllers\Api\FeedbackController;
 use App\Http\Controllers\Api\LeaderboardController;
+use App\Http\Controllers\Api\MediaController;
 use App\Http\Controllers\Api\MemberProfileController;
 use App\Http\Controllers\Api\MembershipRequestController;
 use App\Http\Controllers\Api\NotificationController;
@@ -45,8 +47,23 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
 
+    /*
+    | Private media — short-lived signed URLs for identity documents.
+    |
+    | Sits outside the auth group because a browser <img src> cannot send a
+    | bearer token; the signature (and the bucket-containment checks inside
+    | MediaController) is the authorisation. Only buckets configured as private
+    | can be served, so this can never expose a public object.
+    */
+    Route::get('/media/{bucket}/{key}', [MediaController::class, 'show'])
+        ->where('key', '.*')
+        ->middleware(['signed', 'throttle:api'])
+        ->name('media.show');
+
     Route::post('/auth/login', [AuthController::class, 'login'])
         ->middleware('throttle:login');
+    Route::post('/auth/refresh', [AuthController::class, 'refresh'])
+        ->middleware('throttle:refresh');
 
     /*
     | Platform Admin Secret Login — path configured via PLATFORM_ADMIN_LOGIN_PATH env
@@ -104,6 +121,12 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
     */
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::get('/auth/me', [AuthController::class, 'me']);
+    Route::get('/auth/sessions', [AuthController::class, 'sessions']);
+    Route::delete('/auth/sessions', [AuthController::class, 'revokeAllSessions'])
+        ->middleware('throttle:sensitive');
+    Route::delete('/auth/sessions/{sessionId}', [AuthController::class, 'revokeSession'])
+        ->whereNumber('sessionId')
+        ->middleware('throttle:sensitive');
 
     /*
     | Profile — own profile update (admin/servant direct, member via request)
@@ -126,17 +149,17 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
     |       to prevent any authenticated user from deleting arbitrary objects.
     */
     Route::post('/storage/upload/{bucket}', [StorageController::class, 'upload'])
-        ->middleware(['permission:manage_users', 'throttle:storage-upload']);
+        ->middleware(['permission:'.PermissionKey::ManageUsers->value, 'throttle:storage-upload']);
     Route::post('/storage/upload-profile-image', [StorageController::class, 'uploadProfileImage'])
         ->middleware('throttle:storage-upload');
     Route::post('/storage/upload-event-image', [StorageController::class, 'uploadEventImage'])
-        ->middleware(['permission:manage_events', 'event.scope', 'throttle:storage-upload']);
+        ->middleware(['permission:'.PermissionKey::ManageEvents->value, 'event.scope', 'throttle:storage-upload']);
     Route::post('/storage/upload-document', [StorageController::class, 'uploadDocument'])
-        ->middleware(['permission:manage_users', 'throttle:storage-upload']);
+        ->middleware(['permission:'.PermissionKey::ManageUsers->value, 'throttle:storage-upload']);
     Route::post('/storage/replace/{bucket}', [StorageController::class, 'replaceFile'])
-        ->middleware(['permission:manage_users', 'throttle:storage-upload']);
+        ->middleware(['permission:'.PermissionKey::ManageUsers->value, 'throttle:storage-upload']);
     Route::delete('/storage/delete/{bucket}', [StorageController::class, 'delete'])
-        ->middleware(['permission:manage_users', 'throttle:storage-upload']);
+        ->middleware(['permission:'.PermissionKey::ManageUsers->value, 'throttle:storage-upload']);
 
     /*
     | Application Status — any authenticated user
@@ -168,11 +191,11 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
     Route::get('/leaderboard/my-class', [LeaderboardController::class, 'myClass'])
         ->middleware(['deny.gs', 'throttle:points-read']);
     Route::get('/leaderboard/my-classes', [LeaderboardController::class, 'myClasses'])
-        ->middleware(['deny.gs', 'permission:view_users', 'throttle:points-read']);
+        ->middleware(['deny.gs', 'permission:'.PermissionKey::ViewUsers->value, 'throttle:points-read']);
     Route::get('/leaderboard/stages', [LeaderboardController::class, 'stages'])
-        ->middleware(['deny.gs', 'permission:view_users', 'throttle:points-read']);
+        ->middleware(['deny.gs', 'permission:'.PermissionKey::ViewUsers->value, 'throttle:points-read']);
     Route::get('/leaderboard/class/{classId}', [LeaderboardController::class, 'byClass'])
-        ->middleware(['deny.gs', 'permission:view_users', 'throttle:points-read']);
+        ->middleware(['deny.gs', 'permission:'.PermissionKey::ViewUsers->value, 'throttle:points-read']);
 
     /*
     | Attendances — read heavy
@@ -263,7 +286,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
     | QR Invite Accept
     */
     Route::post('/invite/{token}/accept', [QRInviteController::class, 'accept'])
-        ->middleware(['permission:manage_invites,record_attendance', 'throttle:invite-accept']);
+        ->middleware(['permission:'.PermissionKey::ManageInvites->value.','.PermissionKey::RecordAttendance->value, 'throttle:invite-accept']);
 
     /*
     | Notifications — any authenticated user
@@ -297,7 +320,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
     | Feedback — member submit, any read own
     */
     Route::post('/feedback', [FeedbackController::class, 'submit'])
-        ->middleware(['permission:submit_feedback', 'throttle:feedback-submit']);
+        ->middleware(['permission:'.PermissionKey::SubmitFeedback->value, 'throttle:feedback-submit']);
     Route::get('/feedback/mine', [FeedbackController::class, 'myFeedback'])
         ->middleware('throttle:feedback-read');
     Route::post('/feedback/{id}/mark-seen', [FeedbackController::class, 'markSeen'])
@@ -321,7 +344,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
     |--------------------------------------------------------------------------
     */
 
-    Route::middleware(['permission:view_users'])->group(function () {
+    Route::middleware(['permission:'.PermissionKey::ViewUsers->value])->group(function () {
 
         /*
         | Class reads — the controller re-checks canAccessClass() on every
@@ -473,7 +496,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
     |--------------------------------------------------------------------------
     */
 
-    Route::middleware(['permission:manage_event_registrations', 'event.scope'])->group(function () {
+    Route::middleware(['permission:'.PermissionKey::ManageEventRegistrations->value, 'event.scope'])->group(function () {
         Route::get('/events/{id}/registrations', [EventRegistrationController::class, 'index'])
             ->middleware('throttle:event-read');
 
@@ -504,7 +527,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
          | exist. The live flow is member-reservation-request + /registrations
          | /{regId}/approve|reject via EventReservationController.)
          */
-        Route::middleware(['permission:manage_event_registrations'])->group(function () {
+        Route::middleware(['permission:'.PermissionKey::ManageEventRegistrations->value])->group(function () {
             Route::get('/events/{id}/reservation-requests', [EventRegistrationController::class, 'getEventReservationRequests'])
                 ->middleware('throttle:event-read');
         });
@@ -567,7 +590,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
     |--------------------------------------------------------------------------
     */
 
-    Route::middleware(['permission:manage_event_payments', 'event.scope'])->group(function () {
+    Route::middleware(['permission:'.PermissionKey::ManageEventPayments->value, 'event.scope'])->group(function () {
         Route::get('/events/{id}/payments', [EventPaymentController::class, 'index'])
             ->middleware('throttle:event-read');
         Route::post('/events/{id}/registrations/{regId}/payments', [EventPaymentController::class, 'store'])
@@ -582,7 +605,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
     |--------------------------------------------------------------------------
     */
 
-    Route::middleware(['permission:view_event_reports', 'event.scope'])->group(function () {
+    Route::middleware(['permission:'.PermissionKey::ViewEventReports->value, 'event.scope'])->group(function () {
         Route::get('/events/{id}/dashboard', [EventDashboardController::class, 'dashboard'])
             ->middleware('throttle:event-read');
         Route::get('/events/{id}/reports/participants', [EventDashboardController::class, 'participantsReport'])
@@ -599,7 +622,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
     |--------------------------------------------------------------------------
     */
 
-    Route::middleware(['permission:manage_events', 'event.scope'])->group(function () {
+    Route::middleware(['permission:'.PermissionKey::ManageEvents->value, 'event.scope'])->group(function () {
         Route::post('/events/{id}/publish', [EventController::class, 'publish'])
             ->middleware('throttle:event-crud');
         Route::post('/events/{id}/close-registration', [EventController::class, 'closeRegistration'])
@@ -652,7 +675,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
     |--------------------------------------------------------------------------
     */
 
-    Route::middleware(['permission:manage_users'])->group(function () {
+    Route::middleware(['permission:'.PermissionKey::ManageUsers->value])->group(function () {
 
         /*
         | Password Reset Requests — admin review.
@@ -777,7 +800,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
     | Points — read other user (admin: manage_users, servant: view_points)
     |--------------------------------------------------------------------------
     */
-    Route::middleware(['permission:manage_users,view_points'])->group(function () {
+    Route::middleware(['permission:'.PermissionKey::ManageUsers->value.','.PermissionKey::ViewPoints->value])->group(function () {
         Route::get('/points/user/{userId}/balance', [PointController::class, 'userBalance'])
             ->middleware('throttle:points-read');
         Route::get('/points/user/{userId}/history', [PointController::class, 'userHistory'])
@@ -790,7 +813,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'throttle:api'])->g
     |--------------------------------------------------------------------------
     */
     Route::post('/points/bonus', [PointController::class, 'addBonusPoints'])
-        ->middleware(['permission:manage_users,view_points', 'throttle:attendance-record']);
+        ->middleware(['permission:'.PermissionKey::ManageUsers->value.','.PermissionKey::ViewPoints->value, 'throttle:attendance-record']);
 
     /*
     | Own QR token regeneration — user scoped
@@ -812,7 +835,7 @@ Route::prefix('v1')->group(function () {
 
     Route::middleware(['auth:sanctum', 'approval', 'throttle:api'])->group(function () {
 
-        Route::middleware(['permission:manage_membership_requests'])->group(function () {
+        Route::middleware(['permission:'.PermissionKey::ManageMembershipRequests->value])->group(function () {
             Route::get('/membership-requests', [MembershipRequestController::class, 'index']);
             Route::get('/membership-requests/{id}', [MembershipRequestController::class, 'show']);
             Route::post('/membership-requests/{id}/approve', [MembershipRequestController::class, 'approve'])
@@ -866,7 +889,12 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'approval', 'role:'.UserRole::P
 
     /*
     | Church Deletion & Decommission — platform admin only
-    | Protected by re-authentication, rate limiting, and confirmation
+    |
+    | Re-authentication is enforced per request by DeleteChurchRequest:
+    | platform-admin gate, an exact "DELETE CHURCH" confirmation, and the
+    | caller's password verified with Hash::check. It is deliberately not
+    | middleware — the password travels in the request body of each
+    | destructive call, so there is nothing to add here.
     */
     Route::get('/platform/churches/{id}/deletion-summary', [ChurchDeletionController::class, 'summary'])
         ->middleware('throttle:api');

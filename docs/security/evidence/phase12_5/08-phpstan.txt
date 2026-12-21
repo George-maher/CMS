@@ -1,0 +1,19 @@
+﻿# PHPStan level max (backend, phpstan.neon.dist) AFTER corrections
+
+command: php vendor/phpstan/phpstan/phpstan analyse --level=max --memory-limit=1G --no-progress
+exit_code: 1
+totals: file_errors=118, errors=0 (generic errors), files_with_errors=7
+
+# analyzed file count verified with --debug (disables result cache):
+debug_exit=1; unique analyzed files=345 (equals ind backend/app -name '*.php' = 345)
+
+# errors grouped by file:
+app\Http\Controllers\Api\UserController.php : 94
+app\Models\User.php : 7
+app\Models\Permission.php : 6
+app\Models\AssistantAssignment.php : 4
+app\Modules\User\Services\UserService.php : 4
+app\Services\RoleAssignmentService.php : 2
+app\Casts\AuditLogValues.php : 1
+
+None of these files were modified in Phase 12.5; backend/config/database.php is outside PHPStan paths (paths: app/).

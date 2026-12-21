@@ -1,0 +1,8 @@
+﻿dev_only_config_exit=0
+dev_merged_config_exit=0
+dev_merged.app: DB_SSLMODE=prefer DB_HOST=postgres DB_PORT=5432 DB_DATABASE=church_management_test PGSSLROOTCERT=''
+dev_merged.worker: DB_SSLMODE=prefer DB_HOST=postgres DB_PORT=5432 DB_DATABASE=church_management_test PGSSLROOTCERT=''
+dev_merged.scheduler: DB_SSLMODE=prefer DB_HOST=postgres DB_PORT=5432 DB_DATABASE=church_management_test PGSSLROOTCERT=''
+production_config_exit=0
+production.app: DB_SSLMODE=verify-full DB_HOST=postgres DB_PORT=5432 DB_DATABASE=church_management DB_USERNAME=church_app PGSSLROOTCERT=/var/www/pg-tls/server.crt
+docker_daemon_reachable=no

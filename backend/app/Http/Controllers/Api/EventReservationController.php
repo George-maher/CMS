@@ -26,7 +26,7 @@ class EventReservationController extends Controller
         $event = Event::query()->find($eventId);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         $registration = EventRegistration::query()
@@ -34,18 +34,15 @@ class EventReservationController extends Controller
             ->find($regId);
 
         if (! $registration) {
-            return response()->json(['message' => 'Registration not found.'], 404);
+            return $this->notFound('Registration not found.');
         }
 
         try {
             $updated = $this->reservationService->approve($event, $registration, $user);
 
-            return response()->json([
-                'message' => 'Reservation approved.',
-                'data' => new EventRegistrationResource($updated->load(['user.classe', 'bus'])),
-            ]);
+            return $this->success(new EventRegistrationResource($updated->load(['user.classe', 'bus'])), 'Reservation approved.', 200);
         } catch (ValidationException $e) {
-            return response()->json(['message' => $e->getMessage(), 'errors' => $e->errors()], 422);
+            return $this->validationError($e->getMessage(), $e->errors());
         }
     }
 
@@ -57,7 +54,7 @@ class EventReservationController extends Controller
         $event = Event::query()->find($eventId);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         $registration = EventRegistration::query()
@@ -65,7 +62,7 @@ class EventReservationController extends Controller
             ->find($regId);
 
         if (! $registration) {
-            return response()->json(['message' => 'Registration not found.'], 404);
+            return $this->notFound('Registration not found.');
         }
 
         $reasonRaw = $request->input('reason');
@@ -75,12 +72,9 @@ class EventReservationController extends Controller
         try {
             $updated = $this->reservationService->reject($event, $registration, $user, $reason);
 
-            return response()->json([
-                'message' => 'Reservation rejected.',
-                'data' => new EventRegistrationResource($updated->load(['user.classe', 'bus'])),
-            ]);
+            return $this->success(new EventRegistrationResource($updated->load(['user.classe', 'bus'])), 'Reservation rejected.', 200);
         } catch (ValidationException $e) {
-            return response()->json(['message' => $e->getMessage(), 'errors' => $e->errors()], 422);
+            return $this->validationError($e->getMessage(), $e->errors());
         }
     }
 }

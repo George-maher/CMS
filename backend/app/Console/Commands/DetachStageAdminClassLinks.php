@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Enums\UserRole;
-use App\Models\Scopes\ChurchScope;
+use App\Models\Scopes\UserTenantScope;
 use App\Models\User;
 use App\Services\ClassMembershipNormalizer;
 use Illuminate\Console\Command;
@@ -40,7 +40,7 @@ class DetachStageAdminClassLinks extends Command
         $apply = (bool) $this->option('apply');
         $churchOption = $this->option('church');
 
-        $query = User::withoutGlobalScope(ChurchScope::class)
+        $query = User::withoutGlobalScope(UserTenantScope::class)
             ->where('role', UserRole::StageAdmin->value)
             ->orderBy('id');
 

@@ -106,12 +106,21 @@ class StageAdminInviteRegistrationTest extends TestCase
         ], $overrides);
     }
 
-    /** @return array<string, array{0: UserRole}> */
+    /**
+     * Only the church General Secretary may provision a Stage Admin.
+     *
+     * The retired `assistant_admin` value is intentionally absent: it holds no
+     * delegated permission, so it is refused at the middleware boundary (403).
+     * That inert behaviour is asserted by
+     * `test_legacy_assistant_admin_cannot_issue_a_stage_invite` below instead of
+     * being asserted as a working invite creator.
+     *
+     * @return array<string, array{0: UserRole}>
+     */
     public static function generalSecretaryRoleProvider(): array
     {
         return [
             'admin' => [UserRole::Admin],
-            'assistant_admin' => [UserRole::AssistantAdmin],
         ];
     }
 
@@ -283,6 +292,26 @@ class StageAdminInviteRegistrationTest extends TestCase
         $this->assertSame(UserScope::Stage, $user->getScope());
         $this->assertTrue($user->isStageAdmin());
         $this->assertDatabaseMissing('class_servant', ['user_id' => $user->id]);
+    }
+
+    /**
+     * The retired `assistant_admin` role is recognised but inert: no delegated
+     * permission means the invite endpoint refuses it before any row is written.
+     * This preserves the negative coverage the provider above no longer carries.
+     */
+    public function test_legacy_assistant_admin_cannot_issue_a_stage_invite(): void
+    {
+        $t = $this->tenant();
+        $legacy = $this->secretary($t['church'], UserRole::AssistantAdmin);
+
+        $this->withToken($this->tokenFor($legacy))
+            ->postJson('/api/v1/qr/invites', [
+                'type' => QRInviteType::AdminToServantInvite->value,
+                'stage_id' => $t['stage']->id,
+            ])
+            ->assertStatus(403);
+
+        $this->assertSame(0, QRInvite::query()->count());
     }
 
     public function test_registration_of_a_stage_less_invite_creates_a_plain_servant(): void

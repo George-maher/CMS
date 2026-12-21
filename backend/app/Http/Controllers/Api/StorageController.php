@@ -47,11 +47,7 @@ class StorageController extends Controller
                 default => $this->storageService->uploadDocument($file, $bucket, $path),
             };
         } catch (\InvalidArgumentException $e) {
-            return response()->json([
-                'message' => 'File validation failed.',
-                'errors' => ['file' => [$e->getMessage()]],
-                'code' => 'VALIDATION_ERROR',
-            ], 422);
+            return $this->validationError('File validation failed.', ['file' => [$e->getMessage()]]);
         }
 
         $url = $this->fileUploadService->url($key);
@@ -64,7 +60,7 @@ class StorageController extends Controller
             'mime' => $file->getMimeType(),
         ]);
 
-        return response()->json([
+        return $this->respondWithPayload([
             'url' => $url,
             'bucket' => $bucket,
             'message' => 'File uploaded successfully.',
@@ -78,7 +74,7 @@ class StorageController extends Controller
         $key = $this->storageService->uploadImage($file, 'profiles');
         $url = $this->fileUploadService->url($key);
 
-        return response()->json([
+        return $this->respondWithPayload([
             'url' => $url,
             'message' => 'Profile image uploaded successfully.',
         ], 201);
@@ -91,7 +87,7 @@ class StorageController extends Controller
         $key = $this->storageService->uploadImage($file, 'events');
         $url = $this->fileUploadService->url($key);
 
-        return response()->json([
+        return $this->respondWithPayload([
             'url' => $url,
             'message' => 'Event image uploaded successfully.',
         ], 201);
@@ -113,15 +109,11 @@ class StorageController extends Controller
         try {
             $key = $this->storageService->uploadDocument($file, $bucket);
         } catch (\InvalidArgumentException $e) {
-            return response()->json([
-                'message' => 'File validation failed.',
-                'errors' => ['file' => [$e->getMessage()]],
-                'code' => 'VALIDATION_ERROR',
-            ], 422);
+            return $this->validationError('File validation failed.', ['file' => [$e->getMessage()]]);
         }
         $url = $this->fileUploadService->url($key);
 
-        return response()->json([
+        return $this->respondWithPayload([
             'url' => $url,
             'message' => 'Document uploaded successfully.',
         ], 201);
@@ -147,11 +139,7 @@ class StorageController extends Controller
                 bucket: $bucket,
             );
         } catch (\InvalidArgumentException $e) {
-            return response()->json([
-                'message' => 'File validation failed.',
-                'errors' => ['file' => [$e->getMessage()]],
-                'code' => 'VALIDATION_ERROR',
-            ], 422);
+            return $this->validationError('File validation failed.', ['file' => [$e->getMessage()]]);
         }
         $url = $this->fileUploadService->url($key);
 
@@ -160,7 +148,7 @@ class StorageController extends Controller
             'new_url' => $url,
         ]);
 
-        return response()->json([
+        return $this->respondWithPayload([
             'url' => $url,
             'message' => 'File replaced successfully.',
         ]);
@@ -184,9 +172,7 @@ class StorageController extends Controller
         $deleted = $this->storageService->deleteFile($fileUrl, $bucket);
 
         if (! $deleted) {
-            return response()->json([
-                'message' => 'File not found or could not be deleted.',
-            ], 404);
+            return $this->notFound('File not found or could not be deleted.');
         }
 
         Log::info('File deleted from storage', [
@@ -194,9 +180,7 @@ class StorageController extends Controller
             'url' => $fileUrl,
         ]);
 
-        return response()->json([
-            'message' => 'File deleted successfully.',
-        ]);
+        return $this->success(null, 'File deleted successfully.');
     }
 
     private function normalizeBucket(string $bucket): string
@@ -209,11 +193,7 @@ class StorageController extends Controller
     private function guardBucket(string $bucket): ?JsonResponse
     {
         if (! in_array($bucket, self::ALLOWED_BUCKETS, true)) {
-            return response()->json([
-                'message' => 'Validation failed.',
-                'errors' => ['bucket' => ['The selected bucket is invalid.']],
-                'code' => 'VALIDATION_ERROR',
-            ], 422);
+            return $this->validationError('Validation failed.', ['bucket' => ['The selected bucket is invalid.']]);
         }
 
         return null;

@@ -1,0 +1,39 @@
+﻿=== production images ===
+chproject_postgres:phase11-prod|0f0a7b39b28b|432MB|2026-12-19 11:00:42 +0200 EET
+chproject_nginx_tls:phase11-prod|f7cdca80e187|74.4MB|2026-12-19 10:57:13 +0200 EET
+chproject_app:phase11-prod|5391e4cac880|1.15GB|2026-12-19 10:54:41 +0200 EET
+chproject_frontend:phase11-prod|71f7b62d92e7|77MB|2026-12-19 10:50:36 +0200 EET
+=== backend production image layer hygiene (no runtime entrypoint) ===
+dotenv=absent
+env_docker=absent
+public_files=4
+public_logs=0
+public_entries=
+public_dirs=0
+storage_files=7
+/var/www/storage/.seed-flag
+/var/www/storage/app/.gitignore
+/var/www/storage/app/private/.gitignore
+/var/www/storage/app/public/.gitignore
+/var/www/storage/framework/.gitignore
+/var/www/storage/logs/.gitignore
+/var/www/storage/logs/.gitkeep
+phpunit=absent
+larastan=absent
+pint=absent
+forwarded_proto_params=1
+=== postgres production image layer hygiene ===
+total 8
+-rwxr-xr-x    1 root     root            87 May 27  2026 01-init.sql
+-rwxr-xr-x    1 root     root          1582 Dec 19 08:59 02-init-ssl.sh
+3
+=== frontend production image layer hygiene ===
+env_files=0
+index=present
+assets=89
+html_bytes=3710
+=== nginx TLS production image layer hygiene ===
+baked_key=absent
+config=present
+api_normalization=8
+hsts_occurrences=3

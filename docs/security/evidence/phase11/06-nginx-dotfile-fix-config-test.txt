@@ -1,0 +1,8 @@
+﻿docker : nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+At line:13 char:9
++ $test = docker run --rm --add-host app:127.0.0.1 --add-host frontend: ...
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (nginx: the conf...nf syntax is ok:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+nginx: configuration file /etc/nginx/nginx.conf test is successful

@@ -59,6 +59,11 @@ export interface User {
   stage: { id: number; name: string } | null
   phone: string | null
   address: string | null
+  /**
+   * Legacy second address column. `UserResource` always emits it (see
+   * `UserResourceContractTest`), and the admin user screens still display and
+   * edit it. `address` remains the primary field.
+   */
   member_address: string | null
   avatar: string | null
   is_active: boolean
@@ -404,12 +409,14 @@ export interface RegisterPayload {
   invite_token: string
   birthday?: string
   phone?: string
+  /** The single address field collected at registration. */
   address?: string
-  member_address?: string
   /** Only accepted when the invitation does not already pin a stage. */
   stage_id?: number
   /** Only accepted when the invitation does not already pin a class. */
   class_id?: number
+  /** Optional profile photo. Sent as multipart form data on registration. */
+  avatar?: File | null
 }
 
 export interface CreateUserPayload {
@@ -632,7 +639,7 @@ export interface ProfileUpdateRequest {
   id: number
   user_id: number
   church_id: number | null
-  reviewer_id: number | null
+  reviewed_by: number | null
   status: 'pending' | 'approved' | 'rejected'
   status_label: string
   old_values: Record<string, string | null>

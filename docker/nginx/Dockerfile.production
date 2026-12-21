@@ -1,0 +1,12 @@
+# Phase 11 — production TLS reverse proxy image.
+# Separate from docker/nginx/Dockerfile (development), which is left untouched.
+FROM nginx:1.25-alpine
+
+RUN apk add --no-cache curl
+
+COPY production.conf /etc/nginx/conf.d/default.conf
+
+EXPOSE 80 443
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \
+    CMD curl -fsS http://127.0.0.1/healthcheck.txt >/dev/null || exit 1

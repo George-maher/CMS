@@ -37,15 +37,11 @@ interface UserRepositoryInterface
 
     public function countAdmins(): int;
 
-    public function updateRole(int $id, string $role): bool;
-
     /** @return Collection<int, User> */
     public function getServantsByChurch(int $churchId): Collection;
 
     /** @return Collection<int, User> */
     public function getMembersByServant(int $servantId): Collection;
-
-    public function demoteFromAdmin(int $id, string $newRole = 'member'): bool;
 
     /** @param array<int, int> $ids @return \Illuminate\Support\Collection<int, \App\Models\User> */
     public function findByIds(array $ids): \Illuminate\Support\Collection;

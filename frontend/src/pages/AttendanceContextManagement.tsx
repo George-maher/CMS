@@ -160,12 +160,12 @@ export default function AttendanceContextManagement() {
                     <Pencil className="h-4 w-4" />
                   </button>
                   <button onClick={() => handleToggleActive(ctx)}
-                    className="btn-icon btn-ghost rounded-lg p-1.5 hover:bg-warning-100 hover:text-warning-600"
+                    className="btn-icon btn-ghost rounded-lg p-1.5 hover:bg-warning-light hover:text-warning-dark"
                     title={ctx.is_active ? t('context.archive') : t('context.activate')}>
                     {ctx.is_active ? <Archive className="h-4 w-4" /> : <CheckCircle className="h-4 w-4" />}
                   </button>
                   <button onClick={() => handleDelete(ctx)}
-                    className="btn-icon btn-ghost rounded-lg p-1.5 hover:bg-danger-100 hover:text-danger-600"
+                    className="btn-icon btn-ghost rounded-lg p-1.5 hover:bg-danger-light hover:text-danger-dark"
                     title={t('common.delete')}>
                     <Trash2 className="h-4 w-4" />
                   </button>

@@ -1,0 +1,12 @@
+
+> church-manager-frontend@1.0.0 lint
+> eslint .
+
+
+D:\xampp\htdocs\CHproject\frontend\playwright-tests\cms_lifecycle.spec.ts
+   1:16  error  'expect' is defined but never used                  @typescript-eslint/no-unused-vars
+  32:9   error  'browser' is assigned a value but never used        @typescript-eslint/no-unused-vars
+  40:9   error  'launchBrowser' is assigned a value but never used  @typescript-eslint/no-unused-vars
+
+✖ 3 problems (3 errors, 0 warnings)
+

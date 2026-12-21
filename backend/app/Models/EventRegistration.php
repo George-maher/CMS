@@ -5,6 +5,8 @@ namespace App\Models;
 use App\Enums\EventAttendanceStatus;
 use App\Enums\EventPaymentStatus;
 use App\Enums\RegistrationStatus;
+use App\Traits\BelongsToChurch;
+use App\Traits\DerivesChurchFromParent;
 use Database\Factories\EventRegistrationFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -18,6 +20,7 @@ use Illuminate\Support\Str;
 
 /**
  * @property int $id
+ * @property int $church_id
  * @property int $event_id
  * @property int $user_id
  * @property int|null $registered_by
@@ -53,6 +56,15 @@ use Illuminate\Support\Str;
  */
 class EventRegistration extends Model
 {
+    use BelongsToChurch;
+    use DerivesChurchFromParent;
+
+    /** @return array{0: class-string<Model>, 1: string}|null */
+    protected static function churchParentSource(): ?array
+    {
+        return [Event::class, 'event_id'];
+    }
+
     /** @use HasFactory<EventRegistrationFactory> */
     use HasFactory;
 

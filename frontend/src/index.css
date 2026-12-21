@@ -271,10 +271,43 @@
   .card {
     @apply rounded-xl border;
     background-color: var(--color-surface);
+    min-width: 0;
     transition: all 0.3s ease;
   }
   .card:hover {
     box-shadow: 0 4px 24px var(--color-glass-shadow);
+  }
+
+  /* ─── Invitation / public form shell ───
+     Shared by /invite/:token and /register?token=. The shell grows with its
+     content (min-height, never a fixed height) so a tall registration form is
+     always fully reachable at any zoom level or viewport size. */
+  .invite-shell {
+    display: flex;
+    min-height: 100vh;
+    min-height: 100dvh;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--color-surface-secondary);
+    padding: 1.5rem 0.75rem;
+  }
+  @media (min-width: 640px) {
+    .invite-shell { padding: 2.5rem 1rem; }
+  }
+
+  .invite-card {
+    width: 100%;
+    max-width: 28rem;
+    min-width: 0;
+    border-radius: var(--radius-xl);
+    border: 1px solid var(--color-border);
+    background-color: var(--color-surface);
+    padding: 1rem;
+    overflow-wrap: anywhere;
+    transition: border-color 0.3s ease, box-shadow 0.3s ease;
+  }
+  @media (min-width: 640px) {
+    .invite-card { padding: 1.5rem; }
   }
 
   /* ─── Buttons ─── */
@@ -301,7 +334,9 @@
     display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
     border-radius: var(--radius-lg); font-weight: 500;
     cursor: pointer; user-select: none;
-    color: white;
+    /* text-inverse is white in light mode and navy in dark mode, where the
+       navy gradient inverts to a light surface. */
+    color: var(--color-text-inverse);
     background: linear-gradient(135deg, var(--color-navy-500) 0%, var(--color-navy-400) 100%);
     padding: 0.5rem 1rem;
     font-size: 0.875rem;
@@ -695,9 +730,16 @@
   color: var(--color-text-primary) !important;
 }
 
-/* Fix 100vh on mobile Safari (addresses the infamous vh bug) */
-.h-screen, .min-h-screen {
+/* Fix 100vh on mobile Safari (addresses the infamous vh bug).
+   `min-h-screen` must keep min-height semantics: forcing `height` here made
+   tall pages (invite cards, auth forms) overflow a fixed-height flex box, so
+   the top of the content was clipped outside the scrollable area. */
+.h-screen {
+  height: 100vh;
   height: 100dvh;
+}
+.min-h-screen {
+  min-height: 100vh;
   min-height: 100dvh;
 }
 

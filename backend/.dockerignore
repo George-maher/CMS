@@ -7,6 +7,19 @@ node_modules/
 .env
 .env.*
 !.env.example
+# Phase 11: never bake uploaded (private/public) media, logs or runtime state
+# into a production image layer. Log files anywhere in the context (including
+# any accidental public/ log artifact) are excluded.
+**/*.log
 storage/logs/*.log
+storage/app/private/*
+!storage/app/private/.gitignore
+storage/app/public/*
+!storage/app/public/.gitignore
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/framework/testing/*
+storage/framework/views/*
 .phpunit.result.cache
 coverage/

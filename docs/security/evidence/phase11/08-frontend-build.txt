@@ -1,0 +1,135 @@
+
+> church-manager-frontend@1.0.0 prebuild
+> npm run generate-assets
+
+
+> church-manager-frontend@1.0.0 generate-assets
+> node scripts/generate-pwa-assets.mjs
+
+  ✓ icon-192x192.png (already exists, skipping)
+  ✓ icon-512x512.png (already exists, skipping)
+  ✓ icon-192x192-maskable.png (already exists, skipping)
+  ✓ icon-512x512-maskable.png (already exists, skipping)
+  ✓ apple-touch-icon.png (already exists, skipping)
+  ✓ favicon-16.png (already exists, skipping)
+  ✓ favicon-32.png (already exists, skipping)
+  ✓ apple-splash-640x1136.png (already exists, skipping)
+  ✓ apple-splash-750x1334.png (already exists, skipping)
+  ✓ apple-splash-1242x2208.png (already exists, skipping)
+  ✓ apple-splash-1125x2436.png (already exists, skipping)
+  ✓ apple-splash-1170x2532.png (already exists, skipping)
+  ✓ apple-splash-1290x2796.png (already exists, skipping)
+
+PWA icons generated successfully (pure JS, no native dependencies)
+
+> church-manager-frontend@1.0.0 build
+> tsc -b && vite build
+
+vite v8.3.6 building client environment for production...
+transforming...
+✓ 1863 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/manifest.webmanifest                              1.50 kB
+dist/index.html                                        3.71 kB │ gzip:   1.08 kB
+dist/assets/index-CAUs-wbI.css                       126.28 kB │ gzip:  20.56 kB
+dist/assets/contextLabels-CWKgrJ03.js                  0.15 kB │ gzip:   0.10 kB
+dist/assets/phoneValidation-DPArXBcj.js                0.20 kB │ gzip:   0.17 kB
+dist/assets/requestId-BQAWdEHk.js                      0.27 kB │ gzip:   0.19 kB
+dist/assets/LoadingSpinner-MDzvPdob.js                 0.32 kB │ gzip:   0.25 kB
+dist/assets/Badge-B1X6Jswf.js                          0.35 kB │ gzip:   0.24 kB
+dist/assets/MotionDiv-Pnm_k-fM.js                      0.50 kB │ gzip:   0.31 kB
+dist/assets/EventActiveStatus-D3H6bgVm.js              0.54 kB │ gzip:   0.36 kB
+dist/assets/dailyverse-Csb0PfxI.js                     0.55 kB │ gzip:   0.25 kB
+dist/assets/feedback-C0axkq82.js                       0.65 kB │ gzip:   0.25 kB
+dist/assets/ErrorState-Bo8gQ45i.js                     0.66 kB │ gzip:   0.37 kB
+dist/assets/attendanceContexts-D4U2OTmi.js             0.68 kB │ gzip:   0.30 kB
+dist/assets/eventStatus-DM2nAVMb.js                    0.68 kB │ gzip:   0.32 kB
+dist/assets/rolldown-runtime-XKyaHtl9.js               0.72 kB │ gzip:   0.42 kB
+dist/assets/churches-D6YKx3KX.js                       0.75 kB │ gzip:   0.27 kB
+dist/assets/points-C88fyPiE.js                         0.87 kB │ gzip:   0.29 kB
+dist/assets/Forbidden-1rHceixV.js                      0.96 kB │ gzip:   0.49 kB
+dist/assets/ServerError-BsvseUQr.js                    0.96 kB │ gzip:   0.49 kB
+dist/assets/NotFound-Bp7drLCQ.js                       0.97 kB │ gzip:   0.49 kB
+dist/assets/churchApplications-B_xN2q4h.js             0.98 kB │ gzip:   0.41 kB
+dist/assets/ImageWithFallback-D13o2vwW.js              0.99 kB │ gzip:   0.54 kB
+dist/assets/CopyButton-adM38ij1.js                     1.08 kB │ gzip:   0.61 kB
+dist/assets/classes-dEgFHYKI.js                        1.19 kB │ gzip:   0.35 kB
+dist/assets/StatCard-DcMklR6A.js                       1.20 kB │ gzip:   0.53 kB
+dist/assets/PodiumCard-VQkT4Hnt.js                     1.65 kB │ gzip:   0.74 kB
+dist/assets/DailyVerseBanner-CauroWK3.js               1.74 kB │ gzip:   0.88 kB
+dist/assets/LeaderboardRow-I1vqLsG4.js                 1.78 kB │ gzip:   0.78 kB
+dist/assets/Attendance-n4yOoSl2.js                     1.86 kB │ gzip:   0.88 kB
+dist/assets/Events-CZhyk-NM.js                         2.04 kB │ gzip:   0.94 kB
+dist/assets/VerifyEmail-TSEUJwZB.js                    2.23 kB │ gzip:   0.85 kB
+dist/assets/Leaderboard-DPGdrb0d.js                    2.63 kB │ gzip:   1.00 kB
+dist/assets/PlatformLogin-DDNsR3XG.js                  2.63 kB │ gzip:   1.13 kB
+dist/assets/Leaderboard-CRjZxv8-.js                    2.64 kB │ gzip:   1.00 kB
+dist/assets/Points-D3ABa1FA.js                         2.75 kB │ gzip:   1.12 kB
+dist/assets/Leaderboard-BcXeeCvT.js                    2.83 kB │ gzip:   1.06 kB
+dist/assets/Dashboard-BBqt4Bf9.js                      2.98 kB │ gzip:   0.98 kB
+dist/assets/Dashboard-C6qpVT3N.js                      3.09 kB │ gzip:   1.17 kB
+dist/assets/ForgotPassword-BGX-DUyK.js                 3.16 kB │ gzip:   1.27 kB
+dist/assets/ImageUpload-RlSGhzwH.js                    3.17 kB │ gzip:   1.37 kB
+dist/assets/DataTable-5r4b3WJH.js                      3.25 kB │ gzip:   1.20 kB
+dist/assets/inviteRegistration-CsyqKXQK.js             3.26 kB │ gzip:   1.18 kB
+dist/assets/Members-B7IWs3kv.js                        3.34 kB │ gzip:   1.45 kB
+dist/assets/MyQR-DrsYwUzF.js                           4.13 kB │ gzip:   1.44 kB
+dist/assets/AttendanceFilter-DEsiS4YG.js               4.16 kB │ gzip:   1.29 kB
+dist/assets/eventRegistrations-JhTDLsVt.js             4.46 kB │ gzip:   0.92 kB
+dist/assets/MyAssignedEvents-CyNKc9gh.js               4.51 kB │ gzip:   1.58 kB
+dist/assets/Login-DczzH5Ck.js                          4.56 kB │ gzip:   1.81 kB
+dist/assets/VerseManagement-CofZLoMB.js                4.77 kB │ gzip:   1.78 kB
+dist/assets/PlatformDashboard-SE7UgOTs.js              4.89 kB │ gzip:   1.81 kB
+dist/assets/workbox-window.prod.es5-Bd17z0YL.js        5.65 kB │ gzip:   2.20 kB
+dist/assets/FeedbackManagement-BGlxe8Ps.js             6.30 kB │ gzip:   2.03 kB
+dist/assets/PublicFooter-D2PLyt7V.js                   6.77 kB │ gzip:   1.68 kB
+dist/assets/EventDetailModal-Y_UhiloO.js               6.80 kB │ gzip:   2.05 kB
+dist/assets/AttendanceContextManagement-BKti8q-i.js    7.04 kB │ gzip:   2.12 kB
+dist/assets/Attendance-BTnfHWpP.js                     7.35 kB │ gzip:   1.90 kB
+dist/assets/Dashboard-qQwC96fV.js                      7.69 kB │ gzip:   2.10 kB
+dist/assets/Profile-Dk65ezvA.js                        9.06 kB │ gzip:   2.63 kB
+dist/assets/Dashboard-CygyYL-a.js                      9.33 kB │ gzip:   2.76 kB
+dist/assets/Events-DRBkK3rN.js                         9.42 kB │ gzip:   2.94 kB
+dist/assets/SpiritualLog-6zDXtHyJ.js                   9.59 kB │ gzip:   2.50 kB
+dist/assets/AbsentMembers-B2ep3Yub.js                  9.72 kB │ gzip:   2.49 kB
+dist/assets/PlatformApplicationDetail-CsqZk-bh.js      9.86 kB │ gzip:   2.78 kB
+dist/assets/StructureManagement-D35kivg4.js            9.99 kB │ gzip:   2.80 kB
+dist/assets/QRInvites-DqpxdNZ_.js                     10.20 kB │ gzip:   3.31 kB
+dist/assets/MemberDetail-BsfvX50T.js                  10.83 kB │ gzip:   2.79 kB
+dist/assets/InviteRegister-2ChHuAOL.js                10.86 kB │ gzip:   2.95 kB
+dist/assets/FeedbackSubmit-BauuExLl.js                10.90 kB │ gzip:   3.11 kB
+dist/assets/DeletedChurchesHistory-C3bIr2_k.js        11.32 kB │ gzip:   2.31 kB
+dist/assets/InviteLanding-BGlZGz5F.js                 11.85 kB │ gzip:   3.13 kB
+dist/assets/Landing-DZvADIpe.js                       12.06 kB │ gzip:   2.64 kB
+dist/assets/ApplicationStatus-aW1OIlvk.js             12.38 kB │ gzip:   2.74 kB
+dist/assets/PasswordResetRequests-D0GniJI8.js         12.51 kB │ gzip:   2.98 kB
+dist/assets/ClasseDetail-BmTuEYiU.js                  12.60 kB │ gzip:   3.10 kB
+dist/assets/ScanQR-B9Xeb-MY.js                        13.41 kB │ gzip:   4.14 kB
+dist/assets/ProfileUpdateRequests-CJ9PO62n.js         13.74 kB │ gzip:   3.30 kB
+dist/assets/StageDetail-Bsra5HJr.js                   14.06 kB │ gzip:   3.58 kB
+dist/assets/QRManagement-FMz3SRmc.js                  14.62 kB │ gzip:   4.11 kB
+dist/assets/ChurchDeletion-BYiyzEH6.js                14.84 kB │ gzip:   3.50 kB
+dist/assets/EventDetail-Cv3whNiR.js                   15.92 kB │ gzip:   3.89 kB
+dist/assets/JoinNow-DvsdWBNZ.js                       16.24 kB │ gzip:   3.66 kB
+dist/assets/UserDetail-BDP9Xagv.js                    18.46 kB │ gzip:   4.62 kB
+dist/assets/Users-BYqHo--P.js                         19.17 kB │ gzip:   4.67 kB
+dist/assets/Events-X81d_tlO.js                        20.73 kB │ gzip:   5.20 kB
+dist/assets/ui-BS3WLIlv.js                            39.20 kB │ gzip:  13.86 kB
+dist/assets/i18n-BMzlCe_j.js                          61.08 kB │ gzip:  19.02 kB
+dist/assets/EventDetail-wmhxj5-t.js                   63.75 kB │ gzip:  12.83 kB
+dist/assets/vendor-CpYbHD8J.js                       221.36 kB │ gzip:  70.92 kB
+dist/assets/index-DRztIG78.js                        280.80 kB │ gzip:  81.17 kB
+dist/assets/qr-DdKGtIDB.js                           392.26 kB │ gzip: 117.40 kB
+
+✓ built in 1.31s
+
+PWA v1.3.0
+mode      generateSW
+precache  140 entries (1865.99 KiB)
+files generated
+  dist/sw.js
+  dist/workbox-dcde9eb3.js
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:127:27). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.

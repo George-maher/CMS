@@ -27,13 +27,13 @@ class ChurchApplicationResource extends JsonResource
             'address' => $this->address,
             'contact_email' => $this->contact_email,
             'front_id_url' => $this->front_id_path
-                ? $fileUploadService->url($this->front_id_path)
+                ? $fileUploadService->temporaryUrl($this->front_id_path)
                 : null,
             'back_id_url' => $this->back_id_path
-                ? $fileUploadService->url($this->back_id_path)
+                ? $fileUploadService->temporaryUrl($this->back_id_path)
                 : null,
             'church_permission_doc_url' => $this->church_permission_doc_path
-                ? $fileUploadService->url($this->church_permission_doc_path)
+                ? $fileUploadService->temporaryUrl($this->church_permission_doc_path)
                 : null,
             'id_type' => $this->church_permission_doc_path ? 'church_permission' : ($this->front_id_path ? 'national_id' : null),
             'status' => $this->status,

@@ -59,7 +59,7 @@ class EventAnalyticsController extends Controller
         $classScope = $this->classScope($user);
         $summary = $this->eventService->viewSummary($id, $classScope);
 
-        return response()->json(['data' => $summary]);
+        return $this->success($summary);
     }
 
     public function viewed(Request $request, int $id): JsonResponse
@@ -84,25 +84,13 @@ class EventAnalyticsController extends Controller
                 unset($filters['class_id']);
             }
             if ($classScope === []) {
-                return response()->json(['data' => []]);
+                return $this->success([]);
             }
         }
         /** @var Collection<int, User> $users */
         $users = $this->eventService->viewedUsers($id, $filters, $classScope);
 
-        return response()->json([
-            'data' => $users->map(fn (User $u) => [
-                'id' => $u->id,
-                'name' => $u->name,
-                'member_id' => $u->member_id,
-                'classe' => $u->classe ? [
-                    'id' => $u->classe->id,
-                    'name' => $u->classe->name,
-                ] : null,
-                'viewed_at' => $u->viewed_at ?? null,
-                'has_viewed' => ($u->viewed_at ?? null) !== null,
-            ]),
-        ]);
+        return $this->success($users->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name, 'member_id' => $u->member_id, 'classe' => $u->classe ? ['id' => $u->classe->id, 'name' => $u->classe->name] : null, 'viewed_at' => $u->viewed_at ?? null, 'has_viewed' => ($u->viewed_at ?? null) !== null]));
     }
 
     public function notViewed(Request $request, int $id): JsonResponse
@@ -125,26 +113,14 @@ class EventAnalyticsController extends Controller
                 unset($filters['class_id']);
             }
             if ($classScope === []) {
-                return response()->json(['data' => []]);
+                return $this->success([]);
             }
         }
 
         /** @var Collection<int, User> $users */
         $users = $this->eventService->notViewedUsers($id, $filters, $classScope);
 
-        return response()->json([
-            'data' => $users->map(fn (User $u) => [
-                'id' => $u->id,
-                'name' => $u->name,
-                'member_id' => $u->member_id,
-                'classe' => $u->classe ? [
-                    'id' => $u->classe->id,
-                    'name' => $u->classe->name,
-                ] : null,
-                'viewed_at' => null,
-                'has_viewed' => false,
-            ]),
-        ]);
+        return $this->success($users->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name, 'member_id' => $u->member_id, 'classe' => $u->classe ? ['id' => $u->classe->id, 'name' => $u->classe->name] : null, 'viewed_at' => null, 'has_viewed' => false]));
     }
 
     public function recipients(Request $request, int $id): JsonResponse
@@ -168,7 +144,7 @@ class EventAnalyticsController extends Controller
             }
         }
         if ($classScope === []) {
-            return response()->json(['data' => [], 'meta' => ['current_page' => 1, 'last_page' => 1, 'per_page' => 15, 'total' => 0], 'summary' => $this->eventService->viewSummary($id, $classScope)]);
+            return $this->respondWithPayload(['data' => [], 'meta' => ['current_page' => 1, 'last_page' => 1, 'per_page' => 15, 'total' => 0], 'summary' => $this->eventService->viewSummary($id, $classScope)]);
         }
 
         $page = max(1, $request->integer('page', 1));
@@ -178,7 +154,7 @@ class EventAnalyticsController extends Controller
 
         $result = $this->eventService->recipients($id, $filters, $classScope, $perPage);
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     public function reactions(Request $request, int $id): JsonResponse
@@ -222,26 +198,7 @@ class EventAnalyticsController extends Controller
             $byType[$type] = ($byType[$type] ?? 0) + 1;
         }
 
-        return response()->json([
-            'data' => [
-                'total' => $reactions->count(),
-                'by_type' => $byType,
-                'items' => $reactions->map(fn (EventReaction $r) => [
-                    'id' => $r->id,
-                    'user' => $r->user ? [
-                        'id' => $r->user->id,
-                        'name' => $r->user->name,
-                        'member_id' => $r->user->member_id,
-                        'class_year' => $r->user->classe ? [
-                            'id' => $r->user->classe->id,
-                            'name' => $r->user->classe->name,
-                        ] : null,
-                    ] : null,
-                    'reaction_type' => $r->reaction_type,
-                    'reacted_at' => $r->reacted_at,
-                ]),
-            ],
-        ]);
+        return $this->success(['total' => $reactions->count(), 'by_type' => $byType, 'items' => $reactions->map(fn (EventReaction $r) => ['id' => $r->id, 'user' => $r->user ? ['id' => $r->user->id, 'name' => $r->user->name, 'member_id' => $r->user->member_id, 'class_year' => $r->user->classe ? ['id' => $r->user->classe->id, 'name' => $r->user->classe->name] : null] : null, 'reaction_type' => $r->reaction_type, 'reacted_at' => $r->reacted_at])]);
     }
 
     public function react(Request $request, int $id): JsonResponse
@@ -250,7 +207,7 @@ class EventAnalyticsController extends Controller
         $user = $request->user();
 
         if ($user->role !== UserRole::Member) {
-            return response()->json(['message' => 'Forbidden.'], 403);
+            return $this->forbidden('Forbidden.');
         }
 
         /** @var Event|null $event */
@@ -280,7 +237,7 @@ class EventAnalyticsController extends Controller
             ]
         );
 
-        return response()->json(['message' => 'Reaction recorded.']);
+        return $this->success(null, 'Reaction recorded.');
     }
 
     public function unreact(Request $request, int $id): JsonResponse
@@ -293,7 +250,7 @@ class EventAnalyticsController extends Controller
             ->where('user_id', $user->id)
             ->delete();
 
-        return response()->json(['message' => 'Reaction removed.']);
+        return $this->success(null, 'Reaction removed.');
     }
 
     public function track(Request $request, int $id): JsonResponse
@@ -302,7 +259,7 @@ class EventAnalyticsController extends Controller
         $user = $request->user();
 
         if ($user->role !== UserRole::Member) {
-            return response()->json(['message' => 'Forbidden.'], 403);
+            return $this->forbidden('Forbidden.');
         }
 
         $event = $this->eventRepository->findById($id);
@@ -314,6 +271,6 @@ class EventAnalyticsController extends Controller
         $userId = $user->id;
         $this->eventService->trackView($event->id, $userId, $request->ip(), $request->userAgent());
 
-        return response()->json(['message' => 'View tracked successfully.']);
+        return $this->success(null, 'View tracked successfully.');
     }
 }

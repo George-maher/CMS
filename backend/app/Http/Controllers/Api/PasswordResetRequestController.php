@@ -24,9 +24,7 @@ class PasswordResetRequestController extends Controller
     {
         $result = $this->passwordResetRequestService->submitRequest($request->validated());
 
-        return response()->json([
-            'message' => $result['message'],
-        ]);
+        return $this->success(null, $result['message']);
     }
 
     public function index(Request $request): JsonResponse
@@ -37,6 +35,7 @@ class PasswordResetRequestController extends Controller
         $churchId = $user->church_id;
 
         $perPage = min($request->integer('per_page', 15), 100);
+        /** @var array<string, mixed> $filters */
         $filters = array_filter($request->only('status'));
 
         $result = $this->passwordResetRequestService->listRequests(
@@ -45,10 +44,7 @@ class PasswordResetRequestController extends Controller
             $filters,
         );
 
-        return response()->json([
-            'data' => PasswordResetRequestResource::collection($result['data']),
-            'meta' => $result['meta'],
-        ]);
+        return $this->success(PasswordResetRequestResource::collection($result['data']), 'Success.', 200, $result['meta']);
     }
 
     public function show(int $id): JsonResponse
@@ -60,14 +56,12 @@ class PasswordResetRequestController extends Controller
         $request = $this->passwordResetRequestService->findById($id, $churchId);
 
         if (! $request) {
-            return response()->json(['message' => 'Not found.'], 404);
+            return $this->notFound('Not found.');
         }
 
         Gate::authorize('view', $request);
 
-        return response()->json([
-            'data' => new PasswordResetRequestResource($request),
-        ]);
+        return $this->success(new PasswordResetRequestResource($request));
     }
 
     public function approve(int $id, ApprovePasswordResetRequest $request): JsonResponse
@@ -79,7 +73,7 @@ class PasswordResetRequestController extends Controller
         $resetRequest = $this->passwordResetRequestService->findById($id, $userChurchId);
 
         if (! $resetRequest) {
-            return response()->json(['message' => 'Not found.'], 404);
+            return $this->notFound('Not found.');
         }
 
         Gate::authorize('approve', $resetRequest);
@@ -88,9 +82,7 @@ class PasswordResetRequestController extends Controller
         $adminId = $user->id;
         $result = $this->passwordResetRequestService->approve($id, $adminId);
 
-        return response()->json([
-            'message' => $result['message'],
-        ]);
+        return $this->success(null, $result['message']);
     }
 
     public function reject(int $id, RejectPasswordResetRequest $request): JsonResponse
@@ -102,7 +94,7 @@ class PasswordResetRequestController extends Controller
         $resetRequest = $this->passwordResetRequestService->findById($id, $userChurchId);
 
         if (! $resetRequest) {
-            return response()->json(['message' => 'Not found.'], 404);
+            return $this->notFound('Not found.');
         }
 
         Gate::authorize('reject', $resetRequest);
@@ -117,9 +109,7 @@ class PasswordResetRequestController extends Controller
             $reason,
         );
 
-        return response()->json([
-            'message' => $result['message'],
-        ]);
+        return $this->success(null, $result['message']);
     }
 
     /**
@@ -135,7 +125,7 @@ class PasswordResetRequestController extends Controller
         $resetRequest = $this->passwordResetRequestService->findById($id, $userChurchId);
 
         if (! $resetRequest) {
-            return response()->json(['message' => 'Not found.'], 404);
+            return $this->notFound('Not found.');
         }
 
         Gate::authorize('resetPassword', $resetRequest);
@@ -150,8 +140,6 @@ class PasswordResetRequestController extends Controller
             $password,
         );
 
-        return response()->json([
-            'message' => $result['message'],
-        ]);
+        return $this->success(null, $result['message']);
     }
 }

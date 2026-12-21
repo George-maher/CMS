@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   backend:
     name: Backend (tests, PHPStan, Pint)
@@ -43,6 +46,19 @@ jobs:
       - name: Pint (style check)
         run: vendor/bin/pint --test
 
+      # Revealed: .env.docker was tracked for months while .gitignore claimed
+      # it was ignored — gitignore rules do not apply to already-tracked files.
+      # It shipped PLATFORM_ADMIN_PASSWORD=password and APP_DEBUG=true. The
+      # template is now .env.docker.example; the real file must never come back.
+      - name: No committed environment secrets
+        working-directory: .
+        run: |
+          tracked=$(git ls-files -- '.env.docker' 'backend/.env.docker')
+          if [ -n "$tracked" ]; then
+            echo "::error::Environment file is tracked and must be removed: $tracked"
+            exit 1
+          fi
+
       - name: Migration rollback lint
         run: php scripts/scan-broken-migration-rollbacks.php
 
@@ -74,7 +90,9 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: church_test
+          # Must match phpunit.xml's forced DB_DATABASE so the migration,
+          # tenant-audit and PHPUnit steps all target the same database.
+          POSTGRES_DB: church_management_test
         ports:
           - 5432:5432
         options: >-
@@ -92,7 +110,7 @@ jobs:
       DB_CONNECTION: pgsql
       DB_HOST: 127.0.0.1
       DB_PORT: '5432'
-      DB_DATABASE: church_test
+      DB_DATABASE: church_management_test
       DB_USERNAME: postgres
       DB_PASSWORD: postgres
       DB_SSLMODE: disable

@@ -4,6 +4,7 @@ namespace App\Modules\User\Repositories;
 
 use App\Contracts\UserRepositoryInterface;
 use App\Enums\UserRole;
+use App\Models\Scopes\UserTenantScope;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
@@ -24,7 +25,10 @@ class UserRepository implements UserRepositoryInterface
 
     public function findByEmail(string $email): ?User
     {
-        return User::where('email', $email)->first();
+        // Authentication primitive: login and platform login both resolve the
+        // principal before any tenant exists, so it must see every church.
+        return User::withoutGlobalScope(UserTenantScope::class)
+            ->where('email', $email)->first();
     }
 
     public function findByEmailByChurch(string $email): ?User
@@ -238,16 +242,6 @@ class UserRepository implements UserRepositoryInterface
         return User::byChurch()->byRole(UserRole::Admin)->count();
     }
 
-    public function updateRole(int $id, string $role): bool
-    {
-        $user = $this->findById($id);
-        if (! $user) {
-            return false;
-        }
-
-        return $user->update(['role' => $role]);
-    }
-
     /**
      * All active Servants belonging to the given church.
      *
@@ -269,11 +263,6 @@ class UserRepository implements UserRepositoryInterface
     public function getMembersByServant(int $servantId): Collection
     {
         return $this->findMembersByServant($servantId);
-    }
-
-    public function demoteFromAdmin(int $id, string $newRole = 'member'): bool
-    {
-        return $this->updateRole($id, $newRole);
     }
 
     /**

@@ -27,15 +27,12 @@ import {
   type SyncQueueItem,
 } from '@/lib/db'
 
-const TENANT_A_TOKEN = 'token-tenant-a'
-
-async function seedQueueItem(token: string, endpoint = '/attendances/record'): Promise<number> {
+async function seedQueueItem(endpoint = '/attendances/record'): Promise<number> {
   return addToSyncQueue({
     operation: 'create',
     endpoint,
     method: 'POST',
     body: { member_id: 1 },
-    token,
     status: 'pending',
     retries: 0,
   })
@@ -43,7 +40,7 @@ async function seedQueueItem(token: string, endpoint = '/attendances/record'): P
 
 describe('offline sync queue', () => {
   it('stores a pending item and returns it for replay', async () => {
-    await seedQueueItem(TENANT_A_TOKEN)
+    await seedQueueItem()
 
     const pending = await getPendingSyncItems()
 
@@ -52,12 +49,29 @@ describe('offline sync queue', () => {
       endpoint: '/attendances/record',
       method: 'POST',
       status: 'pending',
-      token: TENANT_A_TOKEN,
     })
+    // Credentials are memory-only: no bearer token may ever be persisted.
+    expect('token' in (pending[0] as object)).toBe(false)
+  })
+
+  it('strips a legacy token argument instead of persisting it', async () => {
+    await addToSyncQueue({
+      operation: 'create',
+      endpoint: '/attendances/record',
+      method: 'POST',
+      body: { member_id: 1 },
+      status: 'pending',
+      retries: 0,
+      token: 'must-not-persist',
+    } as unknown as Parameters<typeof addToSyncQueue>[0])
+
+    const [item] = await getPendingSyncItems()
+    expect(item).toBeDefined()
+    expect('token' in (item as object)).toBe(false)
   })
 
   it('includes failed items so a transient failure is retried', async () => {
-    const id = await seedQueueItem(TENANT_A_TOKEN)
+    const id = await seedQueueItem()
     await markSyncFailed(id, 1)
 
     const pending = await getPendingSyncItems()
@@ -67,7 +81,7 @@ describe('offline sync queue', () => {
   })
 
   it('stops returning a completed item', async () => {
-    const id = await seedQueueItem(TENANT_A_TOKEN)
+    const id = await seedQueueItem()
     await markSyncCompleted(id)
 
     expect(await getPendingSyncItems()).toHaveLength(0)
@@ -79,14 +93,14 @@ describe('offline sync queue', () => {
    * item that could never drain.
    */
   it('stops returning an abandoned item, so it is never retried forever', async () => {
-    const id = await seedQueueItem(TENANT_A_TOKEN)
+    const id = await seedQueueItem()
     await markSyncAbandoned(id, 5)
 
     expect(await getPendingSyncItems()).toHaveLength(0)
   })
 
   it('keeps an abandoned record for diagnostics rather than deleting it', async () => {
-    const id = await seedQueueItem(TENANT_A_TOKEN)
+    const id = await seedQueueItem()
     await markSyncAbandoned(id, 5)
 
     // Still counted by the total, so the write is not silently lost.
@@ -94,7 +108,7 @@ describe('offline sync queue', () => {
   })
 
   it('does not process a completed item twice', async () => {
-    const id = await seedQueueItem(TENANT_A_TOKEN)
+    const id = await seedQueueItem()
     await markSyncCompleted(id)
 
     // A second completion pass must find nothing to do.
@@ -112,8 +126,8 @@ describe('cross-session isolation', () => {
    * interceptor call. If it stops clearing, this test fails.
    */
   it('a new session cannot see the previous session queue', async () => {
-    await seedQueueItem(TENANT_A_TOKEN)
-    await seedQueueItem(TENANT_A_TOKEN, '/attendances/record-by-member-id')
+    await seedQueueItem()
+    await seedQueueItem('/attendances/record-by-member-id')
     expect(await getPendingSyncItems()).toHaveLength(2)
 
     // Login as a different tenant wipes the persisted queue.

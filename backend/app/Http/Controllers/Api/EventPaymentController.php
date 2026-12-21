@@ -24,7 +24,7 @@ class EventPaymentController extends Controller
         $event = Event::query()->find($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         $query = EventPayment::query()
@@ -39,7 +39,7 @@ class EventPaymentController extends Controller
         $perPage = $request->integer('per_page', 50);
         $paginator = $query->latest('paid_at')->paginate($perPage);
 
-        return response()->json([
+        return $this->respondWithPayload([
             'data' => EventPaymentResource::collection($paginator->items()),
             'summary' => $this->paymentService->financialSummary($event),
             'meta' => [
@@ -59,7 +59,7 @@ class EventPaymentController extends Controller
         $event = Event::query()->find($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         $registration = EventRegistration::query()
@@ -68,7 +68,7 @@ class EventPaymentController extends Controller
             ->find($regId);
 
         if (! $registration) {
-            return response()->json(['message' => 'Registration not found.'], 404);
+            return $this->notFound('Registration not found.');
         }
 
         /** @var array<string, mixed> $data */
@@ -77,10 +77,7 @@ class EventPaymentController extends Controller
 
         $payment = $this->paymentService->recordPayment($event, $registration, $data);
 
-        return response()->json([
-            'message' => 'Payment recorded.',
-            'data' => new EventPaymentResource($payment->load(['registration.user', 'recorder'])),
-        ], 201);
+        return $this->created(new EventPaymentResource($payment->load(['registration.user', 'recorder'])), 'Payment recorded.');
     }
 
     public function refund(Request $request, int $id, int $regId, int $paymentId): JsonResponse
@@ -88,7 +85,7 @@ class EventPaymentController extends Controller
         $event = Event::query()->find($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         $registration = EventRegistration::query()
@@ -96,20 +93,17 @@ class EventPaymentController extends Controller
             ->find($regId);
 
         if (! $registration) {
-            return response()->json(['message' => 'Registration not found.'], 404);
+            return $this->notFound('Registration not found.');
         }
 
         $belongs = EventPayment::query()->whereKey($paymentId)->where('registration_id', $registration->id)->exists();
 
         if (! $belongs) {
-            return response()->json(['message' => 'Payment not found for this registration.'], 404);
+            return $this->notFound('Payment not found for this registration.');
         }
 
         $payment = $this->paymentService->markRefunded($paymentId, (int) $request->user()?->id);
 
-        return response()->json([
-            'message' => 'Payment marked as refunded.',
-            'data' => new EventPaymentResource($payment->load(['registration.user', 'recorder'])),
-        ]);
+        return $this->success(new EventPaymentResource($payment->load(['registration.user', 'recorder'])), 'Payment marked as refunded.', 200);
     }
 }

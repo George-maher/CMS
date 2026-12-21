@@ -1,0 +1,12 @@
+﻿# Pint --test (backend) AFTER corrections
+
+command: vendor\\bin\\pint.bat --test
+exit_code: 1
+output: {"tool":"pint","result":"fail","files":[{"path":"test_conn.php",...},{"path":"test_pdo.php",...}]}
+
+Cause: two pre-existing untracked debug scripts in the backend root, not part of Phase 12.5.
+
+# Targeted check of the file changed in Phase 12.5:
+command: vendor\\bin\\pint.bat --test config/database.php
+exit_code: 0
+{"tool":"pint","result":"passed"}

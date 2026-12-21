@@ -1,0 +1,1 @@
+php vendor/bin/phpunit --configuration phpunit.postgres.xml 2>&1 | out-file -filepath test_results2.txt -encoding utf8

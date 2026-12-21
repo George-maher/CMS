@@ -3,7 +3,10 @@
 .env
 .env.backup
 .env.production
-# .env.docker is NOT ignored — docker-entrypoint.sh needs it at runtime
+# .env.docker holds a live APP_KEY and admin credentials — never commit it.
+# Use .env.docker.example as the template. docker-entrypoint.sh falls back to
+# .env.example when .env.docker is absent.
+.env.docker
 .phpactor.json
 .phpunit.result.cache
 /.fleet

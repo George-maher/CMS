@@ -1,4 +1,7 @@
-FROM php:8.3-fpm AS base
+# Phase 11: pin the PHP patch (matches the development runtime and avoids
+# floating-tag drift; the floating `php:8.3-fpm` tag moved to a broken/non-reproducible
+# build during verification and is not used).
+FROM php:8.3.37-fpm AS base
 
 RUN set -eux; \
     apt-get update; \
@@ -25,7 +28,9 @@ COPY --from=composer:2.8 /usr/bin/composer /usr/local/bin/composer
 
 WORKDIR /var/www
 
-RUN mkdir -p storage/framework/cache/data \
+RUN mkdir -p storage/app/private \
+    storage/app/public \
+    storage/framework/cache/data \
     storage/framework/sessions \
     storage/framework/views \
     storage/logs \

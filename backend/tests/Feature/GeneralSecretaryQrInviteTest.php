@@ -28,9 +28,11 @@ use Tests\TestCase;
  *
  * Pinned rules
  * ------------
- * 1. `admin` and `assistant_admin` may create only servant registration QRs.
- *    Member and attendance invitations are refused by the API, not just hidden
- *    in the UI, and both roles behave identically.
+ * 1. Only the General Secretary (`admin`) may create registration QRs: a
+ *    stage-only servant QR or a stage-less servant QR. Member and attendance
+ *    invitations are refused by the API, not just hidden in the UI.
+ *    The retired `assistant_admin` value is recognised but holds no authority
+ *    and is refused server-side (asserted explicitly below).
  * 2. A General Secretary servant QR never carries a class. Selecting a stage
  *    makes the invitee a `stage_admin` for exactly that stage; leaving the
  *    stage empty creates an ordinary, stage-less `servant`.
@@ -93,9 +95,10 @@ class GeneralSecretaryQrInviteTest extends TestCase
     /** @return array<string, array{0: UserRole}> */
     public static function generalSecretaryRoleProvider(): array
     {
+        // Only the church General Secretary. The legacy `assistant_admin`
+        // value is asserted separately as inert.
         return [
             'admin' => [UserRole::Admin],
-            'assistant_admin' => [UserRole::AssistantAdmin],
         ];
     }
 
@@ -204,7 +207,7 @@ class GeneralSecretaryQrInviteTest extends TestCase
     public function test_general_secretary_cannot_create_an_attendance_qr(): void
     {
         $t = $this->tenant();
-        $secretary = $this->secretary($t['church'], UserRole::AssistantAdmin);
+        $secretary = $this->secretary($t['church'], UserRole::Admin);
 
         $this->withToken($this->tokenFor($secretary))
             ->postJson('/api/v1/qr/invites', [
@@ -212,6 +215,20 @@ class GeneralSecretaryQrInviteTest extends TestCase
             ])
             ->assertStatus(422)
             ->assertJsonValidationErrors('type');
+    }
+
+    public function test_legacy_assistant_admin_cannot_create_invites(): void
+    {
+        $t = $this->tenant();
+        $secretary = $this->secretary($t['church'], UserRole::AssistantAdmin);
+
+        $this->withToken($this->tokenFor($secretary))
+            ->postJson('/api/v1/qr/invites', [
+                'type' => QRInviteType::AdminToServantInvite->value,
+            ])
+            ->assertStatus(403);
+
+        $this->assertSame(0, QRInvite::query()->count());
     }
 
     public function test_general_secretary_cannot_supply_role_church_or_assignment(): void
@@ -338,7 +355,7 @@ class GeneralSecretaryQrInviteTest extends TestCase
     public function test_stage_less_qr_registers_a_stageless_servant(): void
     {
         $t = $this->tenant();
-        $secretary = $this->secretary($t['church'], UserRole::AssistantAdmin);
+        $secretary = $this->secretary($t['church'], UserRole::Admin);
 
         $created = $this->withToken($this->tokenFor($secretary))
             ->postJson('/api/v1/qr/invites', [

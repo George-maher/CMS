@@ -1,0 +1,8 @@
+﻿POST /api/v1/auth/login -> HTTP 200
+login_success=True token_present=True token_length=53
+login_user_role=admin login_user_email=prodtest-admin@example.invalid login_user_church_id=1
+login_HSTS_count=1 login_XFO=X-Frame-Options: DENY
+GET /api/v1/auth/me -> HTTP 200 role=admin email=prodtest-admin@example.invalid church_id=1
+me_HSTS_count=1 me_nosniff_count=1 me_XFO_count=1
+POST /api/v1/auth/logout -> HTTP 200 success=True
+GET /api/v1/auth/me after logout -> HTTP 401 message=Unauthenticated.

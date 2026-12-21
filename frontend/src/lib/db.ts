@@ -1,7 +1,9 @@
 import { openDB, type IDBPDatabase } from 'idb'
 
 const DB_NAME = 'church-manager'
-const DB_VERSION = 1
+// v2: legacy queue items stored a bearer token in IndexedDB. The upgrade
+// strips that field; credentials now live only in memory.
+const DB_VERSION = 2
 
 export interface SyncQueueItem {
   id?: number
@@ -9,7 +11,6 @@ export interface SyncQueueItem {
   endpoint: string
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body: unknown
-  token: string
   /**
    * `abandoned` is a terminal dead-letter state. An item reaches it only after
    * exhausting MAX_RETRIES, and it is deliberately never selected again.
@@ -36,11 +37,26 @@ let dbPromise: Promise<IDBPDatabase> | null = null
 function getDb(): Promise<IDBPDatabase> {
   if (!dbPromise) {
     dbPromise = openDB(DB_NAME, DB_VERSION, {
-      upgrade(db) {
+      upgrade(db, oldVersion, _newVersion, transaction) {
         if (!db.objectStoreNames.contains('syncQueue')) {
           const queue = db.createObjectStore('syncQueue', { keyPath: 'id', autoIncrement: true })
           queue.createIndex('status', 'status', { unique: false })
           queue.createIndex('createdAt', 'createdAt', { unique: false })
+        } else if (oldVersion < 2) {
+          // Delete legacy persisted bearer tokens in place. The upgrade
+          // transaction stays alive while the cursor walks the store.
+          const queue = transaction.objectStore('syncQueue')
+          void queue.openCursor().then(async (first) => {
+            let cursor = first
+            while (cursor) {
+              const record = { ...(cursor.value as Record<string, unknown>) }
+              if ('token' in record) {
+                delete record.token
+                await cursor.update(record)
+              }
+              cursor = await cursor.continue()
+            }
+          })
         }
         if (!db.objectStoreNames.contains('cache')) {
           const cache = db.createObjectStore('cache', { keyPath: 'key' })
@@ -55,7 +71,30 @@ function getDb(): Promise<IDBPDatabase> {
 export async function addToSyncQueue(item: Omit<SyncQueueItem, 'id' | 'createdAt' | 'updatedAt'>): Promise<number> {
   const db = await getDb()
   const now = Date.now()
-  return db.add('syncQueue', { ...item, createdAt: now, updatedAt: now }) as Promise<number>
+  // Defensive strip: even if an older caller still passes `token`, it must
+  // never be persisted.
+  const safe: Record<string, unknown> = { ...item, createdAt: now, updatedAt: now }
+  delete safe.token
+  return db.add('syncQueue', safe) as Promise<number>
+}
+
+/**
+ * Open the database (triggering the v2 upgrade) and strip any legacy `token`
+ * field from queued rows. Safe to call repeatedly.
+ */
+export async function purgeLegacyStoredTokens(): Promise<void> {
+  const db = await getDb()
+  const tx = db.transaction('syncQueue', 'readwrite')
+  let cursor = await tx.store.openCursor()
+  while (cursor) {
+    const record = { ...(cursor.value as Record<string, unknown>) }
+    if ('token' in record) {
+      delete record.token
+      await cursor.update(record)
+    }
+    cursor = await cursor.continue()
+  }
+  await tx.done
 }
 
 export async function getPendingSyncItems(): Promise<SyncQueueItem[]> {

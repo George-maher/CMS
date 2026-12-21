@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\ChurchDeletionException;
+use App\Exceptions\InvalidRefreshTokenException;
 use App\Exceptions\LoginFailedException;
 use App\Exceptions\RoleChangeDeniedException;
 use App\Http\Middleware\AssignRequestId;
@@ -103,6 +104,16 @@ return Application::configure(basePath: dirname(__DIR__))
                     'message' => $e->getMessage(),
                     'code' => $e->failure->value,
                 ], $e->failure->status());
+            }
+        });
+
+        $exceptions->render(function (InvalidRefreshTokenException $e, Request $request) {
+            if ($request->is('api/*')) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $e->getMessage(),
+                    'code' => 'INVALID_REFRESH_TOKEN',
+                ], 401);
             }
         });
 

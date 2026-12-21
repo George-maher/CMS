@@ -75,7 +75,10 @@ class ChurchApplicationAccessTest extends TestCase
 
         /** @var array<string, mixed> $body */
         $body = $response->json();
-        $this->assertSame(['data', 'message'], array_keys($body));
+        // The standard success envelope is exactly {success, message, data} —
+        // `success` and `message` are constants, `data` is null, so the
+        // response still cannot be used as an existence oracle.
+        $this->assertSame(['success', 'message', 'data'], array_keys($body));
     }
 
     public function test_lookup_is_indistinguishable_for_existing_missing_and_foreign_owner(): void

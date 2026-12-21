@@ -18,16 +18,6 @@ class PendingDashboardController extends Controller
 
         $application = ChurchApplication::with('reviewer')->find($user->church_application_id);
 
-        return response()->json([
-            'data' => [
-                'application_status' => $user->application_status,
-                'application' => $application ? new ChurchApplicationResource($application) : null,
-                'user' => [
-                    'id' => $user->id,
-                    'name' => $user->name,
-                    'email' => $user->email,
-                ],
-            ],
-        ]);
+        return $this->success(['application_status' => $user->application_status, 'application' => $application ? new ChurchApplicationResource($application) : null, 'user' => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email]]);
     }
 }

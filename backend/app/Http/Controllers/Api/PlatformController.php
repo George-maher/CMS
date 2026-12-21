@@ -52,9 +52,7 @@ class PlatformController extends Controller
             ];
         });
 
-        return response()->json([
-            'data' => $data,
-        ]);
+        return $this->success($data);
     }
 
     public function applications(Request $request): JsonResponse
@@ -62,7 +60,7 @@ class PlatformController extends Controller
         $status = $request->query('status');
         $applications = $this->churchApplicationService->listApplications($status, (int) $request->query('per_page', 15));
 
-        return response()->json([
+        return $this->respondWithPayload([
             'data' => ChurchApplicationResource::collection($applications),
             'meta' => [
                 'current_page' => $applications->currentPage(),
@@ -83,9 +81,7 @@ class PlatformController extends Controller
     {
         $application = ChurchApplication::with('reviewer')->findOrFail($id);
 
-        return response()->json([
-            'data' => new ChurchApplicationResource($application),
-        ]);
+        return $this->success(new ChurchApplicationResource($application));
     }
 
     public function approve(Request $request, int $id): JsonResponse
@@ -93,7 +89,7 @@ class PlatformController extends Controller
         $application = ChurchApplication::findOrFail($id);
 
         if ($application->status !== 'pending') {
-            return response()->json(['message' => 'Application is not pending.'], 422);
+            return $this->validationError('Application is not pending.');
         }
 
         /** @var User $admin */
@@ -108,13 +104,7 @@ class PlatformController extends Controller
 
         Cache::forget('platform:dashboard');
 
-        return response()->json([
-            'message' => 'Application approved. Church admin account created.',
-            'data' => [
-                'application' => new ChurchApplicationResource($application->fresh()),
-                'church' => new ChurchResource($church),
-            ],
-        ]);
+        return $this->success(['application' => new ChurchApplicationResource($application->fresh()), 'church' => new ChurchResource($church)], 'Application approved. Church admin account created.', 200);
     }
 
     public function reject(Request $request, int $id): JsonResponse
@@ -124,7 +114,7 @@ class PlatformController extends Controller
         $application = ChurchApplication::findOrFail($id);
 
         if ($application->status !== 'pending') {
-            return response()->json(['message' => 'Application is not pending.'], 422);
+            return $this->validationError('Application is not pending.');
         }
 
         /** @var User $admin */
@@ -139,9 +129,6 @@ class PlatformController extends Controller
 
         Cache::forget('platform:dashboard');
 
-        return response()->json([
-            'message' => 'Application rejected.',
-            'data' => new ChurchApplicationResource($application->fresh()),
-        ]);
+        return $this->success(new ChurchApplicationResource($application->fresh()), 'Application rejected.', 200);
     }
 }

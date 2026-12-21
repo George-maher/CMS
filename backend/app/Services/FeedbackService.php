@@ -47,7 +47,7 @@ class FeedbackService implements FeedbackServiceInterface
 
     /**
      * @param  array<string, mixed>  $filters
-     * @return array<string, mixed>
+     * @return array{data: mixed, meta: array<string, mixed>, unresolved_count: int}
      */
     public function list(int $perPage = 15, array $filters = [], array|int|null $classYearIds = null): array
     {

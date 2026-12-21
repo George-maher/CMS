@@ -1,0 +1,124 @@
+{
+  "phase": 13,
+  "title": "Role and permission negative-authorization matrix (real browser contexts)",
+  "executed_at": "2026-12-17T12:39:00Z",
+  "runtime": "Docker Compose host-published frontend http://localhost:3000, backend http://localhost:8000",
+  "method": "Authenticated browser contexts (localStorage bearer token) called the API with fetch() from the page origin. Each tab used an isolated Playwright context. Unauthenticated probes used credentials:'omit' and no Authorization header. Tokens are redacted from this file.",
+  "identity_probes": [
+    { "actor": "general_secretary", "status": 200, "user_id": 32, "role": "admin", "church_id": 3, "stage_id": null, "class_id": null },
+    { "actor": "platform_admin", "status": 200, "user_id": 31, "role": "platform_admin", "church_id": null, "stage_id": null, "class_id": null },
+    { "actor": "stage_admin", "status": 200, "user_id": 33, "role": "stage_admin", "church_id": 3, "stage_id": 4, "class_id": null },
+    { "actor": "servant", "status": 200, "user_id": 34, "role": "servant", "church_id": 3, "stage_id": 4, "class_id": 3 },
+    { "actor": "member", "status": 200, "user_id": 35, "role": "member", "church_id": 3, "stage_id": 4, "class_id": 3 }
+  ],
+  "actor_results": [
+    {
+      "actor": "general_secretary",
+      "results": [
+        { "label": "platform_dashboard_denied", "method": "GET", "path": "/api/v1/platform/dashboard", "expected": 403, "status": 403, "code": "FORBIDDEN", "message": "Forbidden. You do not have the required role." },
+        { "label": "platform_applications_denied", "method": "GET", "path": "/api/v1/platform/applications", "expected": 403, "status": 403, "code": "FORBIDDEN", "message": "Forbidden. You do not have the required role." },
+        { "label": "platform_approve_denied", "method": "POST", "path": "/api/v1/platform/applications/3/approve", "expected": 403, "status": 403, "code": "FORBIDDEN", "message": "Forbidden. You do not have the required role." },
+        { "label": "cross_church_user_show", "method": "GET", "path": "/api/v1/users/1", "expected": "403/404", "status": 404, "code": "NOT_FOUND", "message": "User not found." },
+        { "label": "cross_church_stage_update", "method": "PUT", "path": "/api/v1/stages/1", "expected": "403/404", "status": 404, "code": "NOT_FOUND", "message": "Stage not found." },
+        { "label": "cross_church_class_create", "method": "POST", "path": "/api/v1/classes", "expected": "403/404", "status": 404, "code": "NOT_FOUND", "message": "Stage not found." },
+        { "label": "gs_member_invite_type_denied", "method": "POST", "path": "/api/v1/qr/invites", "expected": 422, "status": 422, "code": "VALIDATION_ERROR", "message": "Validation failed.", "errorFields": ["type"] },
+        { "label": "gs_class_bound_invite_denied", "method": "POST", "path": "/api/v1/qr/invites", "expected": 422, "status": 422, "code": "VALIDATION_ERROR", "message": "Validation failed.", "errorFields": ["class_id"] },
+        { "label": "gs_client_church_id_denied", "method": "POST", "path": "/api/v1/qr/invites", "expected": 422, "status": 422, "code": "VALIDATION_ERROR", "message": "Validation failed.", "errorFields": ["church_id"] },
+        { "label": "own_church_list", "method": "GET", "path": "/api/v1/churches", "expected": 200, "status": 200, "dataCount": 1, "ids": [3] },
+        { "label": "own_stages_list", "method": "GET", "path": "/api/v1/stages", "expected": 200, "status": 200, "dataCount": 1, "ids": [4] },
+        { "label": "own_users_list", "method": "GET", "path": "/api/v1/users", "expected": 200, "status": 200, "dataCount": 4, "roles": ["admin", "member", "servant", "stage_admin"], "stageIds": [null, 4], "ids": [35, 34, 33, 32] }
+      ]
+    },
+    {
+      "actor": "platform_admin",
+      "results": [
+        { "label": "platform_dashboard_allowed", "method": "GET", "path": "/api/v1/platform/dashboard", "expected": 200, "status": 200 },
+        { "label": "platform_applications_allowed", "method": "GET", "path": "/api/v1/platform/applications", "expected": 200, "status": 200, "dataCount": 3 },
+        { "label": "church_users_list_denied", "method": "GET", "path": "/api/v1/users", "expected": 403, "status": 403, "code": "FORBIDDEN", "message": "Forbidden. You do not have the required permission." },
+        { "label": "church_user_create_denied", "method": "POST", "path": "/api/v1/users", "expected": 403, "status": 403, "code": "FORBIDDEN", "message": "Forbidden. You do not have the required permission." },
+        { "label": "church_stage_create_denied", "method": "POST", "path": "/api/v1/stages", "expected": 403, "status": 403, "code": "FORBIDDEN", "message": "Forbidden. You do not have the required permission." },
+        { "label": "church_stage_update_denied", "method": "PUT", "path": "/api/v1/stages/4", "expected": 403, "status": 403, "code": "FORBIDDEN", "message": "Forbidden. You do not have the required permission." },
+        { "label": "church_user_show_denied", "method": "GET", "path": "/api/v1/users/35", "expected": 403, "status": 403, "code": "FORBIDDEN", "message": "Forbidden. You do not have the required permission." },
+        { "label": "church_class_detail_denied", "method": "GET", "path": "/api/v1/classes/3/detail", "expected": 403, "status": 403, "code": "FORBIDDEN", "message": "Forbidden. You do not have the required permission." }
+      ]
+    },
+    {
+      "actor": "stage_admin",
+      "results": [
+        { "label": "stage_users_list_scoped", "method": "GET", "path": "/api/v1/users", "expected": 200, "status": 200, "dataCount": 3, "roles": ["member", "servant", "stage_admin"], "stageIds": [4], "ids": [35, 34, 33] },
+        { "label": "same_church_gs_user_show_denied", "method": "GET", "path": "/api/v1/users/32", "expected": 403, "status": 403, "code": "FORBIDDEN", "message": "Forbidden." },
+        { "label": "cross_church_user_show", "method": "GET", "path": "/api/v1/users/1", "expected": "403/404", "status": 404, "code": "NOT_FOUND", "message": "User not found." },
+        { "label": "stage_create_denied", "method": "POST", "path": "/api/v1/stages", "expected": 403, "status": 403, "code": "FORBIDDEN", "message": "Forbidden." },
+        { "label": "own_stage_update_denied", "method": "PUT", "path": "/api/v1/stages/4", "expected": 403, "status": 403, "code": "FORBIDDEN", "message": "Forbidden." },
+        { "label": "cross_church_stage_update", "method": "PUT", "path": "/api/v1/stages/1", "expected": "403/404", "status": 404, "code": "NOT_FOUND", "message": "Stage not found." },
+        { "label": "cross_church_class_create", "method": "POST", "path": "/api/v1/classes", "expected": "403/404", "status": 404, "code": "NOT_FOUND", "message": "Stage not found." },
+        { "label": "cross_church_class_detail", "method": "GET", "path": "/api/v1/classes/1/detail", "expected": "403/404", "status": 404, "code": "NOT_FOUND", "message": "Class not found." },
+        { "label": "invite_cross_church_ids", "method": "POST", "path": "/api/v1/qr/invites", "expected": 422, "status": 422, "code": "VALIDATION_ERROR", "message": "Validation failed.", "errorFields": ["class_id", "stage_id"] },
+        { "label": "invite_client_purpose_denied", "method": "POST", "path": "/api/v1/qr/invites", "expected": 422, "status": 422, "code": "VALIDATION_ERROR", "message": "Validation failed.", "errorFields": ["purpose"] },
+        { "label": "platform_applications_denied", "method": "GET", "path": "/api/v1/platform/applications", "expected": 403, "status": 403, "code": "FORBIDDEN", "message": "Forbidden. You do not have the required role." }
+      ]
+    },
+    {
+      "actor": "servant",
+      "results": [
+        { "label": "users_manage_denied", "method": "GET", "path": "/api/v1/users", "expected": 403, "status": 403, "code": "FORBIDDEN", "message": "Forbidden. You do not have the required permission." },
+        { "label": "user_create_denied", "method": "POST", "path": "/api/v1/users", "expected": 403, "status": 403, "code": "FORBIDDEN", "message": "Forbidden. You do not have the required permission." },
+        { "label": "stage_create_denied", "method": "POST", "path": "/api/v1/stages", "expected": 403, "status": 403, "code": "FORBIDDEN", "message": "Forbidden. You do not have the required permission." },
+        { "label": "class_create_denied", "method": "POST", "path": "/api/v1/classes", "expected": 403, "status": 403, "code": "FORBIDDEN", "message": "Forbidden. You do not have the required permission." },
+        { "label": "user_show_cross_church_denied", "method": "GET", "path": "/api/v1/users/1", "expected": "403/404", "status": 403, "code": "FORBIDDEN", "message": "Forbidden. You do not have the required permission." },
+        { "label": "servant_admin_invite_type_denied", "method": "POST", "path": "/api/v1/qr/invites", "expected": 422, "status": 422, "code": "VALIDATION_ERROR", "message": "Validation failed.", "errorFields": ["type"] },
+        { "label": "member_invite_cross_church_class", "method": "POST", "path": "/api/v1/qr/invites", "expected": 422, "status": 422, "code": "VALIDATION_ERROR", "message": "Validation failed.", "errorFields": ["class_id"] },
+        { "label": "cross_church_class_detail", "method": "GET", "path": "/api/v1/classes/1/detail", "expected": "403/404", "status": 404, "code": "NOT_FOUND", "message": "Class not found." },
+        { "label": "invalid_qr_token_record", "method": "POST", "path": "/api/v1/attendances/record", "expected": "403/422", "status": 403, "code": "FORBIDDEN", "message": "Forbidden." },
+        { "label": "cross_church_member_attendance", "method": "POST", "path": "/api/v1/attendances/record-by-member-id", "expected": "403/422", "status": 403, "code": "FORBIDDEN", "message": "Forbidden." },
+        { "label": "platform_applications_denied", "method": "GET", "path": "/api/v1/platform/applications", "expected": 403, "status": 403, "code": "FORBIDDEN", "message": "Forbidden. You do not have the required role." }
+      ]
+    },
+    {
+      "actor": "member",
+      "results": [
+        { "label": "users_manage_denied", "method": "GET", "path": "/api/v1/users", "expected": 403, "status": 403, "code": "FORBIDDEN", "message": "Forbidden. You do not have the required permission." },
+        { "label": "user_create_denied", "method": "POST", "path": "/api/v1/users", "expected": 403, "status": 403, "code": "FORBIDDEN", "message": "Forbidden. You do not have the required permission." },
+        { "label": "stage_create_denied", "method": "POST", "path": "/api/v1/stages", "expected": 403, "status": 403, "code": "FORBIDDEN", "message": "Forbidden. You do not have the required permission." },
+        { "label": "attendance_record_denied", "method": "POST", "path": "/api/v1/attendances/record", "expected": 403, "status": 403, "code": "FORBIDDEN", "message": "Forbidden. You do not have the required permission." },
+        { "label": "class_detail_denied", "method": "GET", "path": "/api/v1/classes/3/detail", "expected": 403, "status": 403, "code": "FORBIDDEN", "message": "Forbidden. You do not have the required permission." },
+        { "label": "invite_create_denied", "method": "POST", "path": "/api/v1/qr/invites", "expected": 403, "status": 403, "code": "FORBIDDEN", "message": "Forbidden. You do not have the required permission." },
+        { "label": "platform_approve_denied", "method": "POST", "path": "/api/v1/platform/applications/3/approve", "expected": 403, "status": 403, "code": "FORBIDDEN", "message": "Forbidden. You do not have the required role." },
+        { "label": "user_show_cross_church_denied", "method": "GET", "path": "/api/v1/users/1", "expected": "403/404", "status": 403, "code": "FORBIDDEN", "message": "Forbidden. You do not have the required permission." }
+      ]
+    }
+  ],
+  "unauthenticated_results": [
+    { "label": "auth_me_unauth", "method": "GET", "path": "/api/v1/auth/me", "expected": 401, "status": 401, "code": "UNAUTHORIZED", "message": "Unauthenticated." },
+    { "label": "users_unauth", "method": "GET", "path": "/api/v1/users", "expected": 401, "status": 401, "code": "UNAUTHORIZED", "message": "Unauthenticated." },
+    { "label": "stage_create_unauth", "method": "POST", "path": "/api/v1/stages", "expected": 401, "status": 401, "code": "UNAUTHORIZED", "message": "Unauthenticated." },
+    { "label": "platform_dashboard_unauth", "method": "GET", "path": "/api/v1/platform/dashboard", "expected": 401, "status": 401, "code": "UNAUTHORIZED", "message": "Unauthenticated." },
+    { "label": "attendance_record_unauth", "method": "POST", "path": "/api/v1/attendances/record", "expected": 401, "status": 401, "code": "UNAUTHORIZED", "message": "Unauthenticated." }
+  ],
+  "invite_single_use_replay": [
+    { "label": "used_invite_details", "method": "GET", "path": "/api/v1/invite/{used_token}", "status": 200, "valid": false, "is_used": true, "use_count": 1, "max_uses": 1, "remaining_uses": 0 },
+    { "label": "used_invite_register_replay", "method": "POST", "path": "/api/v1/auth/register", "status": 422, "code": "VALIDATION_ERROR", "message": "Validation failed.", "errorFields": ["token"], "firstError": "This invite has reached its maximum number of uses." }
+  ],
+  "ui_route_guards": [
+    { "actor": "general_secretary", "requested": "/platform", "final_url": "/admin", "screenshot": "screenshots/44-phase13-gs-platform-route-guard.png" },
+    { "actor": "stage_admin", "requested": "/platform", "final_url": "/stage", "screenshot": "screenshots/45-phase13-stageadmin-platform-route-guard.png" },
+    { "actor": "servant", "requested": "/admin/users", "final_url": "/servant", "screenshot": "screenshots/46-phase13-servant-admin-route-guard.png" },
+    { "actor": "member", "requested": "/admin/users", "final_url": "/member", "screenshot": "screenshots/47-phase13-member-admin-route-guard.png" }
+  ],
+  "totals": {
+    "authenticated_role_probes": 50,
+    "identity_probes": 5,
+    "unauthenticated_probes": 5,
+    "invite_replay_probes": 2,
+    "ui_guard_navigations": 4,
+    "unexpected_allow": 0,
+    "unexpected_write": 0
+  },
+  "post_test_database_checks": {
+    "unauthorized_stage_rows_created": 0,
+    "unauthorized_class_rows_created": 0,
+    "unauthorized_user_rows_created": 0,
+    "used_invite_use_count": 1,
+    "used_invite_max_uses": 1
+  }
+}

@@ -1,0 +1,12 @@
+﻿{"authorized_bucket":"profiles","url_bucket":"events"} 
+[2026-12-20 10:17:39] testing.WARNING: Rejected storage mutation for mismatched bucket 
+{"authorized_bucket":"profiles","key":"events/scope-target.png"} 
+[2026-12-20 10:17:39] testing.WARNING: Rejected storage mutation for mismatched bucket 
+{"authorized_bucket":"profiles","key":"events/replace-scope-target.png"} 
+............................................................. 1037 / 1131 ( 91%)
+............................................................. 1098 / 1131 ( 97%)
+.................................                             1131 / 1131 (100%)
+
+Time: 08:03.151, Memory: 118.00 MB
+
+OK (1131 tests, 4669 assertions)

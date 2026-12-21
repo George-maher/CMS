@@ -1,0 +1,69 @@
+﻿=== containers (compose project chproject_prodtest) ===
+prodtest_nginx|Up About a minute (healthy)|chproject_nginx_tls:phase11-prod|127.0.0.1:18080->80/tcp, 127.0.0.1:8443->443/tcp
+prodtest_app|Up 3 minutes (healthy)|chproject_app:phase11-prod|8080/tcp, 9000/tcp
+prodtest_frontend|Up 7 minutes (healthy)|chproject_frontend:phase11-prod|80/tcp
+prodtest_postgres|Up 19 minutes (healthy)|chproject_postgres:phase11-prod|5432/tcp
+=== published ports ===
+prodtest_postgres ports=
+prodtest_app ports=
+prodtest_frontend ports=
+prodtest_nginx ports=80/tcp -> 127.0.0.1:18080, 443/tcp -> 127.0.0.1:8443
+=== networks ===
+backend_net internal=true containers=prodtest_app prodtest_nginx prodtest_postgres 
+frontend_net internal=false containers=prodtest_frontend prodtest_nginx 
+=== restart policy / non-root runtime processes ===
+/prodtest_postgres restart=unless-stopped security_opt=
+/prodtest_app restart=unless-stopped security_opt=no-new-privileges:true;
+/prodtest_frontend restart=unless-stopped security_opt=no-new-privileges:true;
+/prodtest_nginx restart=unless-stopped security_opt=no-new-privileges:true;
+USER     GROUP      PID  PPID COMMAND
+root     root         1     0 supervisord
+root     root        30     1 php-fpm
+root     root        31     1 nginx
+www-data www-data    32     1 php
+www-data www-data    33     1 php
+www-data www-data    34    31 nginx
+www-data www-data    35    31 nginx
+www-data www-data    36    31 nginx
+www-data www-data    37    31 nginx
+www-data www-data    38    31 nginx
+www-data www-data    39    31 nginx
+www-data www-data    40    31 nginx
+www-data www-data    41    31 nginx
+www-data www-data    42    31 nginx
+www-data www-data    43    31 nginx
+www-data www-data    44    31 nginx
+www-data www-data    45    31 nginx
+www-data www-data    46    30 php-fpm
+www-data www-data    47    30 php-fpm
+root     root       171     0 ps
+=== postgres SSL runtime ===
+on|ssl/server.crt|ssl/server.key|TLSv1.2
+total 8
+-rw-r--r--    1 postgres postgres      1164 Dec 19 08:38 server.crt
+-rw-------    1 postgres postgres      1704 Dec 19 08:38 server.key
+church_app|f|f|f|t
+postgres|t|t|t|t
+=== app DB identity via Laravel PDO (verify-full) ===
+{"db_user":"church_app","ssl":true,"version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384"}
+=== app image secret/log hygiene ===
+dotenv_present=no
+public_logs=0
+dev_packages=absent
+storage_files=50
+drwxrwxr-xdrwxrwxr-x-rwxrwxr-xdrwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-xdrwxrwxr-xdrwxrwxr-xdrwxrwxr-xdrwxrwxr-xdrwxrwxr-x-rwxrwxr-x-rwxrwxr-x-rwxrwxr-xdrwxrwxr-x-rwxrwxr-xdrwxrwxr-x-rwxrwxr-xdrwxrwxr-x-rwxrwxr-x
+=== storage volume shared read-only with edge ===
+bind C:\Users\LAP PLUS\.chproject\secrets\p11_tls -> /etc/nginx/ssl rw=false; volume chproject_prodtest_prodtest_storage/var/lib/docker/volumes/chproject_prodtest_prodtest_storage/_data -> /var/www/storage rw=false; 
+=== HTTP redirect edge ===
+HTTP/1.1 301 Moved Permanently
+Location: https://localhost/
+=== HTTPS frontend headers (counts) ===
+root_status=HTTP/1.1 200 OK HSTS_count=1 CSP_count=1 XFO_count=1
+=== HTTPS API 401 headers (counts) ===
+api_status=HTTP/1.1 401 Unauthorized HSTS_count=1 nosniff_count=1 XFO_count=1 CSP_count=1 XFO=X-Frame-Options: DENY
+=== HTTPS healthcheck ===
+
+=== TLS handshake (openssl verify against generated edge cert) ===
+subject=CN=localhost
+issuer=CN=localhost
+Verify return code: 0 (ok)

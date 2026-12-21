@@ -18,7 +18,42 @@ class AuditLogValues implements CastsAttributes
      */
     public function get(Model $model, string $key, mixed $value, array $attributes): ?array
     {
-        return $value;
+        if ($value === null) {
+            return null;
+        }
+
+        if (is_string($value)) {
+            $decoded = json_decode($value, true);
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                return null;
+            }
+
+            return $this->normalizeAuditArray($decoded);
+        }
+
+        return $this->normalizeAuditArray($value);
+    }
+
+    /**
+     * Normalize a decoded audit payload to string-keyed arrays.
+     *
+     * JSON objects decode to associative arrays; list-like payloads are
+     * converted to string keys so the cast contract stays array<string, mixed>.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function normalizeAuditArray(mixed $value): ?array
+    {
+        if (! is_array($value)) {
+            return null;
+        }
+
+        $normalized = [];
+        foreach ($value as $key => $item) {
+            $normalized[(string) $key] = $item;
+        }
+
+        return $normalized;
     }
 
     /**

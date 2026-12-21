@@ -1,0 +1,4 @@
+﻿bridge|bridge|local
+chproject_church_network|bridge|local
+host|host|local
+none|null|local

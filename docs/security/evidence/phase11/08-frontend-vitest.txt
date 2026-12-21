@@ -1,0 +1,20 @@
+
+> church-manager-frontend@1.0.0 test
+> vitest run
+
+
+ RUN  v5.1.0 D:/xampp/htdocs/CHproject/frontend
+
+
+ Test Files  26 passed (26)
+      Tests  219 passed (219)
+   Start at  11:35:27
+   Duration  28.64s (environment 70%, tests 15%, import 10%, setup 3%, transform 1%, worker 1%)
+
+Environment  jsdom was created 26 times · 184.68s total, 70% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vitest.config.ts:14:25). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.

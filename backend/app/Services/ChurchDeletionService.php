@@ -52,6 +52,41 @@ class ChurchDeletionService
     ) {}
 
     /**
+     * Revoke token sessions for every user in a deletion subtree.
+     *
+     * @param  Collection<int|string, mixed>  $userIds
+     */
+    private function revokeAuthSessionsForUsers(Collection $userIds): void
+    {
+        if ($userIds->isEmpty()) {
+            return;
+        }
+
+        $sessionIds = DB::table('auth_sessions')->whereIn('user_id', $userIds)->pluck('id');
+        if ($sessionIds->isEmpty()) {
+            return;
+        }
+
+        $now = now();
+        DB::table('auth_sessions')
+            ->whereIn('id', $sessionIds)
+            ->whereNull('revoked_at')
+            ->update([
+                'revoked_at' => $now,
+                'revoked_reason' => 'church_deleted',
+                'updated_at' => $now,
+            ]);
+        DB::table('auth_refresh_tokens')
+            ->whereIn('auth_session_id', $sessionIds)
+            ->whereNull('revoked_at')
+            ->update([
+                'revoked_at' => $now,
+                'revoked_reason' => 'church_deleted',
+                'updated_at' => $now,
+            ]);
+    }
+
+    /**
      * Build a fault-tolerant deletion summary.
      *
      * Every count is wrapped so a single missing/unexpected table (e.g. a
@@ -170,6 +205,7 @@ class ChurchDeletionService
                     ->whereIn('tokenable_id', $userIds)
                     ->where('tokenable_type', (new User)->getMorphClass())
                     ->delete();
+                $this->revokeAuthSessionsForUsers($userIds);
 
                 User::where('church_id', $church->id)->update(['is_active' => false]);
 
@@ -361,6 +397,7 @@ class ChurchDeletionService
                     ->whereIn('tokenable_id', $userIds)
                     ->where('tokenable_type', (new User)->getMorphClass())
                     ->delete();
+                $this->revokeAuthSessionsForUsers($userIds);
 
                 // --- Event management subtree ---------------------------------
                 // event_registrations.user_id is a RESTRICT FK. Cross-church rows

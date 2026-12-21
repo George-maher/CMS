@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Models\Classe;
 use App\Models\Scopes\ChurchScope;
+use App\Models\Scopes\UserTenantScope;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -75,7 +76,7 @@ class ClassMembershipNormalizer
 
         DB::transaction(function () use ($userId, $before): void {
             if ($before['class_id'] !== null) {
-                User::withoutGlobalScope(ChurchScope::class)
+                User::withoutGlobalScope(UserTenantScope::class)
                     ->whereKey($userId)
                     ->update(['class_id' => null]);
             }

@@ -7,8 +7,10 @@ use Illuminate\Database\Eloquent\Collection;
 
 interface EventServiceInterface
 {
-    /** @param array<string, mixed> $filters */
-    /** @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{data: mixed, meta: array<string, mixed>}
+     */
     public function list(int $perPage, array $filters = [], ?User $actor = null): array;
 
     /** @return array<string, mixed>|null */

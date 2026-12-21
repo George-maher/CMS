@@ -1,0 +1,713 @@
+/var/www/app/Casts/AuditLogValues.php
+/var/www/app/Console/Commands/CleanAuditLogs.php
+/var/www/app/Console/Commands/CleanExpiredInvites.php
+/var/www/app/Console/Commands/CreateStorageBuckets.php
+/var/www/app/Console/Commands/DetachStageAdminClassLinks.php
+/var/www/app/Console/Commands/ResetApplicationData.php
+/var/www/app/Console/Commands/SyncAnalyticsCache.php
+/var/www/app/Console/Commands/TenantAudit.php
+/var/www/app/Console/Commands/TenantVerifySchema.php
+/var/www/app/Console/Commands/VerifyInvitedAccounts.php
+/var/www/app/Contracts/AttendanceContextRepositoryInterface.php
+/var/www/app/Contracts/AttendanceContextServiceInterface.php
+/var/www/app/Contracts/AttendanceRepositoryInterface.php
+/var/www/app/Contracts/AttendanceServiceInterface.php
+/var/www/app/Contracts/AuditServiceInterface.php
+/var/www/app/Contracts/AuthServiceInterface.php
+/var/www/app/Contracts/ChurchApplicationServiceInterface.php
+/var/www/app/Contracts/ClasseRepositoryInterface.php
+/var/www/app/Contracts/ClasseServiceInterface.php
+/var/www/app/Contracts/DailySpiritualRecordServiceInterface.php
+/var/www/app/Contracts/EmailServiceInterface.php
+/var/www/app/Contracts/EmailVerificationServiceInterface.php
+/var/www/app/Contracts/EventAccommodationServiceInterface.php
+/var/www/app/Contracts/EventLifecycleServiceInterface.php
+/var/www/app/Contracts/EventPaymentServiceInterface.php
+/var/www/app/Contracts/EventRegistrationRepositoryInterface.php
+/var/www/app/Contracts/EventRegistrationServiceInterface.php
+/var/www/app/Contracts/EventReportServiceInterface.php
+/var/www/app/Contracts/EventRepositoryInterface.php
+/var/www/app/Contracts/EventReservationServiceInterface.php
+/var/www/app/Contracts/EventScheduleServiceInterface.php
+/var/www/app/Contracts/EventServiceInterface.php
+/var/www/app/Contracts/FeedbackRepositoryInterface.php
+/var/www/app/Contracts/FeedbackServiceInterface.php
+/var/www/app/Contracts/FileUploadServiceInterface.php
+/var/www/app/Contracts/LeaderboardServiceInterface.php
+/var/www/app/Contracts/MailConfigurationValidatorInterface.php
+/var/www/app/Contracts/MemberProfileServiceInterface.php
+/var/www/app/Contracts/MembershipRequestRepositoryInterface.php
+/var/www/app/Contracts/MembershipRequestServiceInterface.php
+/var/www/app/Contracts/NotificationServiceInterface.php
+/var/www/app/Contracts/PasswordResetRequestServiceInterface.php
+/var/www/app/Contracts/PointRepositoryInterface.php
+/var/www/app/Contracts/PointServiceInterface.php
+/var/www/app/Contracts/ProfileUpdateRequestServiceInterface.php
+/var/www/app/Contracts/QRInviteRepositoryInterface.php
+/var/www/app/Contracts/QRInviteServiceInterface.php
+/var/www/app/Contracts/ScopeResolverInterface.php
+/var/www/app/Contracts/StageRepositoryInterface.php
+/var/www/app/Contracts/StageServiceInterface.php
+/var/www/app/Contracts/StorageServiceInterface.php
+/var/www/app/Contracts/UserProvisioningServiceInterface.php
+/var/www/app/Contracts/UserRepositoryInterface.php
+/var/www/app/Contracts/UserServiceInterface.php
+/var/www/app/Contracts/VerseRepositoryInterface.php
+/var/www/app/Contracts/VerseServiceInterface.php
+/var/www/app/DTOs/AttendanceDTO.php
+/var/www/app/DTOs/InviteDTO.php
+/var/www/app/DTOs/UserDTO.php
+/var/www/app/Enums/EmailVerificationOutcome.php
+/var/www/app/Enums/EventAttendanceStatus.php
+/var/www/app/Enums/EventPaymentMethod.php
+/var/www/app/Enums/EventPaymentStatus.php
+/var/www/app/Enums/EventStatus.php
+/var/www/app/Enums/EventType.php
+/var/www/app/Enums/FeedbackCategory.php
+/var/www/app/Enums/LoginFailureCode.php
+/var/www/app/Enums/PasswordResetRequestStatus.php
+/var/www/app/Enums/PermissionKey.php
+/var/www/app/Enums/PointType.php
+/var/www/app/Enums/ProfileUpdateRequestStatus.php
+/var/www/app/Enums/ProvisioningChannel.php
+/var/www/app/Enums/QRInvitePurpose.php
+/var/www/app/Enums/QRInviteType.php
+/var/www/app/Enums/RegistrationStatus.php
+/var/www/app/Enums/RoleChangeReason.php
+/var/www/app/Enums/ServantAssignmentScope.php
+/var/www/app/Enums/UserRole.php
+/var/www/app/Enums/UserScope.php
+/var/www/app/Events/AttendanceRecorded.php
+/var/www/app/Exceptions/ChurchDeletionException.php
+/var/www/app/Exceptions/InsecureMailConfigurationException.php
+/var/www/app/Exceptions/LoginFailedException.php
+/var/www/app/Exceptions/RoleChangeDeniedException.php
+/var/www/app/Helpers/DateHelper.php
+/var/www/app/Helpers/GeneralHelper.php
+/var/www/app/Helpers/QrHelper.php
+/var/www/app/Http/Controllers/Api/AttendanceContextController.php
+/var/www/app/Http/Controllers/Api/AttendanceController.php
+/var/www/app/Http/Controllers/Api/AuthController.php
+/var/www/app/Http/Controllers/Api/ChurchApplicationController.php
+/var/www/app/Http/Controllers/Api/ChurchDeletionController.php
+/var/www/app/Http/Controllers/Api/ClasseController.php
+/var/www/app/Http/Controllers/Api/DailySpiritualRecordController.php
+/var/www/app/Http/Controllers/Api/DailyVerseController.php
+/var/www/app/Http/Controllers/Api/DashboardController.php
+/var/www/app/Http/Controllers/Api/EventAccommodationController.php
+/var/www/app/Http/Controllers/Api/EventAnalyticsController.php
+/var/www/app/Http/Controllers/Api/EventBusController.php
+/var/www/app/Http/Controllers/Api/EventController.php
+/var/www/app/Http/Controllers/Api/EventDashboardController.php
+/var/www/app/Http/Controllers/Api/EventPaymentController.php
+/var/www/app/Http/Controllers/Api/EventRegistrationController.php
+/var/www/app/Http/Controllers/Api/EventReservationController.php
+/var/www/app/Http/Controllers/Api/EventScheduleController.php
+/var/www/app/Http/Controllers/Api/FeedbackController.php
+/var/www/app/Http/Controllers/Api/LeaderboardController.php
+/var/www/app/Http/Controllers/Api/MediaController.php
+/var/www/app/Http/Controllers/Api/MemberProfileController.php
+/var/www/app/Http/Controllers/Api/MembershipRequestController.php
+/var/www/app/Http/Controllers/Api/NotificationController.php
+/var/www/app/Http/Controllers/Api/PasswordResetRequestController.php
+/var/www/app/Http/Controllers/Api/PendingDashboardController.php
+/var/www/app/Http/Controllers/Api/PlatformController.php
+/var/www/app/Http/Controllers/Api/PointController.php
+/var/www/app/Http/Controllers/Api/ProfileUpdateRequestController.php
+/var/www/app/Http/Controllers/Api/QRInviteController.php
+/var/www/app/Http/Controllers/Api/StageController.php
+/var/www/app/Http/Controllers/Api/StorageController.php
+/var/www/app/Http/Controllers/Api/StructureController.php
+/var/www/app/Http/Controllers/Api/UserController.php
+/var/www/app/Http/Controllers/Controller.php
+/var/www/app/Http/Middleware/AssignRequestId.php
+/var/www/app/Http/Middleware/DenyGeneralSecretary.php
+/var/www/app/Http/Middleware/EnsureApproval.php
+/var/www/app/Http/Middleware/EnsureEventScope.php
+/var/www/app/Http/Middleware/ForceJsonResponse.php
+/var/www/app/Http/Middleware/PermissionMiddleware.php
+/var/www/app/Http/Middleware/RoleMiddleware.php
+/var/www/app/Http/Middleware/SecurityHeaders.php
+/var/www/app/Http/Middleware/SetLocale.php
+/var/www/app/Http/Middleware/TrackActivity.php
+/var/www/app/Http/Requests/AddBonusPointsRequest.php
+/var/www/app/Http/Requests/ApprovePasswordResetRequest.php
+/var/www/app/Http/Requests/ApproveProfileUpdateRequest.php
+/var/www/app/Http/Requests/ApproveReservationRequest.php
+/var/www/app/Http/Requests/AssignBusRequest.php
+/var/www/app/Http/Requests/AssignSecretaryRequest.php
+/var/www/app/Http/Requests/AssignUserRequest.php
+/var/www/app/Http/Requests/BulkCreateClassesRequest.php
+/var/www/app/Http/Requests/BulkCreateStagesRequest.php
+/var/www/app/Http/Requests/ChurchApplicationRequest.php
+/var/www/app/Http/Requests/CreateQRInviteRequest.php
+/var/www/app/Http/Requests/CreateUserRequest.php
+/var/www/app/Http/Requests/DeleteChurchRequest.php
+/var/www/app/Http/Requests/EventCheckInRequest.php
+/var/www/app/Http/Requests/EventRequest.php
+/var/www/app/Http/Requests/EventReservationRequest.php
+/var/www/app/Http/Requests/FeedbackRequest.php
+/var/www/app/Http/Requests/LoginRequest.php
+/var/www/app/Http/Requests/MembershipRequestReviewRequest.php
+/var/www/app/Http/Requests/MembershipRequestSubmitRequest.php
+/var/www/app/Http/Requests/MoveServantRequest.php
+/var/www/app/Http/Requests/RecordAttendanceRequest.php
+/var/www/app/Http/Requests/RecordEventPaymentRequest.php
+/var/www/app/Http/Requests/RegisterRequest.php
+/var/www/app/Http/Requests/RejectPasswordResetRequest.php
+/var/www/app/Http/Requests/RejectProfileUpdateRequest.php
+/var/www/app/Http/Requests/RejectReservationRequest.php
+/var/www/app/Http/Requests/ReplaceFileRequest.php
+/var/www/app/Http/Requests/ResetPasswordByAdminRequest.php
+/var/www/app/Http/Requests/RoleRequest.php
+/var/www/app/Http/Requests/StoreAttendanceContextRequest.php
+/var/www/app/Http/Requests/StoreClasseRequest.php
+/var/www/app/Http/Requests/StoreDailySpiritualRecordRequest.php
+/var/www/app/Http/Requests/StoreEventBusRequest.php
+/var/www/app/Http/Requests/StoreEventRegistrationRequest.php
+/var/www/app/Http/Requests/StoreEventSessionRequest.php
+/var/www/app/Http/Requests/StoreEventSpeakerRequest.php
+/var/www/app/Http/Requests/StoreProfileUpdateRequest.php
+/var/www/app/Http/Requests/StoreStageRequest.php
+/var/www/app/Http/Requests/StoreVerseRequest.php
+/var/www/app/Http/Requests/SubmitPasswordResetRequest.php
+/var/www/app/Http/Requests/SubmitReservationRequest.php
+/var/www/app/Http/Requests/UpdateClasseRequest.php
+/var/www/app/Http/Requests/UpdateEventRegistrationRequest.php
+/var/www/app/Http/Requests/UpdateOwnProfileRequest.php
+/var/www/app/Http/Requests/UpdateStageRequest.php
+/var/www/app/Http/Requests/UpdateUserRequest.php
+/var/www/app/Http/Requests/UpdateVerseRequest.php
+/var/www/app/Http/Requests/UploadRequest.php
+/var/www/app/Http/Resources/ActiveVerseResource.php
+/var/www/app/Http/Resources/AttendanceContextResource.php
+/var/www/app/Http/Resources/AttendanceResource.php
+/var/www/app/Http/Resources/ChurchApplicationResource.php
+/var/www/app/Http/Resources/ChurchResource.php
+/var/www/app/Http/Resources/ClasseDetailResource.php
+/var/www/app/Http/Resources/ClasseResource.php
+/var/www/app/Http/Resources/DailySpiritualRecordResource.php
+/var/www/app/Http/Resources/DailyVerseResource.php
+/var/www/app/Http/Resources/EventBusResource.php
+/var/www/app/Http/Resources/EventPaymentResource.php
+/var/www/app/Http/Resources/EventRegistrationResource.php
+/var/www/app/Http/Resources/EventResource.php
+/var/www/app/Http/Resources/EventRoomCellResource.php
+/var/www/app/Http/Resources/EventRoomResource.php
+/var/www/app/Http/Resources/EventSessionResource.php
+/var/www/app/Http/Resources/EventSpeakerResource.php
+/var/www/app/Http/Resources/FeedbackResource.php
+/var/www/app/Http/Resources/MembershipRequestResource.php
+/var/www/app/Http/Resources/NotificationResource.php
+/var/www/app/Http/Resources/PasswordResetRequestResource.php
+/var/www/app/Http/Resources/PointResource.php
+/var/www/app/Http/Resources/ProfileUpdateRequestResource.php
+/var/www/app/Http/Resources/QRInviteResource.php
+/var/www/app/Http/Resources/StageDetailResource.php
+/var/www/app/Http/Resources/StageResource.php
+/var/www/app/Http/Resources/UserResource.php
+/var/www/app/Jobs/SendEmailJob.php
+/var/www/app/Listeners/InvalidateAttendanceCache.php
+/var/www/app/Mail/ApprovalRequestMail.php
+/var/www/app/Mail/SystemMail.php
+/var/www/app/Models/AssistantAssignment.php
+/var/www/app/Models/Attendance.php
+/var/www/app/Models/AttendanceContext.php
+/var/www/app/Models/AuditLog.php
+/var/www/app/Models/Church.php
+/var/www/app/Models/ChurchApplication.php
+/var/www/app/Models/Classe.php
+/var/www/app/Models/DailySpiritualRecord.php
+/var/www/app/Models/DailyVerse.php
+/var/www/app/Models/Event.php
+/var/www/app/Models/EventAccommodation.php
+/var/www/app/Models/EventBus.php
+/var/www/app/Models/EventBusSheet.php
+/var/www/app/Models/EventPayment.php
+/var/www/app/Models/EventReaction.php
+/var/www/app/Models/EventRegistration.php
+/var/www/app/Models/EventRoom.php
+/var/www/app/Models/EventRoomCell.php
+/var/www/app/Models/EventSession.php
+/var/www/app/Models/EventSpeaker.php
+/var/www/app/Models/EventTarget.php
+/var/www/app/Models/EventView.php
+/var/www/app/Models/Feedback.php
+/var/www/app/Models/FeedbackReply.php
+/var/www/app/Models/MembershipRequest.php
+/var/www/app/Models/Notification.php
+/var/www/app/Models/PasswordResetRequest.php
+/var/www/app/Models/Permission.php
+/var/www/app/Models/Point.php
+/var/www/app/Models/ProfileUpdateRequest.php
+/var/www/app/Models/QRInvite.php
+/var/www/app/Models/Scopes/ChurchScope.php
+/var/www/app/Models/Scopes/UserTenantScope.php
+/var/www/app/Models/Stage.php
+/var/www/app/Models/User.php
+/var/www/app/Modules/User/Controllers/UserController.php
+/var/www/app/Modules/User/DTOs/UserDTO.php
+/var/www/app/Modules/User/Policies/UserPolicy.php
+/var/www/app/Modules/User/Repositories/UserRepository.php
+/var/www/app/Modules/User/Requests/CreateUserRequest.php
+/var/www/app/Modules/User/Requests/RoleRequest.php
+/var/www/app/Modules/User/Requests/UpdateUserRequest.php
+/var/www/app/Modules/User/Services/UserService.php
+/var/www/app/Notifications/ApplicationApprovedNotification.php
+/var/www/app/Notifications/ApplicationRejectedNotification.php
+/var/www/app/Notifications/NewChurchApplicationNotification.php
+/var/www/app/Notifications/PasswordChangedNotification.php
+/var/www/app/Notifications/PasswordResetRequestApprovedNotification.php
+/var/www/app/Notifications/PasswordResetRequestRejectedNotification.php
+/var/www/app/Notifications/PasswordResetRequestSubmittedNotification.php
+/var/www/app/Notifications/ResetPasswordNotification.php
+/var/www/app/Notifications/VerifyEmailNotification.php
+/var/www/app/Observers/ChurchApplicationObserver.php
+/var/www/app/Observers/EventObserver.php
+/var/www/app/Observers/MembershipRequestObserver.php
+/var/www/app/Observers/UserObserver.php
+/var/www/app/Policies/AttendanceContextPolicy.php
+/var/www/app/Policies/AttendancePolicy.php
+/var/www/app/Policies/ChurchDeletionPolicy.php
+/var/www/app/Policies/ClassePolicy.php
+/var/www/app/Policies/DailySpiritualRecordPolicy.php
+/var/www/app/Policies/DailyVersePolicy.php
+/var/www/app/Policies/EventPolicy.php
+/var/www/app/Policies/FeedbackPolicy.php
+/var/www/app/Policies/PasswordResetRequestPolicy.php
+/var/www/app/Policies/ProfileUpdateRequestPolicy.php
+/var/www/app/Policies/QRInvitePolicy.php
+/var/www/app/Policies/StagePolicy.php
+/var/www/app/Providers/AppServiceProvider.php
+/var/www/app/Repositories/AttendanceContextRepository.php
+/var/www/app/Repositories/AttendanceRepository.php
+/var/www/app/Repositories/ClasseRepository.php
+/var/www/app/Repositories/EventRegistrationRepository.php
+/var/www/app/Repositories/EventRepository.php
+/var/www/app/Repositories/FeedbackRepository.php
+/var/www/app/Repositories/MembershipRequestRepository.php
+/var/www/app/Repositories/PointRepository.php
+/var/www/app/Repositories/QRInviteRepository.php
+/var/www/app/Repositories/StageRepository.php
+/var/www/app/Repositories/VerseRepository.php
+/var/www/app/Rules/HtmlSanitize.php
+/var/www/app/Rules/NotPlaceholder.php
+/var/www/app/Rules/PhoneRule.php
+/var/www/app/Services/AttendanceContextService.php
+/var/www/app/Services/AttendanceService.php
+/var/www/app/Services/AuditService.php
+/var/www/app/Services/AuthService.php
+/var/www/app/Services/CacheService.php
+/var/www/app/Services/ChurchApplicationService.php
+/var/www/app/Services/ChurchDeletionService.php
+/var/www/app/Services/ClassMembershipNormalizer.php
+/var/www/app/Services/ClasseService.php
+/var/www/app/Services/DailySpiritualRecordService.php
+/var/www/app/Services/EmailService.php
+/var/www/app/Services/EmailVerificationService.php
+/var/www/app/Services/EventAccommodationService.php
+/var/www/app/Services/EventAuthorizationService.php
+/var/www/app/Services/EventLifecycleService.php
+/var/www/app/Services/EventPaymentService.php
+/var/www/app/Services/EventRegistrationService.php
+/var/www/app/Services/EventReportService.php
+/var/www/app/Services/EventReservationService.php
+/var/www/app/Services/EventScheduleService.php
+/var/www/app/Services/EventService.php
+/var/www/app/Services/FeedbackScopeService.php
+/var/www/app/Services/FeedbackService.php
+/var/www/app/Services/FileUploadService.php
+/var/www/app/Services/LeaderboardService.php
+/var/www/app/Services/LocalStorageService.php
+/var/www/app/Services/MailConfigurationValidator.php
+/var/www/app/Services/MemberProfileService.php
+/var/www/app/Services/MembershipRequestService.php
+/var/www/app/Services/NotificationService.php
+/var/www/app/Services/PasswordResetRequestService.php
+/var/www/app/Services/PointService.php
+/var/www/app/Services/ProfileUpdateRequestService.php
+/var/www/app/Services/QRInviteService.php
+/var/www/app/Services/RoleAssignmentService.php
+/var/www/app/Services/ScopeResolver.php
+/var/www/app/Services/StageService.php
+/var/www/app/Services/StorageService.php
+/var/www/app/Services/SupabaseStorageService.php
+/var/www/app/Services/TenantConsistencyService.php
+/var/www/app/Services/UserProvisioningService.php
+/var/www/app/Services/UserService.php
+/var/www/app/Services/VerseService.php
+/var/www/app/Support/EnumColumnConstraints.php
+/var/www/app/Support/PlainText.php
+/var/www/app/Traits/ApiResponseTrait.php
+/var/www/app/Traits/AuditableTrait.php
+/var/www/app/Traits/BelongsToChurch.php
+/var/www/app/Traits/DerivesChurchFromParent.php
+/var/www/app/Traits/HasPermissions.php
+ ------ ----------------------------------------------------------------------- 
+  Line   Casts/AuditLogValues.php                                               
+ ------ ----------------------------------------------------------------------- 
+  24     Method App\Casts\AuditLogValues::get() should return array<string, mi  
+         xed>|null but returns mixed.                                           
+         🪪  return.type                                                        
+ ------ ----------------------------------------------------------------------- 
+
+ ------ ----------------------------------------------------------------------- 
+  Line   Http/Controllers/Api/UserController.php                                
+ ------ ----------------------------------------------------------------------- 
+  24     Call to an undefined static method                                     
+         App\Models\User::BelongsToChurch().                                    
+         🪪  staticMethod.notFound                                              
+  26     Cannot call method isPlatformAdmin() on App\Models\User|null.          
+         🪪  method.nonObject                                                   
+  28     Cannot call method isAdminOrAssistantAdmin() on App\Models\User|null.  
+         🪪  method.nonObject                                                   
+  30     Cannot access property $church_id on App\Models\User|null.             
+         🪪  property.nonObject                                                 
+  30     Cannot call method where() on mixed.                                   
+         🪪  method.nonObject                                                   
+  31     Cannot call method isStageAdmin() on App\Models\User|null.             
+         🪪  method.nonObject                                                   
+  31     Cannot call method isStageSecretary() on App\Models\User|null.         
+         🪪  method.nonObject                                                   
+  33     Cannot access property $stage_id on App\Models\User|null.              
+         🪪  property.nonObject                                                 
+  33     Cannot call method where() on mixed.                                   
+         🪪  method.nonObject                                                   
+  34     Cannot call method isMember() on App\Models\User|null.                 
+         🪪  method.nonObject                                                   
+  36     Cannot access property $id on App\Models\User|null.                    
+         🪪  property.nonObject                                                 
+  36     Cannot call method where() on mixed.                                   
+         🪪  method.nonObject                                                   
+  39     Cannot call method get() on mixed.                                     
+         🪪  method.nonObject                                                   
+  47     Method App\Http\Controllers\Api\UserController::show() has parameter   
+         $id with no type specified.                                            
+         🪪  missingType.parameter                                              
+  55     Access to an undefined property                                        
+         App\Models\User|Illuminate\Database\Eloquent\Collection<int, App\Mode  
+         ls\User>::$id.                                                         
+         🪪  property.notFound                                                  
+         💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-und  
+         efined-property                                                        
+  55     Cannot access property $id on App\Models\User|null.                    
+         🪪  property.nonObject                                                 
+  55     Cannot call method isAdminOrAssistantAdmin() on App\Models\User|null.  
+         🪪  method.nonObject                                                   
+  55     Cannot call method isPlatformAdmin() on App\Models\User|null.          
+         🪪  method.nonObject                                                   
+  87     Cannot access offset 'church_id' on mixed.                             
+         🪪  offsetAccess.nonOffsetAccessible                                   
+  87     Cannot access property $church_id on App\Models\User|null.             
+         🪪  property.nonObject                                                 
+  88     Cannot access offset 'stage_id' on mixed.                              
+         🪪  offsetAccess.nonOffsetAccessible                                   
+  89     Cannot access offset 'class_id' on mixed.                              
+         🪪  offsetAccess.nonOffsetAccessible                                   
+  95     Cannot access offset 'role' on mixed.                                  
+         🪪  offsetAccess.nonOffsetAccessible                                   
+  95     Cannot call method isAdmin() on App\Models\User|null.                  
+         🪪  method.nonObject                                                   
+  100    Parameter #1 $attributes of static method                              
+         Illuminate\Database\Eloquent\Builder<App\Models\User>::create() expec  
+         ts array<string, mixed>, mixed given.                                  
+         🪪  argument.type                                                      
+  108    Method App\Http\Controllers\Api\UserController::destroy() has          
+         parameter $id with no type specified.                                  
+         🪪  missingType.parameter                                              
+  115    Cannot call method isPlatformAdmin() on App\Models\User|null.          
+         🪪  method.nonObject                                                   
+  119    Call to an undefined method                                            
+         App\Models\User|Illuminate\Database\Eloquent\Collection<int, App\Mode  
+         ls\User>::delete().                                                    
+         🪪  method.notFound                                                    
+  127    Method App\Http\Controllers\Api\UserController::promote() has          
+         parameter $id with no type specified.                                  
+         🪪  missingType.parameter                                              
+  132    Cannot call method isPlatformAdmin() on App\Models\User|null.          
+         🪪  method.nonObject                                                   
+  141    Call to an undefined method                                            
+         App\Http\Controllers\Api\UserController::failure().                    
+         🪪  method.notFound                                                    
+  141    Method App\Http\Controllers\Api\UserController::promote() should       
+         return Illuminate\Http\JsonResponse but returns mixed.                 
+         🪪  return.type                                                        
+  144    Access to an undefined property                                        
+         App\Models\User|Illuminate\Database\Eloquent\Collection<int, App\Mode  
+         ls\User>::$role.                                                       
+         🪪  property.notFound                                                  
+         💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-und  
+         efined-property                                                        
+  144    Parameter #1 $value of static method App\Enums\UserRole::from()        
+         expects int|string, mixed given.                                       
+         🪪  argument.type                                                      
+  145    Call to an undefined method                                            
+         App\Models\User|Illuminate\Database\Eloquent\Collection<int, App\Mode  
+         ls\User>::save().                                                      
+         🪪  method.notFound                                                    
+  153    Method App\Http\Controllers\Api\UserController::demote() has           
+         parameter $id with no type specified.                                  
+         🪪  missingType.parameter                                              
+  157    Cannot call method isPlatformAdmin() on App\Models\User|null.          
+         🪪  method.nonObject                                                   
+  162    Access to an undefined property                                        
+         App\Models\User|Illuminate\Database\Eloquent\Collection<int, App\Mode  
+         ls\User>::$role.                                                       
+         🪪  property.notFound                                                  
+         💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-und  
+         efined-property                                                        
+  163    Call to an undefined method                                            
+         App\Models\User|Illuminate\Database\Eloquent\Collection<int, App\Mode  
+         ls\User>::save().                                                      
+         🪪  method.notFound                                                    
+  176    Cannot call method isServant() on App\Models\User|null.                
+         🪪  method.nonObject                                                   
+  177    Relation 'class' is not found in App\Models\User model.                
+         🪪  larastan.relationExistence                                         
+  178    Cannot access property $stage_id on App\Models\User|null.              
+         🪪  property.nonObject                                                 
+  179    Cannot access property $class_id on App\Models\User|null.              
+         🪪  property.nonObject                                                 
+  182    Cannot call method isAdminOrAssistantAdmin() on App\Models\User|null.  
+         🪪  method.nonObject                                                   
+  183    Cannot access property $stage_id on App\Models\User|null.              
+         🪪  property.nonObject                                                 
+  202    Call to an undefined method Illuminate\Database\Eloquent\Builder<App\  
+         Models\User>::BelongsToChurch().                                       
+         🪪  method.notFound                                                    
+  203    Cannot call method isAdminOrAssistantAdmin() on App\Models\User|null.  
+         🪪  method.nonObject                                                   
+  203    Cannot call method when() on mixed.                                    
+         🪪  method.nonObject                                                   
+  205    Cannot access property $stage_id on App\Models\User|null.              
+         🪪  property.nonObject                                                 
+  205    Cannot call method where() on mixed.                                   
+         🪪  method.nonObject                                                   
+  207    Cannot call method isServant() on App\Models\User|null.                
+         🪪  method.nonObject                                                   
+  207    Cannot call method when() on mixed.                                    
+         🪪  method.nonObject                                                   
+  209    Cannot call method whereHas() on mixed.                                
+         🪪  method.nonObject                                                   
+  210    Cannot access property $stage_id on App\Models\User|null.              
+         🪪  property.nonObject                                                 
+  210    Cannot call method where() on mixed.                                   
+         🪪  method.nonObject                                                   
+  211    Cannot access property $class_id on App\Models\User|null.              
+         🪪  property.nonObject                                                 
+  211    Cannot call method where() on mixed.                                   
+         🪪  method.nonObject                                                   
+  214    Cannot call method get() on mixed.                                     
+         🪪  method.nonObject                                                   
+  217    Cannot call method map() on mixed.                                     
+         🪪  method.nonObject                                                   
+  218    Cannot access property $class_id on App\Models\User|null.              
+         🪪  property.nonObject                                                 
+  218    Cannot access property $class_id on mixed.                             
+         🪪  property.nonObject                                                 
+  218    Cannot call method isServant() on App\Models\User|null.                
+         🪪  method.nonObject                                                   
+  220    Cannot call method setAttribute() on mixed.                            
+         🪪  method.nonObject                                                   
+  221    Cannot call method setAttribute() on mixed.                            
+         🪪  method.nonObject                                                   
+  233    Method App\Http\Controllers\Api\UserController::members() has          
+         parameter $servantId with no type specified.                           
+         🪪  missingType.parameter                                              
+  240    Cannot call method isServant() on App\Models\User|null.                
+         🪪  method.nonObject                                                   
+  242    Relation 'class' is not found in App\Models\User model.                
+         🪪  larastan.relationExistence                                         
+  243    Cannot access property $stage_id on App\Models\User|null.              
+         🪪  property.nonObject                                                 
+  244    Cannot access property $class_id on App\Models\User|null.              
+         🪪  property.nonObject                                                 
+  246    Cannot call method isAdminOrAssistantAdmin() on App\Models\User|null.  
+         🪪  method.nonObject                                                   
+  248    Cannot access property $church_id on App\Models\User|null.             
+         🪪  property.nonObject                                                 
+  249    Cannot access property $church_id on App\Models\User|null.             
+         🪪  property.nonObject                                                 
+  251    Cannot access property $stage_id on App\Models\User|null.              
+         🪪  property.nonObject                                                 
+  252    Cannot access property $stage_id on App\Models\User|null.              
+         🪪  property.nonObject                                                 
+  254    Cannot call method isStageAdmin() on App\Models\User|null.             
+         🪪  method.nonObject                                                   
+  254    Cannot call method isStageSecretary() on App\Models\User|null.         
+         🪪  method.nonObject                                                   
+  256    Cannot access property $stage_id on App\Models\User|null.              
+         🪪  property.nonObject                                                 
+  265    Access to an undefined property                                        
+         App\Models\User|Illuminate\Database\Eloquent\Collection<int, App\Mode  
+         ls\User>::$id.                                                         
+         🪪  property.notFound                                                  
+         💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-und  
+         efined-property                                                        
+  265    Cannot access property $id on App\Models\User|null.                    
+         🪪  property.nonObject                                                 
+  265    Cannot call method isAdminOrAssistantAdmin() on App\Models\User|null.  
+         🪪  method.nonObject                                                   
+  265    Cannot call method isPlatformAdmin() on App\Models\User|null.          
+         🪪  method.nonObject                                                   
+  278    Method App\Http\Controllers\Api\UserController::userDetail() has       
+         parameter $id with no type specified.                                  
+         🪪  missingType.parameter                                              
+  286    Access to an undefined property                                        
+         App\Models\User|Illuminate\Database\Eloquent\Collection<int, App\Mode  
+         ls\User>::$id.                                                         
+         🪪  property.notFound                                                  
+         💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-und  
+         efined-property                                                        
+  286    Cannot access property $id on App\Models\User|null.                    
+         🪪  property.nonObject                                                 
+  286    Cannot call method isAdminOrAssistantAdmin() on App\Models\User|null.  
+         🪪  method.nonObject                                                   
+  286    Cannot call method isPlatformAdmin() on App\Models\User|null.          
+         🪪  method.nonObject                                                   
+  296    Method                                                                 
+         App\Http\Controllers\Api\UserController::regenerateAttendanceToken()   
+         has parameter $id with no type specified.                              
+         🪪  missingType.parameter                                              
+  303    Access to an undefined property                                        
+         App\Models\User|Illuminate\Database\Eloquent\Collection<int, App\Mode  
+         ls\User>::$id.                                                         
+         🪪  property.notFound                                                  
+         💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-und  
+         efined-property                                                        
+  303    Cannot access property $id on App\Models\User|null.                    
+         🪪  property.nonObject                                                 
+  303    Cannot call method isPlatformAdmin() on App\Models\User|null.          
+         🪪  method.nonObject                                                   
+  307    Access to an undefined property                                        
+         App\Models\User|Illuminate\Database\Eloquent\Collection<int, App\Mode  
+         ls\User>::$attendance_qr_token.                                        
+         🪪  property.notFound                                                  
+         💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-und  
+         efined-property                                                        
+  308    Call to an undefined method                                            
+         App\Models\User|Illuminate\Database\Eloquent\Collection<int, App\Mode  
+         ls\User>::save().                                                      
+         🪪  method.notFound                                                    
+  322    Cannot access property $attendance_qr_token on App\Models\User|null.   
+         🪪  property.nonObject                                                 
+  323    Cannot call method save() on App\Models\User|null.                     
+         🪪  method.nonObject                                                   
+ ------ ----------------------------------------------------------------------- 
+
+ ------ --------------------------------------------------------------------- 
+  Line   Models/AssistantAssignment.php                                       
+ ------ --------------------------------------------------------------------- 
+  69     Method App\Models\AssistantAssignment::principal() return type with  
+         generic class Illuminate\Database\Eloquent\Relations\BelongsTo does  
+         not specify its types: TRelatedModel, TDeclaringModel                
+         🪪  missingType.generics                                             
+  77     Method App\Models\AssistantAssignment::assistant() return type with  
+         generic class Illuminate\Database\Eloquent\Relations\BelongsTo does  
+         not specify its types: TRelatedModel, TDeclaringModel                
+         🪪  missingType.generics                                             
+  82     Method App\Models\AssistantAssignment::stage() return type with      
+         generic class Illuminate\Database\Eloquent\Relations\BelongsTo does  
+         not specify its types: TRelatedModel, TDeclaringModel                
+         🪪  missingType.generics                                             
+  87     Method App\Models\AssistantAssignment::church() return type with     
+         generic class Illuminate\Database\Eloquent\Relations\BelongsTo does  
+         not specify its types: TRelatedModel, TDeclaringModel                
+         🪪  missingType.generics                                             
+ ------ --------------------------------------------------------------------- 
+
+ ------ ----------------------------------------------------------------------- 
+  Line   Models/Permission.php                                                  
+ ------ ----------------------------------------------------------------------- 
+  145    Parameter #1 $array of function array_intersect expects an array of    
+         values castable to string, array given.                                
+         🪪  argument.type                                                      
+  153    Access to an undefined property                                        
+         Illuminate\Database\Eloquent\Model::$role.                             
+         🪪  property.notFound                                                  
+         💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-und  
+         efined-property                                                        
+  153    Cannot access property $value on mixed.                                
+         🪪  property.nonObject                                                 
+  153    Parameter #1 $roleName of static method                                
+         App\Models\Permission::permissionsForRole() expects string, mixed      
+         given.                                                                 
+         🪪  argument.type                                                      
+  155    Method App\Models\Permission::permissionsForAssistant() should return  
+         array<int, string> but returns list.                                   
+         🪪  return.type                                                        
+  155    Parameter #1 $array of function array_intersect expects an array of    
+         values castable to string, list given.                                 
+         🪪  argument.type                                                      
+ ------ ----------------------------------------------------------------------- 
+
+ ------ ----------------------------------------------------------------------- 
+  Line   Models/User.php                                                        
+ ------ ----------------------------------------------------------------------- 
+  172    Method App\Models\User::classes() has invalid return type              
+         App\Models\Pivot.                                                      
+         🪪  class.notFound                                                     
+  172    Type App\Models\Pivot in generic type                                  
+         Illuminate\Database\Eloquent\Relations\BelongsToMany<App\Models\Class  
+         e, $this(App\Models\User), App\Models\Pivot, string> in PHPDoc tag @r  
+         eturn is not subtype of template type TPivotModel of                   
+         Illuminate\Database\Eloquent\Relations\Pivot =                         
+         Illuminate\Database\Eloquent\Relations\Pivot of class                  
+         Illuminate\Database\Eloquent\Relations\BelongsToMany.                  
+         🪪  generics.notSubtype                                                
+  174    Method App\Models\User::classes() should return                        
+         Illuminate\Database\Eloquent\Relations\BelongsToMany<App\Models\Class  
+         e, $this(App\Models\User), App\Models\Pivot, 'pivot'> but returns Ill  
+         uminate\Database\Eloquent\Relations\BelongsToMany<App\Models\Classe,   
+         $this(App\Models\User), Illuminate\Database\Eloquent\Relations\Pivot,  
+         'pivot'>.                                                              
+         🪪  return.type                                                        
+  443    Method App\Models\User::assistantAssignments() return type with        
+         generic class Illuminate\Database\Eloquent\Relations\HasMany does not  
+         specify its types: TRelatedModel, TDeclaringModel                      
+         🪪  missingType.generics                                               
+  451    Method App\Models\User::delegatedAssignments() return type with        
+         generic class Illuminate\Database\Eloquent\Relations\HasMany does not  
+         specify its types: TRelatedModel, TDeclaringModel                      
+         🪪  missingType.generics                                               
+  462    Method App\Models\User::assistantAssignment() return type with         
+         generic class Illuminate\Database\Eloquent\Relations\HasOne does not   
+         specify its types: TRelatedModel, TDeclaringModel                      
+         🪪  missingType.generics                                               
+  475    Method App\Models\User::freshAssistantAssignment() should return       
+         App\Models\AssistantAssignment|null but returns                        
+         Illuminate\Database\Eloquent\Model|null.                               
+         🪪  return.type                                                        
+ ------ ----------------------------------------------------------------------- 
+
+ ------ ----------------------------------------------------------------------- 
+  Line   Modules/User/Services/UserService.php                                  
+ ------ ----------------------------------------------------------------------- 
+  484    Cannot call method isAdmin() on App\Models\User|null.                  
+         🪪  method.nonObject                                                   
+  496    Cannot call method isAdmin() on App\Models\User|null.                  
+         🪪  method.nonObject                                                   
+  496    Cannot call method isStageAdmin() on App\Models\User|null.             
+         🪪  method.nonObject                                                   
+  688    Parameter #1 $permissions of method                                    
+         App\Models\User::syncPermissions() expects array<int, string>, array<  
+         string> given.                                                         
+         🪪  argument.type                                                      
+ ------ ----------------------------------------------------------------------- 
+
+ ------ ----------------------------------------------------------------------- 
+  Line   Services/RoleAssignmentService.php                                     
+ ------ ----------------------------------------------------------------------- 
+  461    Offset 'principal_user_id' might not exist on array{stage_id?:         
+         int|null, principal_user_id?: int|null, delegated_permissions?: array  
+         <int, string>|null}.                                                   
+         🪪  offsetAccess.notFound                                              
+  462    Offset 'stage_id' might not exist on array{stage_id?: int|null,        
+         principal_user_id?: int|null, delegated_permissions?: array<int, stri  
+         ng>|null}.                                                             
+         🪪  offsetAccess.notFound                                              
+ ------ ----------------------------------------------------------------------- 
+
+ [ERROR] Found 118 errors                                                       
+
+Note: Using configuration file /var/www/phpstan.neon.dist.

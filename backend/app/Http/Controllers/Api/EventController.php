@@ -66,7 +66,7 @@ class EventController extends Controller
         $existing = $this->eventService->findById($id);
 
         if (! $existing) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         /** @var Event $eventModel */
@@ -79,10 +79,7 @@ class EventController extends Controller
 
         $result = $this->lifecycleService->duplicate($eventModel, $creatorId);
 
-        return response()->json([
-            'message' => 'Event duplicated as draft.',
-            'data' => $result['data'],
-        ], 201);
+        return $this->created($result['data'], 'Event duplicated as draft.');
     }
 
     /**
@@ -94,7 +91,7 @@ class EventController extends Controller
         $event = Event::query()->find($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         /** @var User $user */
@@ -104,10 +101,7 @@ class EventController extends Controller
 
         $updated = $action($event);
 
-        return response()->json([
-            'message' => $message,
-            'data' => new EventResource($updated),
-        ]);
+        return $this->success(new EventResource($updated), $message, 200);
     }
 
     public function index(Request $request): JsonResponse
@@ -127,10 +121,7 @@ class EventController extends Controller
             actor: $user,
         );
 
-        return response()->json([
-            'data' => $result['data'],
-            'meta' => $result['meta'],
-        ]);
+        return $this->success($result['data'], 'Success.', 200, $result['meta']);
     }
 
     public function store(EventRequest $request): JsonResponse
@@ -216,10 +207,7 @@ class EventController extends Controller
                 : $user->class_id,
         );
 
-        return response()->json([
-            'message' => 'Event created successfully.',
-            'data' => $result['data'],
-        ], 201);
+        return $this->created($result['data'], 'Event created successfully.');
     }
 
     public function show(Request $request, int $id): JsonResponse
@@ -229,7 +217,7 @@ class EventController extends Controller
         $result = $this->eventService->findById($id, $user);
 
         if (! $result) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         /** @var array{data: EventResource, ...} $result */
@@ -239,10 +227,10 @@ class EventController extends Controller
         $this->eventAuthorization->assertCanAccess($user, $eventModel);
 
         if ($user->role === UserRole::Member && ! $eventModel->is_active) {
-            return response()->json(['message' => 'Forbidden.'], 403);
+            return $this->forbidden('Forbidden.');
         }
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     public function update(EventRequest $request, int $id): JsonResponse
@@ -253,7 +241,7 @@ class EventController extends Controller
         $existing = $this->eventService->findById($id);
 
         if (! $existing) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         /** @var Event $eventModel */
@@ -311,10 +299,7 @@ class EventController extends Controller
 
         $result = $this->eventService->update($id, $data);
 
-        return response()->json([
-            'message' => 'Event updated successfully.',
-            'data' => $result['data'],
-        ]);
+        return $this->success($result['data'], 'Event updated successfully.', 200);
     }
 
     public function destroy(Request $request, int $id): JsonResponse
@@ -325,7 +310,7 @@ class EventController extends Controller
         $existing = $this->eventService->findById($id);
 
         if (! $existing) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         /** @var Event $eventModel */
@@ -335,9 +320,7 @@ class EventController extends Controller
 
         $this->eventService->delete($id);
 
-        return response()->json([
-            'message' => 'Event deleted successfully.',
-        ]);
+        return $this->success(null, 'Event deleted successfully.');
     }
 
     /**
@@ -461,6 +444,6 @@ class EventController extends Controller
 
         $result = $this->eventService->myAssignedEvents((int) $user->id, $perPage, $stageId);
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 }

@@ -25,7 +25,7 @@ interface PointServiceInterface
 
     public function getPointsBalance(int $userId): int;
 
-    /** @return array<string, mixed> */
+    /** @return array{data: mixed, meta: array<string, mixed>} */
     public function getPointsHistory(int $userId, int $perPage = 15): array;
 
     /**

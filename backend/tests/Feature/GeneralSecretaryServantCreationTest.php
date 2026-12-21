@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 /**
- * General Secretary (`admin` / `assistant_admin`) provisioning policy.
+ * General Secretary (`admin`) provisioning policy.
  *
  * Business rules pinned here
  * --------------------------
@@ -29,9 +29,9 @@ use Tests\TestCase;
  * 3. A servant is assigned to a stage (`users.stage_id`) from the actor's own
  *    church. Stage assignment is separate from class membership: the flow never
  *    accepts `class_id`, and assigning a stage must not create any class link.
- * 4. `admin` and `assistant_admin` are the same role in practice: every
- *    assertion below is executed for both, and their permission sets are
- *    compared directly.
+ * 4. Only `admin` holds General Secretary authority. The legacy
+ *    `assistant_admin` value is still recognised but grants nothing: it can
+ *    neither provision accounts nor resolve General Secretary permissions.
  * 5. Stage Admins keep their existing member-creation capability, so the new
  *    rule is not a blanket block.
  */
@@ -102,17 +102,34 @@ class GeneralSecretaryServantCreationTest extends TestCase
         return $payload;
     }
 
-    /** @return array<int, UserRole> */
+    /**
+     * Only the church General Secretary. The legacy `assistant_admin` value is
+     * not a General Secretary and is asserted separately as inert.
+     *
+     * @return array<int, UserRole>
+     */
     private function generalSecretaryRoles(): array
     {
-        return [UserRole::Admin, UserRole::AssistantAdmin];
+        return [UserRole::Admin];
+    }
+
+    /** @return array<string, mixed> */
+    private function legacyAssistantPayload(string $email): array
+    {
+        return [
+            'name' => 'Legacy Assistant',
+            'email' => $email,
+            'password' => self::PASSWORD,
+            'password_confirmation' => self::PASSWORD,
+            'role' => UserRole::Servant->value,
+        ];
     }
 
     // =================================================================
     // Servant creation
     // =================================================================
 
-    public function test_both_general_secretary_roles_can_create_a_servant_in_their_own_stage(): void
+    public function test_general_secretary_can_create_a_servant_in_their_own_stage(): void
     {
         [$churchA, $stageA] = $this->tenant('A');
 
@@ -183,11 +200,29 @@ class GeneralSecretaryServantCreationTest extends TestCase
         }
     }
 
+    public function test_legacy_assistant_admin_cannot_provision_accounts(): void
+    {
+        [$churchA] = $this->tenant('A');
+        $legacy = $this->secretary($churchA, UserRole::AssistantAdmin);
+
+        // Recognised role value, no authority: the permission gate refuses the
+        // request before any validation or write happens.
+        $this->withHeaders($this->auth($legacy))
+            ->postJson('/api/v1/users', $this->legacyAssistantPayload('legacy.provision@login.test'))
+            ->assertStatus(403);
+
+        $this->assertDatabaseMissing('users', ['email' => 'legacy.provision@login.test']);
+
+        // The legacy role resolves no permissions at all, while admin does.
+        $this->assertSame([], Permission::permissionsForUser($legacy->fresh()));
+        $this->assertNotSame([], Permission::permissionsForUser($this->secretary($churchA, UserRole::Admin)));
+    }
+
     // =================================================================
     // Refused targets
     // =================================================================
 
-    public function test_both_general_secretary_roles_cannot_create_a_member(): void
+    public function test_general_secretary_cannot_create_a_member(): void
     {
         [$churchA, , $classA] = $this->tenant('A');
 
@@ -209,7 +244,7 @@ class GeneralSecretaryServantCreationTest extends TestCase
         }
     }
 
-    public function test_both_general_secretary_roles_cannot_create_a_privileged_role(): void
+    public function test_general_secretary_cannot_create_a_privileged_role(): void
     {
         [$churchA, $stageA] = $this->tenant('A');
 
@@ -446,29 +481,33 @@ class GeneralSecretaryServantCreationTest extends TestCase
     // Role parity
     // =================================================================
 
-    public function test_admin_and_assistant_admin_resolve_the_same_permissions(): void
+    public function test_admin_and_legacy_assistant_admin_resolve_different_permissions(): void
     {
-        $adminKeys = Permission::defaultRolePermissions()[UserRole::Admin->value];
-        $assistantKeys = Permission::defaultRolePermissions()[UserRole::AssistantAdmin->value];
+        [$churchA] = $this->tenant('A');
+
+        $admin = $this->secretary($churchA, UserRole::Admin);
+        $legacy = $this->secretary($churchA, UserRole::AssistantAdmin);
+
+        $adminKeys = Permission::permissionsForUser($admin);
+        $legacyKeys = Permission::permissionsForUser($legacy);
 
         sort($adminKeys);
-        sort($assistantKeys);
 
-        $this->assertSame($adminKeys, $assistantKeys, 'The two General Secretary roles must stay identical.');
+        $this->assertNotSame([], $adminKeys, 'admin must resolve its default permission set.');
+        $this->assertSame([], $legacyKeys, 'The retired assistant_admin value must resolve no permissions.');
 
-        // And the persisted mapping agrees, so a seeded database cannot drift
-        // from the in-code defaults.
-        $persistedAdmin = DB::table('role_permission')
-            ->where('role_name', UserRole::Admin->value)
-            ->orderBy('permission_key')
-            ->pluck('permission_key')
-            ->all();
-        $persistedAssistant = DB::table('role_permission')
+        // The seeded mapping must not resurrect a legacy grant either: the
+        // seeder writes no `role_permission` rows for the retired value.
+        $persistedLegacy = DB::table('role_permission')
             ->where('role_name', UserRole::AssistantAdmin->value)
-            ->orderBy('permission_key')
-            ->pluck('permission_key')
-            ->all();
+            ->count();
+        $this->assertSame(0, $persistedLegacy);
 
-        $this->assertSame($persistedAdmin, $persistedAssistant);
+        // And the assignment-driven assistant types are absent from the
+        // role-level defaults as well: they can only act through an explicit
+        // `assistant_assignments` row.
+        $this->assertArrayNotHasKey(UserRole::AssistantGeneralSecretary->value, Permission::defaultRolePermissions());
+        $this->assertArrayNotHasKey(UserRole::AssistantStageAdmin->value, Permission::defaultRolePermissions());
+        $this->assertArrayNotHasKey(UserRole::AssistantAdmin->value, Permission::defaultRolePermissions());
     }
 }

@@ -749,7 +749,7 @@ class StageAdminScopeTest extends TestCase
 
         $response = $this->authAs($token)
             ->putJson("/api/v1/users/{$s['secMember']->id}", [
-                'role' => UserRole::AssistantAdmin->value,
+                'role' => UserRole::Member->value,
                 'password' => 'Upgraded@123',
                 'password_confirmation' => 'Upgraded@123',
             ]);
@@ -757,7 +757,7 @@ class StageAdminScopeTest extends TestCase
         $response->assertOk();
         $this->assertDatabaseHas('users', [
             'id' => $s['secMember']->id,
-            'role' => UserRole::AssistantAdmin->value,
+            'role' => UserRole::Member->value,
         ]);
         $this->assertTrue(Hash::check('Upgraded@123', (string) User::find($s['secMember']->id)?->password));
     }

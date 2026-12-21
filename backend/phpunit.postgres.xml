@@ -36,5 +36,11 @@
         <env name="PULSE_ENABLED" value="false" force="true"/>
         <env name="TELESCOPE_ENABLED" value="false" force="true"/>
         <env name="NIGHTWATCH_ENABLED" value="false" force="true"/>
+        <!-- Use prefer SSL mode for local test DB; Supabase production uses verify-full -->
+        <env name="DB_SSLMODE" value="prefer" force="true"/>
+        <!-- Mirror into $_SERVER: PHPUnit's <env> does not touch it and Laravel's
+             immutable Dotenv repository reads the server adapter first, so an
+             exported DB_SSLMODE would otherwise win over the forced value. -->
+        <server name="DB_SSLMODE" value="prefer"/>
     </php>
 </phpunit>

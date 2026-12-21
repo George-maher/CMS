@@ -28,18 +28,12 @@ class CorsPreflightMiddleware
         $isAllowedOrigin = false;
 
         if (is_array($allowedOrigins) && $origin !== null) {
-            // Exact match
-            if (in_array($origin, $allowedOrigins, true)) {
-                $isAllowedOrigin = true;
-            }
-            // Check if origin starts with any allowed origin (for subdomains)
-            foreach ($allowedOrigins as $allowed) {
-                /** @var string $allowed */
-                if (str_starts_with($origin, $allowed)) {
-                    $isAllowedOrigin = true;
-                    break;
-                }
-            }
+            // Exact, case-sensitive origin match against the configured
+            // allow-list. Never use prefix matching: an allow-listed origin
+            // `https://app.example.com` must not authorize
+            // `https://app.example.com.evil.example` or `...:8443` or
+            // `http://app.example.com`.
+            $isAllowedOrigin = in_array($origin, $allowedOrigins, true);
         }
 
         // If origin is not allowed, pass through to the router

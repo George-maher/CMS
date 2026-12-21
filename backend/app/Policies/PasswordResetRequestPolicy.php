@@ -9,12 +9,12 @@ class PasswordResetRequestPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->isAdminOrAssistantAdmin();
+        return $user->isAdmin();
     }
 
     public function view(User $user, PasswordResetRequest $request): bool
     {
-        if ($user->isAdminOrAssistantAdmin()) {
+        if ($user->isAdmin()) {
             return true;
         }
 
@@ -23,7 +23,7 @@ class PasswordResetRequestPolicy
 
     public function approve(User $user, PasswordResetRequest $request): bool
     {
-        return $user->isAdminOrAssistantAdmin()
+        return $user->isAdmin()
             && $request->isPending()
             && $request->user !== null
             && $request->user->church_id === $user->church_id;
@@ -31,7 +31,7 @@ class PasswordResetRequestPolicy
 
     public function reject(User $user, PasswordResetRequest $request): bool
     {
-        return $user->isAdminOrAssistantAdmin()
+        return $user->isAdmin()
             && $request->isPending()
             && $request->user !== null
             && $request->user->church_id === $user->church_id;
@@ -39,7 +39,7 @@ class PasswordResetRequestPolicy
 
     public function resetPassword(User $user, PasswordResetRequest $request): bool
     {
-        return $user->isAdminOrAssistantAdmin()
+        return $user->isAdmin()
             && $request->isApproved()
             && $request->user !== null
             && $request->user->church_id === $user->church_id;

@@ -11,6 +11,7 @@ use App\Http\Requests\StoreProfileUpdateRequest;
 use App\Http\Requests\UpdateOwnProfileRequest;
 use App\Http\Resources\ProfileUpdateRequestResource;
 use App\Models\ProfileUpdateRequest;
+use App\Models\Scopes\UserTenantScope;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -42,9 +43,12 @@ class ProfileUpdateRequestController extends Controller
             $newValues[$field] = $value;
         }
 
-        // Validate email uniqueness
+        // Validate email uniqueness. Email is globally unique, so the check
+        // must see users in every church — the tenant scope would otherwise
+        // let a duplicate through validation and fail on the unique index.
         if (isset($validated['email']) && $validated['email'] !== $user->email) {
-            $emailExists = User::where('email', $validated['email'])
+            $emailExists = User::withoutGlobalScope(UserTenantScope::class)
+                ->where('email', $validated['email'])
                 ->where('id', '!=', $user->id)
                 ->exists();
             if ($emailExists) {
@@ -54,9 +58,11 @@ class ProfileUpdateRequestController extends Controller
             }
         }
 
-        // Validate phone uniqueness
+        // Validate phone uniqueness. Phone is globally unique for the same
+        // reason email is, so the tenant scope must be dropped here.
         if (isset($validated['phone']) && $validated['phone'] !== ($user->phone ?? '')) {
-            $phoneExists = User::where('phone', $validated['phone'])
+            $phoneExists = User::withoutGlobalScope(UserTenantScope::class)
+                ->where('phone', $validated['phone'])
                 ->where('id', '!=', $user->id)
                 ->exists();
             if ($phoneExists) {
@@ -83,9 +89,7 @@ class ProfileUpdateRequestController extends Controller
             'fields' => array_keys($newValues),
         ]);
 
-        return response()->json([
-            'message' => __('profile_update_requests.updated'),
-        ]);
+        return $this->success(null, __('profile_update_requests.updated'));
     }
 
     /**
@@ -102,10 +106,7 @@ class ProfileUpdateRequestController extends Controller
         $userId = $user->id;
         $result = $this->profileUpdateRequestService->submitRequest($userId, $validated);
 
-        return response()->json([
-            'message' => $result['message'],
-            'data' => new ProfileUpdateRequestResource($result['request']),
-        ]);
+        return $this->success(new ProfileUpdateRequestResource($result['request']), $result['message'], 200);
     }
 
     /**
@@ -127,10 +128,7 @@ class ProfileUpdateRequestController extends Controller
             $filters,
         );
 
-        return response()->json([
-            'data' => ProfileUpdateRequestResource::collection($result['data']),
-            'meta' => $result['meta'],
-        ]);
+        return $this->success(ProfileUpdateRequestResource::collection($result['data']), 'Success.', 200, $result['meta']);
     }
 
     /**
@@ -168,10 +166,7 @@ class ProfileUpdateRequestController extends Controller
             );
         }
 
-        return response()->json([
-            'data' => ProfileUpdateRequestResource::collection($result['data']),
-            'meta' => $result['meta'],
-        ]);
+        return $this->success(ProfileUpdateRequestResource::collection($result['data']), 'Success.', 200, $result['meta']);
     }
 
     /**
@@ -187,16 +182,14 @@ class ProfileUpdateRequestController extends Controller
         $requestModel = $this->profileUpdateRequestService->findById($id, $churchId);
 
         if (! $requestModel) {
-            return response()->json(['message' => 'Not found.'], 404);
+            return $this->notFound('Not found.');
         }
 
         if (! $user->can('view', $requestModel)) {
-            return response()->json(['message' => 'Unauthorized.'], 403);
+            return $this->forbidden('Unauthorized.');
         }
 
-        return response()->json([
-            'data' => new ProfileUpdateRequestResource($requestModel),
-        ]);
+        return $this->success(new ProfileUpdateRequestResource($requestModel));
     }
 
     /**
@@ -209,21 +202,18 @@ class ProfileUpdateRequestController extends Controller
         $requestModel = ProfileUpdateRequest::find($id);
 
         if (! $requestModel) {
-            return response()->json(['message' => 'Not found.'], 404);
+            return $this->notFound('Not found.');
         }
 
         if (! $user->can('approve', $requestModel)) {
-            return response()->json(['message' => 'Unauthorized.'], 403);
+            return $this->forbidden('Unauthorized.');
         }
 
         /** @var int $reviewerId */
         $reviewerId = $user->id;
         $result = $this->profileUpdateRequestService->approve($id, $reviewerId);
 
-        return response()->json([
-            'message' => $result['message'],
-            'data' => new ProfileUpdateRequestResource($result['request']),
-        ]);
+        return $this->success(new ProfileUpdateRequestResource($result['request']), $result['message'], 200);
     }
 
     /**
@@ -236,11 +226,11 @@ class ProfileUpdateRequestController extends Controller
         $requestModel = ProfileUpdateRequest::find($id);
 
         if (! $requestModel) {
-            return response()->json(['message' => 'Not found.'], 404);
+            return $this->notFound('Not found.');
         }
 
         if (! $user->can('reject', $requestModel)) {
-            return response()->json(['message' => 'Unauthorized.'], 403);
+            return $this->forbidden('Unauthorized.');
         }
 
         /** @var string $reason */
@@ -249,9 +239,6 @@ class ProfileUpdateRequestController extends Controller
         $reviewerId = $user->id;
         $result = $this->profileUpdateRequestService->reject($id, $reviewerId, $reason);
 
-        return response()->json([
-            'message' => $result['message'],
-            'data' => new ProfileUpdateRequestResource($result['request']),
-        ]);
+        return $this->success(new ProfileUpdateRequestResource($result['request']), $result['message'], 200);
     }
 }

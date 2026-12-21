@@ -181,11 +181,101 @@ class SupabaseStorageService implements StorageServiceInterface
 
     public function generatePublicUrl(string $key, string $bucket): string
     {
+        // A private object must never be handed out with a permanent public
+        // URL. Callers may use temporaryUrl() explicitly; if they do not, sign
+        // here rather than silently exposing the object.
+        if ($this->isPrivateBucket($bucket)) {
+            return $this->temporaryUrl($key, $bucket) ?? '';
+        }
+
         if ($this->baseUrl) {
             return $this->baseUrl.'/'.$bucket.'/'.$this->stripBucketFromKey($key, $bucket);
         }
 
         return "{$this->projectUrl}/storage/v1/object/public/{$bucket}/{$this->stripBucketFromKey($key, $bucket)}";
+    }
+
+    /**
+     * Short-lived signed URL for a private bucket.
+     *
+     * Supabase signs server-side with the service-role key. The returned
+     * `signedURL` is relative to the storage API root, so it is rebased onto
+     * the project URL rather than the optional CDN base URL used for public
+     * objects.
+     */
+    public function temporaryUrl(string $key, string $bucket, int $ttlSeconds = 900): ?string
+    {
+        $normalized = $key;
+
+        if (str_starts_with($key, 'http://') || str_starts_with($key, 'https://')) {
+            $extracted = $this->extractKeyFromUrl($key);
+
+            if ($extracted === null || $extracted === '') {
+                Log::warning('Could not extract a storage key for signing', ['bucket' => $bucket]);
+
+                return null;
+            }
+
+            $normalized = str_starts_with($extracted, $bucket.'/')
+                ? $extracted
+                : $bucket.'/'.$extracted;
+        }
+
+        $objectPath = $this->stripBucketFromKey($normalized, $bucket);
+
+        if ($objectPath === '') {
+            return null;
+        }
+
+        try {
+            $response = Http::withHeaders($this->authHeaders())
+                ->acceptJson()
+                ->timeout(15)
+                ->post("{$this->storageApiUrl()}/object/sign/{$bucket}/{$objectPath}", [
+                    'expiresIn' => max(60, $ttlSeconds),
+                ]);
+
+            if (! $response->successful()) {
+                Log::warning('Failed to sign a Supabase storage URL', [
+                    'bucket' => $bucket,
+                    'status' => $response->status(),
+                ]);
+
+                return null;
+            }
+
+            /** @var mixed $signedPath */
+            $signedPath = $response->json('signedURL');
+
+            if (! is_string($signedPath) || $signedPath === '') {
+                Log::warning('Supabase sign response did not contain signedURL', [
+                    'bucket' => $bucket,
+                ]);
+
+                return null;
+            }
+
+            if (str_starts_with($signedPath, 'http://') || str_starts_with($signedPath, 'https://')) {
+                return $signedPath;
+            }
+
+            return $this->storageApiUrl().'/'.ltrim($signedPath, '/');
+        } catch (\Throwable $e) {
+            Log::warning('Failed to sign a Supabase storage URL', [
+                'bucket' => $bucket,
+                'error' => $e->getMessage(),
+            ]);
+
+            return null;
+        }
+    }
+
+    protected function isPrivateBucket(string $bucket): bool
+    {
+        /** @var array<string, array<string, mixed>> $buckets */
+        $buckets = config('supabase-storage.buckets', []);
+
+        return ($buckets[trim($bucket, '/')]['public'] ?? true) === false;
     }
 
     public function getBucketUrl(string $bucket): string
@@ -320,7 +410,6 @@ class SupabaseStorageService implements StorageServiceInterface
         /** @var string $realPath */
         $realPath = $file->getRealPath();
 
-        /** @var string $bodyContent */
         $bodyContent = file_get_contents($realPath) ?: '';
         $response = Http::withHeaders(array_merge(
             $this->authHeaders(),

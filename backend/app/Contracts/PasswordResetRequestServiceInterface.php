@@ -23,8 +23,10 @@ interface PasswordResetRequestServiceInterface
      */
     public function resetPassword(int $id, int $adminId, string $password): array;
 
-    /** @param array<string, mixed> $filters */
-    /** @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{data: mixed, meta: array<string, mixed>}
+     */
     public function listRequests(int $churchId, int $perPage = 15, array $filters = []): array;
 
     public function findById(int $id, int $churchId): ?PasswordResetRequest;

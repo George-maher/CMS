@@ -1,0 +1,12 @@
+finding=public_docroot_runtime_log_artifact
+container_http_status=200
+container_http_bytes=2641425
+host_relative_path=backend/public/<windows-drive-path-fullwidth-escaped>/laravel.log
+file_bytes=2641425
+file_sha256=CBE925E38A28681153284A8E5FB3B199AE4AE35D5AD6E28BA71D246762C1299A
+file_last_write_utc=2026-12-17T15:07:08.6805420Z
+git_tracked=false
+git_ignored_by=.gitignore:44 logs/
+contents_not_copied=true
+action=delete_ignored_runtime_log_and_empty_escaped_directory_add_dockerignore_exclude_logs_rebuild_image
+note=also_baked_into_chproject_app_phase11_prod_from_previous_build

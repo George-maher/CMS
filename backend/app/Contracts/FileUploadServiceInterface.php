@@ -12,6 +12,11 @@ interface FileUploadServiceInterface
 
     public function url(string $path): ?string;
 
+    /**
+     * A short-lived URL for a private object (identity documents).
+     */
+    public function temporaryUrl(string $path): ?string;
+
     public function uploadProfileImage(UploadedFile $file): string;
 
     public function uploadEventImage(UploadedFile $file): string;

@@ -1,0 +1,25 @@
+﻿=== Phase 11 preservation hash comparison (baseline 2026-12-19 09:45 local vs final) ===
+baseline_modified_total=171 unchanged=170 changed=1 missing=0
+baseline_modified_changed:
+  CHANGED docker/nginx/default.conf
+baseline_untracked_hashed_total=371 unchanged=369 changed=2 missing=0
+baseline_untracked_changed:
+  CHANGED backup_postgres.sh
+  CHANGED frontend\playwright-tests\cms_lifecycle.spec.ts
+
+=== git status diff vs baseline ===
+baseline_entries=300 current_entries=311 new_since_baseline=11 status_changed=0 gone=0
+new_since_baseline:
+   M backend/.dockerignore
+   M backend/Dockerfile
+   M backend/production/nginx.conf
+  ?? backups/
+  ?? docker/nginx/Dockerfile.production
+  ?? docker/nginx/production.conf
+  ?? docker/postgres/Dockerfile.production
+  ?? docker/postgres/init-ssl.sh
+  ?? docker-compose.production.yml
+   M frontend/nginx.conf
+  ?? scripts/
+status_changed_from_baseline:
+gone_since_baseline:

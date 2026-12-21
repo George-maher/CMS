@@ -31,15 +31,17 @@ class EventService implements EventServiceInterface
         private readonly ScopeResolverInterface $scopeResolver,
     ) {}
 
-    /** @param array<string, mixed> $filters */
-    /** @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{data: mixed, meta: array<string, mixed>}
+     */
     public function list(int $perPage = 15, array $filters = [], ?User $actor = null): array
     {
         $queryFilters = $filters;
 
         if ($actor !== null) {
-            if ($this->eventAuthorization->isStageScoped($actor)) {
-                // Stage-scoped actors see exactly their authorized stage.
+            if ($this->eventAuthorization->isReadStageScoped($actor)) {
+                // Stage-bound actors see exactly their authorized stage.
                 // Legacy rows with a NULL stage are excluded by this filter;
                 // they are never guessed into a stage.
                 $queryFilters['stage_id'] = $this->eventAuthorization->authorizedStageId($actor) ?? 0;

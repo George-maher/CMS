@@ -99,7 +99,7 @@ class PointService implements PointServiceInterface
         return $this->pointRepository->getTotalPointsByUser($userId);
     }
 
-    /** @return array<string, mixed> */
+    /** @return array{data: mixed, meta: array<string, mixed>} */
     public function getPointsHistory(int $userId, int $perPage = 15): array
     {
         $paginator = $this->pointRepository->paginate($perPage, ['user_id' => $userId]);

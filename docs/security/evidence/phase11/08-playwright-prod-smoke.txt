@@ -1,0 +1,32 @@
+=== prodtest production edge Playwright smoke ===
+PASS prod landing HTTP 200 status=200
+PASS prod landing HSTS header
+PASS prod landing CSP header
+PASS prod landing XFO header
+PASS prod root mounted
+PASS prod title present title="Church Manager"
+PASS prod landing has sign-in entry point count=3
+PASS prod /login HTTP 200 status=200
+PASS prod login email input visible
+PASS prod login password input visible
+PASS prod login submit visible
+INFO prod login document lang=en dir=ltr
+PASS prod UI login API 200 status=200
+PASS prod admin dashboard API 200 status=200
+PASS prod redirects to admin dashboard path=/admin
+PASS prod dashboard root still mounted
+PASS prod dashboard rendered content text_len=401 links=7
+PASS prod admin API calls succeeded api_errors=
+INFO prod dashboard links=7 buttons=10 text_len=401
+INFO prod cookies count=0 secure=0 httpOnly=0
+INFO prod console_errors=4 page_errors=0 failed_requests=0
+INFO prod console_error=An SSL certificate error occurred when fetching the script. @ unknown
+INFO prod console_error=[PWA] Service Worker registration failed: SecurityError: Failed to register a ServiceWorker for scope ('https://localhost:8443/') with script ('https://localhost:8443/sw.js'): An SSL certificate error occurred when fetching the script. @ https://localhost:8443/assets/index-BsraVC_r.js
+=== development stack Playwright smoke ===
+PASS dev /login HTTP 200 status=200
+PASS dev root mounted
+PASS dev login email input visible
+PASS dev login password input visible
+PASS dev login submit visible
+INFO dev console/page_errors=0
+PLAYWRIGHT_SMOKE_RESULT=PASS

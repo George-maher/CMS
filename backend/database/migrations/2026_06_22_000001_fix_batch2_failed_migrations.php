@@ -3,8 +3,20 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
+/**
+ * Fixes batch 2 failed migrations: adds columns, backfills class_year_id,
+ * and fixes foreign keys across several tables.
+ *
+ * Adds main_servant_name and phone to church_applications and churches,
+ * creates the event_targets table, adds is_all_classes to events,
+ * adds used_by_users to qr_invites, adds class_id FK on qr_invites,
+ * and backfills class_year_id from class_years via class name matching.
+ *
+ * Driver behaviour:
+ *  - PostgreSQL uses JOIN-based UPDATE statements for backfilling class_year_id.
+ *  - SQLite is the test connection only; production is PostgreSQL.
+ */
 return new class extends Migration
 {
     public function up(): void
@@ -77,15 +89,6 @@ return new class extends Migration
         }
 
         // ============================================================
-        // 2026_06_17_000006 — used_by_users JSON on qr_invites
-        // ============================================================
-        if (! Schema::hasColumn('qr_invites', 'used_by_users')) {
-            Schema::table('qr_invites', function (Blueprint $table) {
-                $table->json('used_by_users')->nullable()->after('used_by');
-            });
-        }
-
-        // ============================================================
         // 2026_06_17_000007 — class_id FK on qr_invites
         // ============================================================
         if (! Schema::hasColumn('qr_invites', 'class_id')) {
@@ -97,23 +100,12 @@ return new class extends Migration
         }
 
         // ============================================================
-        // 2026_06_18_000002 — backfill class_year_id + fix FKs
+        // 2026_06_18_000001 — backfill class_year_id + fix FKs
         // ============================================================
+        $driver = DB::connection()->getDriverName();
         if (Schema::hasTable('class_years')) {
-            $driver = DB::connection()->getDriverName();
-            if ($driver === 'sqlite') {
-                foreach (['attendances', 'events', 'qr_invites'] as $tbl) {
-                    DB::statement("
-                        UPDATE {$tbl}
-                        SET class_year_id = (
-                            SELECT c.id FROM class_years cy
-                            INNER JOIN classes c ON c.church_id = cy.church_id AND c.name = cy.name
-                            WHERE {$tbl}.class_year_id = cy.id LIMIT 1
-                        )
-                        WHERE class_year_id IN (SELECT id FROM class_years)
-                    ");
-                }
-            } else {
+            if ($driver === 'pgsql') {
+                // PostgreSQL: use JOIN-based UPDATE
                 DB::statement('
                     UPDATE attendances a
                     SET class_year_id = c.id
@@ -134,6 +126,29 @@ return new class extends Migration
                     FROM class_years cy
                     INNER JOIN classes c ON c.church_id = cy.church_id AND c.name = cy.name
                     WHERE qi.class_year_id = cy.id
+                ');
+            } else {
+                // SQLite: use correlated subqueries instead of JOIN FROM
+                DB::statement('
+                    UPDATE attendances
+                    SET class_year_id = (SELECT c.id FROM class_years cy
+                        JOIN classes c ON c.church_id = cy.church_id AND c.name = cy.name
+                    WHERE class_year_id = cy.id)
+                    WHERE class_year_id IN (SELECT cy.id FROM class_years cy);
+                ');
+                DB::statement('
+                    UPDATE events
+                    SET class_year_id = (SELECT c.id FROM class_years cy
+                        JOIN classes c ON c.church_id = cy.church_id AND c.name = cy.name
+                    WHERE class_year_id = cy.id)
+                    WHERE class_year_id IN (SELECT cy.id FROM class_years cy);
+                ');
+                DB::statement('
+                    UPDATE qr_invites
+                    SET class_year_id = (SELECT c.id FROM class_years cy
+                        JOIN classes c ON c.church_id = cy.church_id AND c.name = cy.name
+                    WHERE class_year_id = cy.id)
+                    WHERE class_year_id IN (SELECT cy.id FROM class_years cy);
                 ');
             }
         }

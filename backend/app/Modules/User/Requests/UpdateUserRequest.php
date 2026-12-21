@@ -3,6 +3,7 @@
 namespace App\Modules\User\Requests;
 
 use App\Enums\UserRole;
+use App\Rules\HtmlSanitize;
 use App\Rules\NotPlaceholder;
 use App\Rules\PhoneRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -36,7 +37,7 @@ class UpdateUserRequest extends FormRequest
         $allowedRoles = array_diff(UserRole::values(), [UserRole::PlatformAdmin->value]);
 
         return [
-            'name' => ['sometimes', 'string', 'max:255', new NotPlaceholder],
+            'name' => ['sometimes', 'string', 'max:255', new NotPlaceholder, new HtmlSanitize],
             'email' => ['sometimes', 'email', Rule::unique('users', 'email')->ignore($this->route('id')), new NotPlaceholder],
             'password' => ['sometimes', 'string', 'min:8', 'confirmed', 'regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&#^()_\-+=]).+$/'],
             'role' => ['sometimes', Rule::in($allowedRoles)],

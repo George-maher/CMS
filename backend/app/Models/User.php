@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\UserRole;
 use App\Enums\UserScope;
+use App\Models\Scopes\UserTenantScope;
 use App\Notifications\ResetPasswordNotification;
 use App\Traits\AuditableTrait;
 use App\Traits\HasPermissions;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -72,7 +74,6 @@ use Laravel\Sanctum\PersonalAccessToken;
  * @property-read Collection<int, QRInvite> $usedQrInvites
  * @property-read Collection<int, DailySpiritualRecord> $dailySpiritualRecords
  * @property-read int $total_points
- * @property-read int|null $age
  * @property Carbon|null $viewed_at
  * @property int $assigned_members_count
  * @property-read Collection<int, PersonalAccessToken> $tokens
@@ -82,13 +83,17 @@ use Laravel\Sanctum\PersonalAccessToken;
  * @method static \Illuminate\Database\Eloquent\Builder|\App\Models\User byAttendanceQrToken(string $token)
  * @method static \Illuminate\Database\Eloquent\Builder|\App\Models\User byMemberId(string $memberId)
  * @method static \Illuminate\Database\Eloquent\Builder|\App\Models\User search(string $term)
- * @method static \Illuminate\Database\Eloquent\Builder|\App\Models\User byChurch(?int $churchId = null)
- * @method static \Illuminate\Database\Eloquent\Builder|\App\Models\User approved()
  */
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use AuditableTrait, HasApiTokens, HasFactory, HasPermissions, Notifiable, SoftDeletes;
+
+    /** @return HasMany<AuthSession, $this> */
+    public function authSessions(): HasMany
+    {
+        return $this->hasMany(AuthSession::class);
+    }
 
     protected $fillable = [
         'member_id',
@@ -113,9 +118,8 @@ class User extends Authenticatable
         'is_active',
         'created_by',
         'attendance_qr_token',
-        'email_verified_at',
         'email_verification_token',
-        'email_verification_token_expires_at',
+        'email_verified_at',
     ];
 
     protected $hidden = [
@@ -316,17 +320,22 @@ class User extends Authenticatable
 
     public function isAdmin(): bool
     {
-        return $this->role === UserRole::Admin || $this->role === UserRole::AssistantAdmin;
+        return $this->role === UserRole::Admin;
     }
 
-    public function isAssistantAdmin(): bool
+    public function isAssistantGeneralSecretary(): bool
+    {
+        return $this->role === UserRole::AssistantGeneralSecretary;
+    }
+
+    public function isAssistantStageAdmin(): bool
+    {
+        return $this->role === UserRole::AssistantStageAdmin;
+    }
+
+    public function isLegacyAssistantAdmin(): bool
     {
         return $this->role === UserRole::AssistantAdmin;
-    }
-
-    public function isServant(): bool
-    {
-        return $this->role === UserRole::Servant;
     }
 
     public function isStageAdmin(): bool
@@ -344,41 +353,186 @@ class User extends Authenticatable
         return $this->role === UserRole::Member;
     }
 
+    public function isServant(): bool
+    {
+        return $this->role === UserRole::Servant;
+    }
+
+    public function isGeneralSecretary(): bool
+    {
+        return $this->role->isGeneralSecretary();
+    }
+
+    public function isAssistantAdmin(): bool
+    {
+        return $this->role === UserRole::AssistantAdmin;
+    }
+
     /**
-     * Effective organizational scope.
+     * Effective organizational scope, derived from the role and active
+     * assignments.
      *
-     * The role - together with stage_id - fully defines the user's scope.
-     * The stored `scope` column is a denormalized annotation (indexed for
-     * query efficiency) but is never trusted for access decisions, so a
-     * Member with a legacy `scope` of 'church' still acts as Self.
+     * The stored `scope` column is a denormalized annotation and is never
+     * trusted for access decisions. Scope is derived from the user's role
+     * and explicitly assigned permissions, which is the authoritative source
+     * that the authorization system enforces.
      */
     public function getScope(): UserScope
     {
-        return $this->roleDefaultScope();
+        $role = $this->role;
+
+        // Platform admin has church-wide authority
+        if ($role === UserRole::PlatformAdmin) {
+            return UserScope::Church;
+        }
+
+        // Admin has church-wide authority
+        if ($role === UserRole::Admin) {
+            return UserScope::Church;
+        }
+
+        // Stage admin and stage secretary have stage scope
+        // The role itself implies stage authority; stage_id is supplementary
+        if ($role === UserRole::StageAdmin || $role === UserRole::StageSecretary) {
+            return UserScope::Stage;
+        }
+
+        // Servant scope is always ClassScope
+        if ($role === UserRole::Servant) {
+            return UserScope::ClassScope;
+        }
+
+        // Member scope is Self
+        if ($role === UserRole::Member) {
+            return UserScope::Self;
+        }
+
+        // Assistant roles
+        if ($role->isAssistant()) {
+            // AssistantAdmin base scope is Church (assists Church Admin)
+            if ($role === UserRole::AssistantAdmin) {
+                return UserScope::Church;
+            }
+
+            // Check for active assistant assignment
+            $assignment = $this->freshAssistantAssignment();
+
+            if ($assignment !== null) {
+                if ($assignment->assistant_type === UserRole::AssistantGeneralSecretary->value) {
+                    return UserScope::Church;
+                }
+
+                if ($assignment->assistant_type === UserRole::AssistantStageAdmin->value) {
+                    return $this->stage_id
+                        ? UserScope::Stage
+                        : UserScope::Self;
+                }
+            }
+
+            // Without active assignment, use role base scope
+            if ($role === UserRole::AssistantGeneralSecretary) {
+                return UserScope::Self;
+            }
+
+            return UserScope::Self;
+        }
+
+        // Fallback to default scope
+        return $role->defaultScope();
     }
 
     /**
-     * The widest scope the role is allowed to act with.
+     * The assistant assignments this user received.
+     *
+     * Kept as a real relation (not an ad-hoc query) so it can be eager loaded
+     * and so the foreign key/local key pair is declared once.
+     *
+     * @return HasMany<AssistantAssignment, $this>
      */
-    private function roleDefaultScope(): UserScope
+    public function assistantAssignments(): HasMany
     {
-        return match ($this->role) {
-            UserRole::PlatformAdmin,
-            UserRole::Admin,
-            UserRole::AssistantAdmin => UserScope::Church,
-            // Stage admins and stage secretaries never fall back to a class or
-            // personal scope. A missing or invalid explicit assignment resolves
-            // to an empty Stage scope.
-            UserRole::StageAdmin,
-            UserRole::StageSecretary => UserScope::Stage,
-            UserRole::Servant => UserScope::ClassScope,
-            UserRole::Member => UserScope::Self,
-        };
+        return $this->hasMany(AssistantAssignment::class, 'assistant_user_id');
     }
 
+    /**
+     * The assignments this user delegated to an assistant.
+     *
+     * @return HasMany<AssistantAssignment, $this>
+     */
+    public function delegatedAssignments(): HasMany
+    {
+        return $this->hasMany(AssistantAssignment::class, 'principal_user_id');
+    }
+
+    /**
+     * The most recent active assistant assignment for this user.
+     *
+     * A legacy `assistant_admin` without a row here is deliberately inert: the
+     * role value is preserved for data compatibility but grants no authority.
+     *
+     * @return HasOne<AssistantAssignment, $this>
+     */
+    public function assistantAssignment(): HasOne
+    {
+        return $this->hasOne(AssistantAssignment::class, 'assistant_user_id')
+            ->where('assignment_status', 'active')
+            ->latest('assigned_at');
+    }
+
+    public function freshAssistantAssignment(): ?AssistantAssignment
+    {
+        if ($this->getKey() === null) {
+            return null;
+        }
+
+        return $this->assistantAssignment()->first();
+    }
+
+    public function hasActiveAssistantAssignment(): bool
+    {
+        return $this->freshAssistantAssignment() !== null;
+    }
+
+    /**
+     * Whether this user holds an active Assistant General Secretary delegation.
+     *
+     * This is the only way a user with an assistant role inherits
+     * General-Secretary-tier helpers; the role value alone is not enough.
+     */
+    public function isActiveAssistantGeneralSecretary(): bool
+    {
+        $assignment = $this->freshAssistantAssignment();
+
+        return $this->role === UserRole::AssistantGeneralSecretary
+            && $assignment !== null
+            && $assignment->assistant_type === UserRole::AssistantGeneralSecretary->value;
+    }
+
+    /**
+     * Whether this user holds an active Assistant Stage Admin delegation.
+     */
+    public function isActiveAssistantStageAdmin(): bool
+    {
+        $assignment = $this->freshAssistantAssignment();
+
+        return $this->role === UserRole::AssistantStageAdmin
+            && $assignment !== null
+            && $assignment->assistant_type === UserRole::AssistantStageAdmin->value
+            && $assignment->stage_id !== null;
+    }
+
+    /**
+     * General-Secretary-tier helper used by policies and request classes.
+     *
+     * Historically this returned true for the legacy `assistant_admin` value,
+     * which made every caller treat an assistant as a church administrator
+     * without a principal or a delegated permission set. The legacy value now
+     * grants nothing; only an explicit, active Assistant General Secretary
+     * assignment reaches this tier.
+     */
     public function isAdminOrAssistantAdmin(): bool
     {
-        return in_array($this->role, [UserRole::Admin, UserRole::AssistantAdmin], true);
+        return $this->isAdmin() || $this->isActiveAssistantGeneralSecretary();
     }
 
     public function getTotalPointsAttribute(): int
@@ -524,9 +678,11 @@ class User extends Authenticatable
 
     protected static function booted(): void
     {
+        static::addGlobalScope(new UserTenantScope);
+
         static::creating(function (User $user) {
             if (empty($user->attendance_qr_token)) {
-                $user->attendance_qr_token = self::generateAttendanceQrToken();
+                $user->attendance_qr_token = User::generateAttendanceQrToken();
             }
         });
 
@@ -543,7 +699,11 @@ class User extends Authenticatable
     {
         do {
             $token = Str::random(64);
-        } while (static::where('attendance_qr_token', $token)->exists());
+        } while (
+            static::withoutGlobalScope(UserTenantScope::class)
+                ->where('attendance_qr_token', $token)
+                ->exists()
+        );
 
         return $token;
     }

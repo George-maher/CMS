@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Contracts\ScopeResolverInterface;
 use App\Enums\UserRole;
 use App\Enums\UserScope;
 use App\Models\Church;
@@ -68,7 +69,7 @@ class ClassSecretaryScopeTest extends TestCase
         [$stageAdminA2, $stageAdminA2Token] = $makeUser(UserRole::StageAdmin, $churchA->id, $stageA2->id, null, UserScope::Stage->value);
         [$stageAdminNoStage, $stageAdminNoStageToken] = $makeUser(UserRole::StageAdmin, $churchA->id, null, null, UserScope::Stage->value);
         [$admin, $adminToken] = $makeUser(UserRole::Admin, $churchA->id, null, null, UserScope::Church->value);
-        [$assistant, $assistantToken] = $makeUser(UserRole::AssistantAdmin, $churchA->id, null, null, UserScope::Church->value);
+        [$assistant, $assistantToken] = $makeUser(UserRole::AssistantAdmin, $churchA->id, $stageA1->id, null, UserScope::Stage->value);
         [$servantA1, $servantA1Token] = $makeUser(UserRole::Servant, $churchA->id, $stageA1->id, $classA1->id, UserScope::ClassScope->value);
         [$servantA2, $servantA2Token] = $makeUser(UserRole::Servant, $churchA->id, $stageA2->id, $classA2->id, UserScope::ClassScope->value);
         [$servantB1, $servantB1Token] = $makeUser(UserRole::Servant, $churchB->id, $stageB1->id, $classB1->id, UserScope::ClassScope->value);
@@ -390,42 +391,91 @@ class ClassSecretaryScopeTest extends TestCase
     // Church-wide roles
     // -----------------------------------------------------------------
 
-    public function test_admin_and_assistant_admin_keep_church_wide_class_access(): void
+    public function test_admin_broad_scope_contrasted_with_the_inert_legacy_assistant_value(): void
     {
         $s = $this->makeScenario();
 
-        foreach ([$s['adminToken'], $s['assistantToken']] as $token) {
-            $this->authAs($token)
-                ->getJson("/api/v1/classes/{$s['classA1']->id}/detail")
-                ->assertStatus(200);
+        // Admin has church-wide class access.
+        $this->authAs($s['adminToken'])
+            ->getJson("/api/v1/classes/{$s['classA1']->id}/detail")
+            ->assertStatus(200);
 
-            $this->authAs($token)
-                ->getJson("/api/v1/classes/{$s['classA2']->id}/detail")
-                ->assertStatus(200);
+        $this->authAs($s['adminToken'])
+            ->getJson("/api/v1/classes/{$s['classA2']->id}/detail")
+            ->assertStatus(200);
 
-            // Cross-church stays invisible for both.
-            $this->authAs($token)
-                ->getJson("/api/v1/classes/{$s['classB1']->id}/detail")
-                ->assertStatus(404);
-        }
+        // Cross-church stays invisible for admin.
+        $this->authAs($s['adminToken'])
+            ->getJson("/api/v1/classes/{$s['classB1']->id}/detail")
+            ->assertStatus(404);
+
+        // The retired `assistant_admin` value is inert. The fixture still
+        // carries `users.scope = stage` and `stage_id = A1`, which is exactly
+        // the legacy shape that used to grant stage-tier access: the stored
+        // scope column must not be trusted, so the resolved scope is Self.
+        $this->assertSame(
+            UserScope::Self,
+            app(ScopeResolverInterface::class)->getScope($s['assistant']),
+            'A legacy assistant_admin without an active assignment must resolve to Self scope.'
+        );
+
+        $this->authAs($s['assistantToken'])
+            ->getJson("/api/v1/classes/{$s['classA1']->id}/detail")
+            ->assertStatus(403);
+
+        $this->authAs($s['assistantToken'])
+            ->getJson("/api/v1/classes/{$s['classA2']->id}/detail")
+            ->assertStatus(403);
+
+        // The legacy value has no permission at all, so the request is refused
+        // at the middleware boundary (403) before any class lookup happens.
+        // That is stronger than concealment: a cross-church id never reaches
+        // the controller, so it cannot be probed for existence either way.
+        $this->authAs($s['assistantToken'])
+            ->getJson("/api/v1/classes/{$s['classB1']->id}/detail")
+            ->assertStatus(403);
     }
 
-    public function test_admin_and_assistant_admin_can_assign_secretaries_in_any_stage_of_their_church(): void
+    public function test_general_secretary_assigns_secretaries_in_any_stage_while_the_legacy_assistant_cannot(): void
     {
         $s = $this->makeScenario();
 
+        // The General Secretary is church-wide: both stages of their church.
         $this->authAs($s['adminToken'])
             ->postJson("/api/v1/classes/{$s['classA1']->id}/assign-secretary", [
                 'user_id' => $s['servantA1']->id,
             ])
             ->assertStatus(200);
 
-        $this->authAs($s['assistantToken'])
+        $this->authAs($s['adminToken'])
             ->postJson("/api/v1/classes/{$s['classA2']->id}/assign-secretary", [
                 'user_id' => $s['servantA2']->id,
             ])
             ->assertStatus(200);
 
+        // The retired value holds no delegated authority, so every class
+        // mutation is refused — same church, other stage, and other church.
+        $this->authAs($s['assistantToken'])
+            ->postJson("/api/v1/classes/{$s['classA2']->id}/assign-secretary", [
+                'user_id' => $s['servantA2']->id,
+            ])
+            ->assertStatus(403);
+
+        $this->authAs($s['assistantToken'])
+            ->postJson("/api/v1/classes/{$s['classA1']->id}/assign-secretary", [
+                'user_id' => $s['servantA1']->id,
+            ])
+            ->assertStatus(403);
+
+        // No permission means no lookup: the cross-church id is refused at the
+        // middleware boundary, so it never reaches the policy or the database.
+        $this->authAs($s['assistantToken'])
+            ->postJson("/api/v1/classes/{$s['classB1']->id}/assign-secretary", [
+                'user_id' => $s['servantB1']->id,
+            ])
+            ->assertStatus(403);
+
+        // The refusals changed nothing: the General Secretary's writes stand.
         $this->assertDatabaseHas('classes', [
             'id' => $s['classA1']->id,
             'class_secretary_id' => $s['servantA1']->id,
@@ -433,6 +483,10 @@ class ClassSecretaryScopeTest extends TestCase
         $this->assertDatabaseHas('classes', [
             'id' => $s['classA2']->id,
             'class_secretary_id' => $s['servantA2']->id,
+        ]);
+        $this->assertDatabaseHas('classes', [
+            'id' => $s['classB1']->id,
+            'class_secretary_id' => null,
         ]);
     }
 

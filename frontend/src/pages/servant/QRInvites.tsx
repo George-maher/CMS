@@ -326,9 +326,9 @@ export default function ServantQRInvites() {
 
       <Modal isOpen={!!selectedUrl} onClose={handleCloseResult} title={t('qr.createdModalTitle')} size="lg">
         <div className="flex flex-col items-center space-y-4">
-          {qrDataUrl && <img src={qrDataUrl} alt={t('common.qrCode')} className="h-64 w-64 max-w-full" />}
+          {qrDataUrl && <img src={qrDataUrl} alt={t('common.qrCode')} className="aspect-square h-auto w-full max-w-64" />}
           <p className="text-sm text-secondary">{t('qr.sharePrompt')}</p>
-          <div className="w-full rounded-lg bg-surface-secondary p-4 break-all">
+          <div className="max-h-32 w-full overflow-y-auto rounded-lg bg-surface-secondary p-4 break-all">
             <code className="text-sm whitespace-pre-wrap break-all">{selectedUrl}</code>
           </div>
           <button onClick={() => { navigator.clipboard.writeText(selectedUrl ?? ''); toast.success(t('common.copied')); handleCloseResult() }}

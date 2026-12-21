@@ -3,6 +3,8 @@
 namespace App\Http\Middleware;
 
 use App\Models\User;
+use App\Services\AuthTokenService;
+use App\Traits\ApiResponseTrait;
 use Carbon\Carbon;
 use Closure;
 use Illuminate\Http\Request;
@@ -11,6 +13,12 @@ use Symfony\Component\HttpFoundation\Response;
 
 class TrackActivity
 {
+    use ApiResponseTrait;
+
+    public function __construct(
+        private readonly AuthTokenService $authTokenService,
+    ) {}
+
     public function handle(Request $request, Closure $next): Response
     {
         /** @var User|null $user */
@@ -23,11 +31,9 @@ class TrackActivity
             $inactivityLimit = config('session.inactivity_timeout', 60);
 
             if ($lastActivity instanceof Carbon && now()->diffInMinutes($lastActivity) > $inactivityLimit) {
-                $user->tokens()->where('id', $user->currentAccessToken()->id)->delete();
+                $this->authTokenService->revokeCurrentAccessToken($user->currentAccessToken(), 'inactivity_timeout');
 
-                return response()->json([
-                    'message' => 'Session expired due to inactivity. Please log in again.',
-                ], 401);
+                return $this->unauthorized('Session expired due to inactivity. Please log in again.');
             }
 
             Cache::put($cacheKey, now(), now()->addMinutes($inactivityLimit * 2));

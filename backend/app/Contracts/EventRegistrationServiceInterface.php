@@ -7,7 +7,10 @@ use App\Models\EventRegistration;
 
 interface EventRegistrationServiceInterface
 {
-    /** @param array<string, mixed> $filters */
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{data: mixed, meta: array<string, mixed>}
+     */
     public function listForEvent(Event $event, int $perPage = 20, array $filters = []): array;
 
     public function register(Event $event, int $userId, ?int $registeredBy = null, ?string $notes = null): EventRegistration;
@@ -32,6 +35,7 @@ interface EventRegistrationServiceInterface
 
     public function setAttendanceStatus(EventRegistration $registration, string $status): EventRegistration;
 
+    /** @return array{data: mixed} */
     public function myRegistrations(int $userId): array;
 
     public function submitMemberReservationRequest(

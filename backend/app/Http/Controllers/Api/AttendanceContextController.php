@@ -21,33 +21,32 @@ class AttendanceContextController extends Controller
         $this->authorize('viewAny', AttendanceContext::class);
 
         $result = $this->contextService->list(
-            perPage: $request->input('per_page', 15),
+            perPage: $request->integer('per_page', 15),
         );
 
-        return response()->json([
-            'data' => $result['data'],
-            'meta' => $result['meta'],
-        ]);
+        return $this->success($result['data'], 'Success.', 200, $result['meta']);
     }
 
     public function active(): JsonResponse
     {
-        return response()->json($this->contextService->listActive());
+        return $this->respondWithPayload($this->contextService->listActive());
     }
 
     public function store(StoreAttendanceContextRequest $request): JsonResponse
     {
         $this->authorize('create', AttendanceContext::class);
 
+        /** @var User $user */
+        $user = $request->user();
+        /** @var int $creatorId */
+        $creatorId = $user->id;
+
         $result = $this->contextService->create(
             data: $request->validated(),
-            creatorId: $request->user()->id,
+            creatorId: $creatorId,
         );
 
-        return response()->json([
-            'message' => 'Attendance context created successfully.',
-            'data' => $result['data'],
-        ], 201);
+        return $this->created($result['data'], 'Attendance context created successfully.');
     }
 
     public function show(int $id): JsonResponse
@@ -58,10 +57,10 @@ class AttendanceContextController extends Controller
         $result = $this->contextService->findById($id);
 
         if (! $result) {
-            return response()->json(['message' => 'Attendance context not found.'], 404);
+            return $this->notFound('Attendance context not found.');
         }
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     public function update(StoreAttendanceContextRequest $request, int $id): JsonResponse
@@ -77,10 +76,7 @@ class AttendanceContextController extends Controller
             updaterId: $user->id,
         );
 
-        return response()->json([
-            'message' => 'Attendance context updated successfully.',
-            'data' => $result['data'],
-        ]);
+        return $this->success($result['data'], 'Attendance context updated successfully.', 200);
     }
 
     public function destroy(int $id): JsonResponse
@@ -90,9 +86,7 @@ class AttendanceContextController extends Controller
 
         $this->contextService->delete($id);
 
-        return response()->json([
-            'message' => 'Attendance context deleted successfully.',
-        ]);
+        return $this->success(null, 'Attendance context deleted successfully.');
     }
 
     public function toggleActive(int $id): JsonResponse
@@ -108,11 +102,9 @@ class AttendanceContextController extends Controller
             updaterId: $user->id,
         );
 
-        $status = $context->fresh()->is_active ? 'activated' : 'archived';
+        $fresh = $context->fresh();
+        $status = $fresh !== null && $fresh->is_active ? 'activated' : 'archived';
 
-        return response()->json([
-            'message' => "Attendance context {$status} successfully.",
-            'data' => $result['data'],
-        ]);
+        return $this->success($result['data'], "Attendance context {$status} successfully.", 200);
     }
 }

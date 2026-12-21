@@ -3,18 +3,21 @@
 namespace App\Http\Middleware;
 
 use App\Models\User;
+use App\Traits\ApiResponseTrait;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 class RoleMiddleware
 {
+    use ApiResponseTrait;
+
     public function handle(Request $request, Closure $next, string ...$roles): Response
     {
         $user = $request->user();
 
         if (! $user) {
-            return response()->json(['message' => 'Unauthenticated.'], 401);
+            return $this->unauthorized();
         }
 
         /** @var User $user */
@@ -27,7 +30,7 @@ class RoleMiddleware
         }
 
         if (! in_array($user->role->value, $allowedRoles, true)) {
-            return response()->json(['message' => 'Forbidden. You do not have the required role.'], 403);
+            return $this->forbidden('Forbidden. You do not have the required role.');
         }
 
         /** @var Response $response */

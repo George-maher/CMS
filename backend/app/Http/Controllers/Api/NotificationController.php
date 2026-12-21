@@ -26,7 +26,7 @@ class NotificationController extends Controller
             perPage: $request->integer('per_page', 15),
         );
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     public function unreadCount(Request $request): JsonResponse
@@ -38,11 +38,7 @@ class NotificationController extends Controller
 
         $count = $this->notificationService->unreadCount($userId);
 
-        return response()->json([
-            'data' => [
-                'unread_count' => $count,
-            ],
-        ]);
+        return $this->success(['unread_count' => $count]);
     }
 
     public function markAsRead(Request $request, int $id): JsonResponse
@@ -54,9 +50,7 @@ class NotificationController extends Controller
 
         $this->notificationService->markAsRead($id, $userId);
 
-        return response()->json([
-            'message' => 'Notification marked as read.',
-        ]);
+        return $this->success(null, 'Notification marked as read.');
     }
 
     public function markAllAsRead(Request $request): JsonResponse
@@ -68,8 +62,6 @@ class NotificationController extends Controller
 
         $this->notificationService->markAllAsRead($userId);
 
-        return response()->json([
-            'message' => 'All notifications marked as read.',
-        ]);
+        return $this->success(null, 'All notifications marked as read.');
     }
 }

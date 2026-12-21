@@ -28,7 +28,7 @@ class EventRegistrationController extends Controller
         $event = $this->findEvent($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         /** @var array<string, mixed> $filters */
@@ -38,7 +38,7 @@ class EventRegistrationController extends Controller
 
         $result = $this->registrationService->listForEvent($event, $perPage, $filters);
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     public function store(StoreEventRegistrationRequest $request, int $id): JsonResponse
@@ -51,7 +51,7 @@ class EventRegistrationController extends Controller
         $event = $this->findEvent($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         /** @var int $memberId */
@@ -68,10 +68,7 @@ class EventRegistrationController extends Controller
 
         // Responsible-servant notification is created inside the registration
         // service (notifyRegistration); avoid duplicate notifications here.
-        return response()->json([
-            'message' => 'Reservation request submitted successfully.',
-            'data' => new EventRegistrationResource($registration->load(['user.classe', 'event'])),
-        ], 201);
+        return $this->created(new EventRegistrationResource($registration->load(['user.classe', 'event'])), 'Reservation request submitted successfully.');
     }
 
     public function getEventReservationRequests(int $id): JsonResponse
@@ -79,7 +76,7 @@ class EventRegistrationController extends Controller
         $event = $this->findEvent($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         $registrations = EventRegistration::query()
@@ -102,9 +99,7 @@ class EventRegistrationController extends Controller
             ->orderBy('created_at')
             ->get();
 
-        return response()->json([
-            'data' => EventRegistrationResource::collection($registrations->load(['user.classe', 'event'])),
-        ]);
+        return $this->success(EventRegistrationResource::collection($registrations->load(['user.classe', 'event'])));
     }
 
     public function submitMemberReservationRequest(Request $request, int $id): JsonResponse
@@ -115,7 +110,7 @@ class EventRegistrationController extends Controller
         $event = $this->findEvent($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         /** @var string $status */
@@ -131,7 +126,7 @@ class EventRegistrationController extends Controller
             RegistrationStatus::NotReserved->value,
             RegistrationStatus::Thinking->value,
         ], true)) {
-            return response()->json(['message' => 'Invalid reservation status.'], 422);
+            return $this->validationError('Invalid reservation status.');
         }
 
         /** @var string|null $bookedWith */
@@ -159,10 +154,7 @@ class EventRegistrationController extends Controller
             $medicationTime
         );
 
-        return response()->json([
-            'message' => 'Reservation request submitted successfully.',
-            'data' => new EventRegistrationResource($registration->load(['user.classe', 'event'])),
-        ], 201);
+        return $this->created(new EventRegistrationResource($registration->load(['user.classe', 'event'])), 'Reservation request submitted successfully.');
     }
 
     public function my(Request $request): JsonResponse
@@ -173,7 +165,7 @@ class EventRegistrationController extends Controller
         $userId = $user->id;
         $result = $this->registrationService->myRegistrations($userId);
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     public function selfRegister(Request $request, int $id): JsonResponse
@@ -186,15 +178,12 @@ class EventRegistrationController extends Controller
         $event = $this->findEvent($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         $registration = $this->registrationService->registerSelf($event, $userId);
 
-        return response()->json([
-            'message' => 'Reservation request submitted successfully.',
-            'data' => new EventRegistrationResource($registration->load(['user.classe', 'event'])),
-        ], 201);
+        return $this->created(new EventRegistrationResource($registration->load(['user.classe', 'event'])), 'Reservation request submitted successfully.');
     }
 
     public function confirm(int $id, int $regId): JsonResponse
@@ -207,10 +196,7 @@ class EventRegistrationController extends Controller
 
         $updated = $this->registrationService->confirm($registration);
 
-        return response()->json([
-            'message' => 'Registration confirmed.',
-            'data' => new EventRegistrationResource($updated),
-        ]);
+        return $this->success(new EventRegistrationResource($updated), 'Registration confirmed.', 200);
     }
 
     public function cancel(int $id, int $regId): JsonResponse
@@ -223,10 +209,7 @@ class EventRegistrationController extends Controller
 
         $updated = $this->registrationService->cancel($registration);
 
-        return response()->json([
-            'message' => 'Registration cancelled.',
-            'data' => new EventRegistrationResource($updated),
-        ]);
+        return $this->success(new EventRegistrationResource($updated), 'Registration cancelled.', 200);
     }
 
     public function waitlist(int $id, int $regId): JsonResponse
@@ -239,10 +222,7 @@ class EventRegistrationController extends Controller
 
         $updated = $this->registrationService->moveToWaitlist($registration);
 
-        return response()->json([
-            'message' => 'Participant moved to the waitlist.',
-            'data' => new EventRegistrationResource($updated),
-        ]);
+        return $this->success(new EventRegistrationResource($updated), 'Participant moved to the waitlist.', 200);
     }
 
     public function update(UpdateEventRegistrationRequest $request, int $id, int $regId): JsonResponse
@@ -267,10 +247,7 @@ class EventRegistrationController extends Controller
             $updated = $this->registrationService->updateNotes($updated, strval($notes ?? ''));
         }
 
-        return response()->json([
-            'message' => 'Registration updated.',
-            'data' => new EventRegistrationResource($updated),
-        ]);
+        return $this->success(new EventRegistrationResource($updated), 'Registration updated.', 200);
     }
 
     public function destroy(int $id, int $regId): JsonResponse
@@ -283,9 +260,7 @@ class EventRegistrationController extends Controller
 
         $this->registrationService->remove($registration);
 
-        return response()->json([
-            'message' => 'Participant removed from the event.',
-        ]);
+        return $this->success(null, 'Participant removed from the event.');
     }
 
     public function checkIn(int $id, int $regId, Request $request): JsonResponse
@@ -303,10 +278,7 @@ class EventRegistrationController extends Controller
 
         $updated = $this->registrationService->checkIn($registration, $checkedInBy);
 
-        return response()->json([
-            'message' => 'Participant checked in.',
-            'data' => new EventRegistrationResource($updated),
-        ]);
+        return $this->success(new EventRegistrationResource($updated), 'Participant checked in.', 200);
     }
 
     public function undoCheckIn(int $id, int $regId): JsonResponse
@@ -319,10 +291,7 @@ class EventRegistrationController extends Controller
 
         $updated = $this->registrationService->undoCheckIn($registration);
 
-        return response()->json([
-            'message' => 'Check-in undone.',
-            'data' => new EventRegistrationResource($updated),
-        ]);
+        return $this->success(new EventRegistrationResource($updated), 'Check-in undone.', 200);
     }
 
     public function checkInByToken(EventCheckInRequest $request, int $id): JsonResponse
@@ -335,7 +304,7 @@ class EventRegistrationController extends Controller
         $event = $this->findEvent($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         /** @var string $token */
@@ -343,10 +312,7 @@ class EventRegistrationController extends Controller
 
         $registration = $this->registrationService->checkInByToken($event, $token, $checkedInBy);
 
-        return response()->json([
-            'message' => 'Participant checked in.',
-            'data' => new EventRegistrationResource($registration),
-        ]);
+        return $this->success(new EventRegistrationResource($registration), 'Participant checked in.', 200);
     }
 
     public function assignBus(Request $request, int $id, int $regId): JsonResponse
@@ -354,13 +320,13 @@ class EventRegistrationController extends Controller
         $event = $this->findEvent($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         [, $registration] = $this->resolveRegistration($id, $regId);
 
         if ($registration === null) {
-            return response()->json(['message' => 'Registration not found.'], 404);
+            return $this->notFound('Registration not found.');
         }
 
         $busIdRaw = $request->input('bus_id');
@@ -370,17 +336,12 @@ class EventRegistrationController extends Controller
         } elseif (is_numeric($busIdRaw)) {
             $busId = (int) $busIdRaw;
         } else {
-            return response()->json([
-                'message' => 'The selected bus is invalid.',
-            ], 422);
+            return $this->validationError('The selected bus is invalid.');
         }
 
         $updated = $this->scheduleService->assignBus($event, $registration->id, $busId);
 
-        return response()->json([
-            'message' => $busId !== null ? 'Bus assigned.' : 'Bus assignment removed.',
-            'data' => new EventRegistrationResource($updated),
-        ]);
+        return $this->success(new EventRegistrationResource($updated), $busId !== null ? 'Bus assigned.' : 'Bus assignment removed.', 200);
     }
 
     /**
@@ -408,7 +369,7 @@ class EventRegistrationController extends Controller
 
     private function notFoundResponse(string $entity): JsonResponse
     {
-        return response()->json(['message' => $entity.' not found.'], 404);
+        return $this->notFound($entity.' not found.');
     }
 
     private function findEvent(int $id): ?Event

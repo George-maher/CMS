@@ -17,7 +17,7 @@ class ProfileUpdateRequestResource extends JsonResource
             'id' => $this->id,
             'user_id' => $this->user_id,
             'church_id' => $this->church_id,
-            'reviewer_id' => $this->reviewer_id,
+            'reviewed_by' => $this->reviewed_by,
             'status' => $this->status?->value,
             'status_label' => $this->status?->label(),
             'old_values' => $this->old_values,

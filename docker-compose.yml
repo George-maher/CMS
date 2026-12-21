@@ -48,18 +48,25 @@ services:
     working_dir: /var/www
     volumes:
       - backend_storage:/var/www/storage
-    env_file:
-      - ./backend/.env
     environment:
       APP_ENV: ${APP_ENV:-development}
       APP_DEBUG: ${APP_DEBUG:-false}
       RUN_MIGRATIONS: "true"
       # Container-to-container networking: the host-facing DB_PORT (5433) must
       # NOT be used here, and `localhost` would point at the app container.
+      # The DB_HOST depends on APP_ENV:
+      #   - local: 127.0.0.1 (host Docker) or postgres (docker network)
+      #   - testing: postgres (docker network) + church_management_test
+      #   - production: Supabase hostname (set via env) + Direct Connection with TLS
       DB_CONNECTION: pgsql
-      DB_HOST: postgres
-      DB_PORT: "5432"
+      DB_HOST: ${DB_HOST:-postgres}
+      DB_PORT: ${DB_PORT:-5432}
       DB_DATABASE: ${DB_DATABASE:-church_management}
+      DB_SSLMODE: ${DB_SSLMODE:-prefer}
+      # PDO TLS options
+      PGSSLROOTCERT: ${PGSSLROOTCERT:-}
+      DB_EMULATE_PREPARES: ${DB_EMULATE_PREPARES:-false}
+
       DB_USERNAME: ${DB_USERNAME:-postgres}
       DB_PASSWORD: ${DB_PASSWORD:-postgres}
     networks:
@@ -163,17 +170,18 @@ services:
     command: php artisan queue:work database --sleep=3 --tries=3 --backoff=60 --timeout=90 --queue=default
     volumes:
       - backend_storage:/var/www/storage
-    env_file:
-      - ./backend/.env
     environment:
       APP_ENV: ${APP_ENV:-development}
       APP_DEBUG: ${APP_DEBUG:-false}
       # Only the app service migrates — prevents concurrent-migration races.
       RUN_MIGRATIONS: "false"
       DB_CONNECTION: pgsql
-      DB_HOST: postgres
-      DB_PORT: "5432"
+      DB_HOST: ${DB_HOST:-postgres}
+      DB_PORT: ${DB_PORT:-5432}
       DB_DATABASE: ${DB_DATABASE:-church_management}
+      DB_SSLMODE: ${DB_SSLMODE:-prefer}
+      PGSSLROOTCERT: ${PGSSLROOTCERT:-}
+      DB_EMULATE_PREPARES: ${DB_EMULATE_PREPARES:-false}
       DB_USERNAME: ${DB_USERNAME:-postgres}
       DB_PASSWORD: ${DB_PASSWORD:-postgres}
     networks:
@@ -209,17 +217,18 @@ services:
     command: php artisan schedule:work
     volumes:
       - backend_storage:/var/www/storage
-    env_file:
-      - ./backend/.env
     environment:
       APP_ENV: ${APP_ENV:-development}
       APP_DEBUG: ${APP_DEBUG:-false}
       # Only the app service migrates — prevents concurrent-migration races.
       RUN_MIGRATIONS: "false"
       DB_CONNECTION: pgsql
-      DB_HOST: postgres
-      DB_PORT: "5432"
+      DB_HOST: ${DB_HOST:-postgres}
+      DB_PORT: ${DB_PORT:-5432}
       DB_DATABASE: ${DB_DATABASE:-church_management}
+      DB_SSLMODE: ${DB_SSLMODE:-prefer}
+      PGSSLROOTCERT: ${PGSSLROOTCERT:-}
+      DB_EMULATE_PREPARES: ${DB_EMULATE_PREPARES:-false}
       DB_USERNAME: ${DB_USERNAME:-postgres}
       DB_PASSWORD: ${DB_PASSWORD:-postgres}
     networks:

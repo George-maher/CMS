@@ -14,6 +14,7 @@ use App\Models\Church;
 use App\Models\Classe;
 use App\Models\QRInvite;
 use App\Models\Scopes\ChurchScope;
+use App\Models\Scopes\UserTenantScope;
 use App\Models\Stage;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthService implements AuthServiceInterface
 {
@@ -29,6 +31,8 @@ class AuthService implements AuthServiceInterface
         private readonly QRInviteServiceInterface $qrInviteService,
         private readonly PasswordResetRequestServiceInterface $passwordResetRequestService,
         private readonly CacheService $cacheService,
+        private readonly RoleAssignmentService $roleAssignment,
+        private readonly AuthTokenService $authTokenService,
     ) {}
 
     /**
@@ -45,7 +49,8 @@ class AuthService implements AuthServiceInterface
     private const DUMMY_PASSWORD_HASH = '$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi';
 
     /** @param array<string, mixed> $credentials */
-    public function login(array $credentials): array
+    /** @param array{device_name?: string|null, ip_address?: string|null, user_agent?: string|null} $metadata */
+    public function login(array $credentials, array $metadata = []): array
     {
         /** @var string $email */
         $email = $credentials['email'];
@@ -112,7 +117,7 @@ class AuthService implements AuthServiceInterface
             }
         }
 
-        $token = $user->createToken('auth-token', [$user->role->value])->plainTextToken;
+        $issued = $this->authTokenService->createSession($user, $metadata);
 
         // Login is a public route: the fail-closed ChurchScope must not null out
         // the user's own class relation in the response.
@@ -137,13 +142,11 @@ class AuthService implements AuthServiceInterface
         // Pending/rejected applicants receive an authenticated token so they can
         // track their application status and log out. Application access is later
         // enforced server-side by the CheckApproval/EnsureApproval middleware.
-        return [
+        return array_merge($issued, [
             'user' => $user,
-            'token' => $token,
-            'token_type' => 'Bearer',
             'application_status' => $user->application_status,
             'rejection_reason' => $rejectionReason,
-        ];
+        ]);
     }
 
     /**
@@ -170,7 +173,8 @@ class AuthService implements AuthServiceInterface
     }
 
     /** @param array<string, mixed> $credentials */
-    public function platformLogin(array $credentials): array
+    /** @param array{device_name?: string|null, ip_address?: string|null, user_agent?: string|null} $metadata */
+    public function platformLogin(array $credentials, array $metadata = []): array
     {
         /** @var string $email */
         $email = $credentials['email'];
@@ -210,13 +214,34 @@ class AuthService implements AuthServiceInterface
             throw new LoginFailedException(LoginFailureCode::ApplicationRejected);
         }
 
-        $token = $user->createToken('auth-token', [$user->role->value])->plainTextToken;
+        $issued = $this->authTokenService->createSession($user, $metadata);
 
-        return [
+        return array_merge($issued, [
             'user' => $user->load(['classe', 'stage', 'createdBy', 'invite', 'servant', 'church']),
-            'token' => $token,
-            'token_type' => 'Bearer',
-        ];
+        ]);
+    }
+
+    /**
+     * @param  array{ip_address?: string|null, user_agent?: string|null}  $metadata
+     * @return array<string, mixed>
+     */
+    public function refresh(string $refreshToken, array $metadata = []): array
+    {
+        $result = $this->authTokenService->refresh($refreshToken, $metadata);
+
+        /** @var User $user */
+        $user = $result['user'];
+        $user->load([
+            'classe' => static fn (Relation $query) => $query->withoutGlobalScope(ChurchScope::class),
+            'stage' => static fn (Relation $query) => $query->withoutGlobalScope(ChurchScope::class),
+            'servant',
+            'church',
+            'churchApplication',
+            'createdBy',
+        ]);
+        $result['user'] = $user;
+
+        return $result;
     }
 
     public function logout(User $user): void
@@ -224,7 +249,51 @@ class AuthService implements AuthServiceInterface
         /** @var int $userId */
         $userId = $user->id;
         $this->cacheService->invalidateUserAuth($userId);
-        $user->currentAccessToken()->delete();
+
+        $currentToken = $user->currentAccessToken();
+        if ($currentToken instanceof PersonalAccessToken) {
+            $this->authTokenService->revokeCurrentAccessToken($currentToken, 'logout');
+        } else {
+            $this->authTokenService->revokeAllForUser($userId, 'logout');
+        }
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    public function listSessions(User $user): array
+    {
+        $currentSessionId = $this->authTokenService->currentSessionId($user);
+
+        return $this->authTokenService->listActiveSessionsForUser($user)
+            ->map(static function ($session) use ($currentSessionId): array {
+                return [
+                    'id' => (int) $session->id,
+                    'device_name' => $session->device_name,
+                    'ip_address' => $session->ip_address,
+                    'user_agent' => $session->user_agent,
+                    'last_used_at' => $session->last_used_at?->toIso8601String(),
+                    'idle_expires_at' => $session->idle_expires_at->toIso8601String(),
+                    'absolute_expires_at' => $session->absolute_expires_at->toIso8601String(),
+                    'created_at' => $session->created_at?->toIso8601String(),
+                    'is_current' => $currentSessionId !== null && $currentSessionId === (int) $session->id,
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    public function revokeSession(User $user, int $sessionId): bool
+    {
+        return $this->authTokenService->revokeSessionForUser($sessionId, $user, 'user_revoked');
+    }
+
+    public function revokeAllSessions(User $user): int
+    {
+        /** @var int $userId */
+        $userId = $user->id;
+        $revoked = $this->authTokenService->revokeAllForUser($userId, 'all_sessions_revoked');
+        $this->cacheService->invalidateUserAuth($userId);
+
+        return $revoked;
     }
 
     /** @param array{password: string, invite_token?: string, stage_id?: int|string|null, class_id?: int|string|null, email?: string, name?: string} $data */
@@ -241,13 +310,12 @@ class AuthService implements AuthServiceInterface
         /** @var array{invite: QRInvite, role: UserRole} $validation */
         $validation = $this->qrInviteService->validateTokenForRegistration($inviteToken);
         $invite = $validation['invite'];
-        $role = $validation['role'];
 
         /** @var string $registerEmail */
         $registerEmail = $data['email'] ?? '';
         $data['email'] = strtolower(trim($registerEmail));
 
-        return DB::transaction(function () use ($data, $invite, $role) {
+        return DB::transaction(function () use ($data, $invite) {
             // The invite was already authorized by its token (findByToken runs
             // unscoped with explicit token binding); public registration has no
             // authenticated tenant, so the fail-closed ChurchScope must not hide
@@ -271,6 +339,21 @@ class AuthService implements AuthServiceInterface
             // checks (live creator, stage, single use) have to hold inside the
             // same lock that consumes the invite.
             $role = $this->qrInviteService->resolveInviteRole($freshInvite);
+
+            // The invitation proves the intended role, not the inviter's
+            // authority. Re-check at redemption time that the creator is still
+            // allowed to provision that role: a servant may invite a member, a
+            // General Secretary may invite stage leadership, but nobody may
+            // mint a peer church administrator.
+            /** @var User|null $inviter */
+            $inviter = User::withoutGlobalScope(UserTenantScope::class)->find($freshInvite->created_by);
+            if ($inviter === null) {
+                throw ValidationException::withMessages([
+                    'invite_token' => [__('invite.creator_not_found')],
+                ]);
+            }
+
+            $this->roleAssignment->assertProvisioningRole($inviter, $role);
 
             /** @var string $password */
             $password = $data['password'];

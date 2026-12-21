@@ -1,0 +1,206 @@
+# Phase 11 — isolated production stack (audit / verification only).
+#
+# This file is ADDITIVE. It does not modify docker-compose.yml or
+# docker-compose.override.yml, which keep running the development stack.
+#
+# Usage (never against real data):
+#   docker compose -f docker-compose.production.yml build
+#   docker compose -f docker-compose.production.yml up -d
+#
+# This is the local verification stack. It runs the database on the bundled
+# PostgreSQL service, not Supabase/Railway; confirm the actual deployment
+# topology separately before using it as a production release artifact.
+#
+# Required environment (supplied by the operator/session, never committed):
+#   P11_APP_KEY             valid 32-byte Laravel APP_KEY
+#   P11_PG_ADMIN_PASSWORD   PostgreSQL bootstrap password for the isolated server
+#   P11_CHURCH_APP_PASSWORD runtime role password (least-privilege church_app)
+#   P11_TLS_DIR             host dir containing tls.crt + tls.key for the proxy
+#   P11_PG_TLS_DIR          host dir containing the PostgreSQL server.crt/key
+#   P11_PUBLIC_ORIGIN       browser origin, e.g. https://localhost:8443
+#
+# Architecture:
+#   nginx (TLS 443, HTTP 80 redirect) -> app:8080 (php-fpm + internal nginx +
+#   queue worker + scheduler via supervisord) -> postgres:5432
+#   nginx -> frontend:80 (static production build)
+#
+# Production image tags are dedicated (`phase11-prod`) so the development
+# `:latest` images are never overwritten.
+
+name: chproject_prodtest
+
+# Bound container log growth on the Docker host. The local driver compresses
+# rotated logs (official Docker docs: max-size default 20m, max-file default
+# 5); Phase 11 sets an explicit 10m x 5 budget per container. Application logs
+# are written to stderr (LOG_CHANNEL=stderr) instead of the storage volume.
+x-logging: &default-logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "5"
+    compress: "true"
+
+services:
+  postgres:
+    image: chproject_postgres:phase11-prod
+    container_name: prodtest_postgres
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      POSTGRES_DB: church_management
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${P11_PG_ADMIN_PASSWORD:?P11_PG_ADMIN_PASSWORD is required}
+    volumes:
+      - prodtest_pgdata:/var/lib/postgresql/data
+      - ${P11_PG_TLS_DIR:?P11_PG_TLS_DIR is required}:/run/pg-tls:ro
+    networks:
+      - backend_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d church_management"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.5"
+
+  app:
+    image: chproject_app:phase11-prod
+    container_name: prodtest_app
+    restart: unless-stopped
+    logging: *default-logging
+    working_dir: /var/www
+    # No env_file: production settings are explicit below. Never inherit the
+    # developer backend/.env into a production-mode container.
+    environment:
+      APP_NAME: ChurchManager
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: ${P11_PUBLIC_ORIGIN:-https://localhost:8443}
+      FRONTEND_URL: ${P11_PUBLIC_ORIGIN:-https://localhost:8443}
+      CORS_ALLOWED_ORIGINS: ${P11_PUBLIC_ORIGIN:-https://localhost:8443}
+      APP_KEY: ${P11_APP_KEY:?P11_APP_KEY is required}
+      APP_LOCALE: en
+      APP_FALLBACK_LOCALE: en
+      BCRYPT_ROUNDS: "12"
+      SANCTUM_STATEFUL_DOMAINS: ${P11_STATEFUL_DOMAINS:-localhost,localhost:8443}
+      SANCTUM_TOKEN_PREFIX: ch_
+      SANCTUM_TOKEN_EXPIRATION: "1440"
+      # Runtime database identity: least-privilege church_app + verified TLS.
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_DATABASE: church_management
+      DB_USERNAME: church_app
+      DB_PASSWORD: ${P11_CHURCH_APP_PASSWORD:?P11_CHURCH_APP_PASSWORD is required}
+      DB_SSLMODE: verify-full
+      PGSSLROOTCERT: /var/www/pg-tls/server.crt
+      # Migrations are a separate, privileged step; the runtime never migrates.
+      RUN_MIGRATIONS: "false"
+      RUN_PERMISSION_SEEDER: "false"
+      PORT: "8080"
+      SESSION_DRIVER: database
+      SESSION_LIFETIME: "120"
+      SESSION_ENCRYPT: "true"
+      SESSION_SECURE_COOKIE: "true"
+      SESSION_SAME_SITE: lax
+      QUEUE_CONNECTION: database
+      QUEUE_FAILED_DRIVER: database-uuids
+      CACHE_STORE: file
+      FILESYSTEM_DISK: local
+      LOG_CHANNEL: stderr
+      LOG_LEVEL: warning
+      MAIL_MAILER: ${P11_MAIL_MAILER:-log}
+      TRUSTED_PROXIES: 172.16.0.0/12
+    volumes:
+      - prodtest_storage:/var/www/storage
+      - ${P11_PG_TLS_DIR:?P11_PG_TLS_DIR is required}:/var/www/pg-tls:ro
+    networks:
+      - backend_net
+    depends_on:
+      postgres:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/healthcheck.txt >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 45s
+    deploy:
+      resources:
+        limits:
+          memory: 640M
+          cpus: "1.0"
+
+  frontend:
+    image: chproject_frontend:phase11-prod
+    container_name: prodtest_frontend
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - frontend_net
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+          cpus: "0.3"
+
+  nginx:
+    image: chproject_nginx_tls:phase11-prod
+    container_name: prodtest_nginx
+    restart: unless-stopped
+    logging: *default-logging
+    ports:
+      - "127.0.0.1:8443:443"
+      # Host 8080 is reserved on this workstation; 18080 is the HTTP->HTTPS
+      # redirect listener for the isolated verification stack.
+      - "127.0.0.1:18080:80"
+    volumes:
+      - ${P11_TLS_DIR:?P11_TLS_DIR is required}:/etc/nginx/ssl:ro
+      - prodtest_storage:/var/www/storage:ro
+    networks:
+      - frontend_net
+      - backend_net
+    depends_on:
+      app:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1/healthcheck.txt >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+          cpus: "0.3"
+
+networks:
+  # No external egress for the data tier.
+  backend_net:
+    driver: bridge
+    internal: true
+  frontend_net:
+    driver: bridge
+
+volumes:
+  prodtest_pgdata:
+  prodtest_storage:

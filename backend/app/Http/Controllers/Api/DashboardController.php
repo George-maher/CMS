@@ -36,25 +36,19 @@ class DashboardController extends Controller
         // principal. The platform admin keeps its intentional cross-church
         // view.
         if ($churchId === null && ! $user->isPlatformAdmin()) {
-            return response()->json([
-                'data' => [
-                    'total_members' => 0,
-                    'active_members' => 0,
-                    'total_servants' => 0,
-                    'total_attendances' => 0,
-                    'total_points' => 0,
-                    'total_members_managed' => 0,
-                ],
-            ]);
+            return $this->success(['total_members' => 0, 'active_members' => 0, 'total_servants' => 0, 'total_attendances' => 0, 'total_points' => 0, 'total_members_managed' => 0]);
         }
 
         // Resolve the caller's authorization scope from trusted context only
         // (role + persisted stage/class assignment — never a client input).
         //
         // - platform_admin: cross-church view (churchId === null → global).
-        // - admin / assistant_admin: the whole Church (requirement: the
-        //   General Secretary is never narrowed to a single Stage).
-        // - stage_admin: exactly the assigned Stage.
+        // - admin: the whole Church (the General Secretary is never narrowed
+        //   to a single Stage).
+        // - assistant_general_secretary: the whole Church, but only through an
+        //   active assignment; unassigned assistants resolve to Self and see
+        //   no church aggregates.
+        // - stage_admin / assistant_stage_admin: exactly the assigned Stage.
         // - servant: exactly the assigned Class(es).
         // - member: their own Class (explicitly authorized scope).
         $scope = $this->scopeResolver->getScope($user);
@@ -69,7 +63,7 @@ class DashboardController extends Controller
             } else {
                 $classIds = $this->scopeResolver->allowedClassIds($user) ?? [];
                 if ($scope === UserScope::Stage) {
-                    $stageId = $user->stage_id !== null ? (int) $user->stage_id : null;
+                    $stageId = $this->scopeResolver->userStageId($user);
                 }
             }
         }
@@ -121,9 +115,7 @@ class DashboardController extends Controller
             ];
         });
 
-        return response()->json([
-            'data' => $data,
-        ]);
+        return $this->success($data);
     }
 
     /**

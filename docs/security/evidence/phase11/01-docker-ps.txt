@@ -1,0 +1,6 @@
+﻿church_frontend|chproject-frontend|Up About a minute (healthy)|0.0.0.0:3000->5173/tcp, [::]:3000->5173/tcp
+church_nginx|chproject-nginx|Up About a minute (healthy)|0.0.0.0:8000->80/tcp, [::]:8000->80/tcp
+church_scheduler|chproject_app|Up About a minute (healthy)|9000/tcp
+church_app|chproject_app|Up About a minute (healthy)|9000/tcp
+church_worker|chproject_app|Up About a minute (healthy)|9000/tcp
+church_postgres|chproject-postgres|Up 2 minutes (healthy)|0.0.0.0:5433->5432/tcp, [::]:5433->5432/tcp

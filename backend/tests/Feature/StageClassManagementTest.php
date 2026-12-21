@@ -442,24 +442,32 @@ class StageClassManagementTest extends TestCase
     }
 
     // -----------------------------------------------------------------
-    // Admin / assistant parity
+    // Admin / legacy assistant value
     // -----------------------------------------------------------------
 
-    public function test_admin_and_assistant_admin_have_identical_class_management(): void
+    public function test_general_secretary_manages_classes_while_the_legacy_assistant_value_is_inert(): void
     {
         $s = $this->makeScenario();
 
-        foreach ([
-            ['token' => $s['adminToken'], 'name' => 'Admin Class'],
-            ['token' => $s['assistantToken'], 'name' => 'Assistant Class'],
-        ] as $actor) {
-            $this->authAs($actor['token'])
-                ->postJson('/api/v1/classes', [
-                    'name' => $actor['name'],
-                    'stage_id' => $s['otherStage']->id,
-                ])
-                ->assertStatus(201);
-        }
+        // The General Secretary is church-wide: a class in another stage of
+        // their own church is allowed.
+        $this->authAs($s['adminToken'])
+            ->postJson('/api/v1/classes', [
+                'name' => 'Admin Class',
+                'stage_id' => $s['otherStage']->id,
+            ])
+            ->assertStatus(201);
+
+        // The retired `assistant_admin` value carries no delegated permission,
+        // so the same call is refused before any write.
+        $this->authAs($s['assistantToken'])
+            ->postJson('/api/v1/classes', [
+                'name' => 'Assistant Class',
+                'stage_id' => $s['otherStage']->id,
+            ])
+            ->assertStatus(403);
+
+        $this->assertDatabaseMissing('classes', ['name' => 'Assistant Class']);
 
         $this->authAs($s['adminToken'])
             ->postJson("/api/v1/classes/{$s['classA']->id}/assign-secretary", ['user_id' => $s['servants'][1]->id])
@@ -467,8 +475,9 @@ class StageClassManagementTest extends TestCase
 
         $this->authAs($s['assistantToken'])
             ->postJson("/api/v1/classes/{$s['classA']->id}/assign-secretary", ['user_id' => $s['servants'][2]->id])
-            ->assertStatus(200);
+            ->assertStatus(403);
 
-        $this->assertDatabaseHas('classes', ['id' => $s['classA']->id, 'class_secretary_id' => $s['servants'][2]->id]);
+        // The refused assignment did not replace the General Secretary's.
+        $this->assertDatabaseHas('classes', ['id' => $s['classA']->id, 'class_secretary_id' => $s['servants'][1]->id]);
     }
 }

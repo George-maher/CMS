@@ -1,0 +1,164 @@
+﻿docker :  Container prodtest_postgres Running 
+At line:10 char:8
++ $out = docker compose -f docker-compose.production.yml run --rm -e HO ...
++        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ( Container prodtest_postgres Running :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ Container prodtest_postgres Waiting 
+ Container prodtest_postgres Healthy 
+ Container chproject_prodtest-app-run-388919037d3e Creating 
+ Container chproject_prodtest-app-run-388919037d3e Created 
+[BOOT] Preparing writable Laravel directories...
+[BOOT] Validating production environment...
+[BOOT] Environment validation passed.
+[BOOT] Waiting for PostgreSQL...
+[BOOT] Database is reachable.
+[BOOT] Migrations disabled for this service (RUN_MIGRATIONS=false).
+[BOOT] Configuring Nginx for Railway PORT 8080...
+[BOOT] Building Laravel config cache...
+
+   INFO  Configuration cached successfully.  
+
+[BOOT] Building Laravel route cache...
+
+   INFO  Routes cached successfully.  
+
+[BOOT] Building Laravel view cache...
+
+
+   INFO  Blade templates cached successfully.  
+
+[BOOT] Laravel caches completed.
+[BOOT] Starting artisan process as www-data...
+
+   INFO  Preparing database.  
+
+  Creating migration table ...................................... 32.99ms DONE
+
+   INFO  Running migrations.  
+
+  0001_01_01_000000_create_users_table .......................... 38.35ms DONE
+  0001_01_01_000001_create_cache_table .......................... 22.26ms DONE
+  0001_01_01_000002_create_jobs_table ........................... 33.55ms DONE
+  0001_01_01_000003_create_personal_access_tokens_table ......... 15.94ms DONE
+  2025_01_01_000001_create_class_years_table .................... 10.82ms DONE
+  2025_01_01_000002_update_users_table .......................... 15.26ms DONE
+  2025_01_01_000003_create_qr_invites_table ..................... 26.43ms DONE
+  2025_01_01_000004_create_attendances_table .................... 24.74ms DONE
+  2025_01_01_000005_create_points_table ......................... 13.06ms DONE
+  2025_01_01_000006_add_attendance_qr_token_to_users ............. 5.29ms DONE
+  2025_01_01_000007_add_database_indexes ........................ 27.02ms DONE
+  2025_01_01_000008_create_events_table ......................... 20.72ms DONE
+  2025_01_01_000009_add_servant_id_to_users ...................... 4.63ms DONE
+  2025_01_01_000010_create_audit_logs_table ..................... 22.00ms DONE
+  2025_01_01_000011_add_invite_id_to_users ....................... 5.83ms DONE
+  2025_01_01_000012_update_qr_invite_types ....................... 0.56ms DONE
+  2025_06_01_000001_add_class_year_id_to_events .................. 8.49ms DONE
+  2025_06_02_000001_add_birthday_to_users ........................ 2.12ms DONE
+  2025_06_03_000001_add_class_year_id_to_attendances ............. 4.38ms DONE
+  2025_06_04_000001_add_type_to_events ........................... 2.61ms DONE
+  2025_06_05_000001_add_image_to_events .......................... 1.90ms DONE
+  2025_06_06_000001_add_event_id_to_attendances .................. 4.39ms DONE
+  2025_06_07_000001_create_feedback_table ....................... 12.48ms DONE
+  2025_06_08_000001_add_class_year_id_to_feedback ................ 4.82ms DONE
+  2025_06_09_000001_add_user_id_to_feedback ...................... 8.47ms DONE
+  2025_06_10_000001_fix_attendance_unique_and_event_date ........ 13.25ms DONE
+  2025_06_11_000001_add_performance_indexes ..................... 14.29ms DONE
+  2025_06_12_000001_backfill_attendance_qr_tokens ................ 1.37ms DONE
+  2025_06_13_000001_add_class_year_id_to_qr_invites .............. 4.04ms DONE
+  2025_06_13_000002_add_church_id_to_event_views ................. 0.51ms DONE
+  2025_06_14_000001_create_daily_verses_table ................... 16.90ms DONE
+  2025_06_15_000001_create_attendance_contexts_table ............ 17.61ms DONE
+  2025_06_15_000002_add_context_id_to_attendances ................ 8.16ms DONE
+  2025_06_16_000001_create_churches_table ....................... 15.26ms DONE
+  2025_06_16_000002_create_church_applications_table ............ 13.97ms DONE
+  2025_06_16_000003_add_church_fields_to_users_table ............. 8.14ms DONE
+  2025_06_16_000004_add_church_id_to_tables ..................... 26.11ms DONE
+  2025_06_17_000001_add_application_status_to_users ............. 33.50ms DONE
+  2025_06_18_000001_add_rejection_reason_to_church_applications .. 2.39ms DONE
+  2025_06_19_000001_add_address_and_indexes ..................... 61.23ms DONE
+  2025_06_20_000001_create_membership_requests_table ............ 18.69ms DONE
+  2025_06_21_000001_add_scalability_improvements ................ 31.78ms DONE
+  2025_06_22_000001_make_attendance_contexts_slug_unique_per_church  6.21ms DONE
+  2025_06_22_000003_add_member_address_to_users_table ............ 2.27ms DONE
+  2025_07_01_000001_add_church_id_to_audit_logs ................. 10.72ms DONE
+  2025_07_01_000002_add_enterprise_scalability_indexes .......... 43.66ms DONE
+  2025_07_02_000000_cleanup_duplicate_points ..................... 3.10ms DONE
+  2025_07_02_000001_prevent_duplicate_attendance_points ......... 15.33ms DONE
+  2025_07_02_000002_cleanup_duplicate_points ..................... 0.65ms DONE
+  2025_07_03_000001_add_church_permission_doc_to_church_applications  2.05ms DONE
+  2025_07_03_000002_create_event_views_table .................... 17.21ms DONE
+  2025_07_03_000003_add_is_anonymous_to_feedback ................. 2.76ms DONE
+  2025_07_03_000004_create_feedback_replies_table ............... 15.96ms DONE
+  2025_07_04_000001_create_permissions_tables ................... 26.28ms DONE
+  2025_07_05_000001_schema_safeguard_cleanup ................... 320.89ms DONE
+  2025_07_06_000001_add_has_new_reply_to_feedback ................ 3.26ms DONE
+  2025_07_07_000001_add_description_and_updated_by_to_attendance_contexts  5.05ms DONE
+  2025_07_08_000001_add_church_id_to_event_views ................. 9.67ms DONE
+  2025_07_09_000001_add_member_id_to_users ....................... 8.85ms DONE
+  2025_07_09_000002_add_context_aware_attendance_unique_indexes . 14.27ms DONE
+  2025_07_10_000001_add_gender_to_users ......................... 38.35ms DONE
+  2026_06_14_000001_remove_gender_from_users ..................... 6.21ms DONE
+  2026_06_14_000002_add_attendance_context_id_to_qr_invites ...... 4.65ms DONE
+  2026_06_14_000003_add_added_by_to_points_table ................. 4.45ms DONE
+  2026_06_14_000004_add_method_to_attendances .................... 2.00ms DONE
+  2026_06_14_000005_add_name_ar_to_attendance_contexts ........... 1.82ms DONE
+  2026_06_14_000006_create_notifications_table .................. 26.20ms DONE
+  2026_06_14_000007_add_feedback_and_points_id_to_notifications .. 7.94ms DONE
+  2026_06_16_000001_add_file_url_to_membership_requests .......... 2.03ms DONE
+  2026_06_16_000002_create_stages_table ......................... 12.20ms DONE
+  2026_06_16_000003_create_classes_table ........................ 29.94ms DONE
+  2026_06_16_000004_create_class_servant_table .................. 11.43ms DONE
+  2026_06_16_000005_add_class_id_to_users ........................ 4.78ms DONE
+  2026_06_16_000006_migrate_class_years_to_stages_classes ........ 1.32ms DONE
+  2026_06_17_000001_add_main_servant_name_and_phone_to_church_applications  5.73ms DONE
+  2026_06_17_000002_add_main_servant_name_and_phone_to_churches .. 2.56ms DONE
+  2026_06_17_000003_make_priest_phone_nullable_in_church_applications  3.46ms DONE
+  2026_06_17_000004_make_church_fields_nullable .................. 5.59ms DONE
+  2026_06_17_000005_create_event_targets_table .................. 39.08ms DONE
+  2026_06_17_000006_add_used_by_users_to_qr_invites .............. 5.67ms DONE
+  2026_06_17_000007_add_class_id_to_qr_invites .................. 10.07ms DONE
+  2026_06_18_000001_fix_feedback_class_year_id_foreign .......... 10.76ms DONE
+  2026_06_18_000002_backfill_class_year_id_tables ............... 20.46ms DONE
+  2026_06_22_000001_fix_batch2_failed_migrations ............... 149.31ms DONE
+  2026_06_22_000002_create_password_reset_requests_table ........ 23.50ms DONE
+  2026_06_24_000001_add_deleted_at_to_churches_table ............ 70.14ms DONE
+  2026_06_24_000002_add_deletion_fields_to_churches_table ........ 8.21ms DONE
+[2026-12-19 08:48:39] production.WARNING: Skipped Supabase bucket creation: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY 
+not set.  
+  2026_06_25_000001_create_supabase_storage_buckets .............. 9.40ms DONE
+  2026_07_01_000001_add_rejected_at_to_church_applications ....... 2.21ms DONE
+  2026_07_08_000001_add_attended_date_to_attendances ............ 77.70ms DONE
+  2026_08_08_000001_add_client_request_id_to_qr_invites .......... 6.54ms DONE
+  2026_08_22_000001_remove_email_reset_tokens_from_password_reset_requests  14.76ms DONE
+  2026_08_23_000001_add_event_management_fields_to_events_table . 17.16ms DONE
+  2026_08_23_000002_create_event_management_tables ............. 120.19ms DONE
+  2026_08_23_000003_add_responsible_servant_to_events_table ..... 30.07ms DONE
+  2026_08_23_000004_create_accommodation_tables ................. 65.26ms DONE
+  2026_08_23_000005_add_accommodation_fields_to_registrations .... 3.56ms DONE
+  2026_08_25_000001_add_medication_fields_to_event_registrations . 2.54ms DONE
+  2026_08_26_000001_add_user_created_at_index_to_notifications .. 20.81ms DONE
+  2026_08_26_000002_add_review_metadata_to_event_registrations .. 18.85ms DONE
+  2026_09_01_000001_add_status_to_attendances .................... 3.06ms DONE
+  2026_09_01_000001_create_profile_update_requests_table ........ 30.68ms DONE
+  2026_09_08_000001_create_daily_spiritual_records_table ........ 18.41ms DONE
+  2026_09_12_000001_add_stage_scope_to_users .................... 28.42ms DONE
+  2026_09_13_000002_add_stage_id_to_qr_invites ................... 9.20ms DONE
+  2026_09_24_000001_add_tenant_uniqueness_and_indexes ........... 25.65ms DONE
+  2026_09_26_171015_add_email_verification_token_expires_at_to_users_table  2.54ms DONE
+  2026_09_29_000001_add_composite_tenant_foreign_keys .......... 249.72ms DONE
+  2026_11_09_000001_add_class_secretary_id_to_classes ............ 9.53ms DONE
+  2026_11_14_000001_add_servant_assignment_to_qr_invites ......... 2.61ms DONE
+  2026_11_15_000001_add_purpose_to_qr_invites .................... 2.13ms DONE
+  2026_11_16_000001_add_stage_id_to_events_table ................. 8.12ms DONE
+  2026_11_19_000001_add_stage_secretary_id_to_stages ............. 8.06ms DONE
+  2026_11_21_000001_create_event_reactions_table ................ 23.34ms DONE
+  2026_11_30_000001_add_church_id_to_event_child_tables ........ 149.08ms DONE
+  2026_12_01_000001_add_enum_check_constraints ................. 215.99ms DONE
+  2026_12_04_000001_unify_profile_update_request_reviewer_column . 6.32ms DONE
+  2026_12_13_000001_create_assistant_assignments_table .......... 72.60ms DONE
+  2026_12_14_000001_widen_users_role_for_assistant_types ........ 13.14ms DONE
+  2026_12_14_000002_harden_assistant_assignments ............... 191.25ms DONE
+
+

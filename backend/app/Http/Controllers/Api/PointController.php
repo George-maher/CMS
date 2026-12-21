@@ -29,11 +29,7 @@ class PointController extends Controller
         $userId = $user->id;
         $balance = $this->pointService->getPointsBalance($userId);
 
-        return response()->json([
-            'data' => [
-                'balance' => $balance,
-            ],
-        ]);
+        return $this->success(['balance' => $balance]);
     }
 
     public function history(Request $request): JsonResponse
@@ -49,10 +45,7 @@ class PointController extends Controller
             perPage: $perPage,
         );
 
-        return response()->json([
-            'data' => PointResource::collection($result['data']),
-            'meta' => $result['meta'],
-        ]);
+        return $this->success(PointResource::collection($result['data']), 'Success.', 200, $result['meta']);
     }
 
     public function leaderboard(Request $request): JsonResponse
@@ -87,9 +80,7 @@ class PointController extends Controller
             stageId: $stageId,
         );
 
-        return response()->json([
-            'data' => $result['data'],
-        ]);
+        return $this->success($result['data']);
     }
 
     /**
@@ -119,12 +110,7 @@ class PointController extends Controller
 
         $balance = $this->pointService->getPointsBalance($userId);
 
-        return response()->json([
-            'data' => [
-                'user_id' => $userId,
-                'balance' => $balance,
-            ],
-        ]);
+        return $this->success(['user_id' => $userId, 'balance' => $balance]);
     }
 
     public function userHistory(Request $request, int $userId): JsonResponse
@@ -139,10 +125,7 @@ class PointController extends Controller
             perPage: $request->integer('per_page', 15)
         );
 
-        return response()->json([
-            'data' => PointResource::collection($result['data']),
-            'meta' => $result['meta'],
-        ]);
+        return $this->success(PointResource::collection($result['data']), 'Success.', 200, $result['meta']);
     }
 
     public function addBonusPoints(AddBonusPointsRequest $request): JsonResponse
@@ -184,13 +167,7 @@ class PointController extends Controller
             reason: $reason,
         );
 
-        return response()->json([
-            'message' => 'Bonus points awarded successfully.',
-            'data' => [
-                'point' => new PointResource($result['point']),
-                'balance' => $result['balance'],
-            ],
-        ], 201);
+        return $this->created(['point' => new PointResource($result['point']), 'balance' => $result['balance']], 'Bonus points awarded successfully.');
     }
 
     /**
@@ -205,7 +182,7 @@ class PointController extends Controller
         $actor = Auth::user();
 
         if ($actor === null) {
-            return response()->json(['message' => 'Unauthenticated.'], 401);
+            return $this->unauthorized('Unauthenticated.');
         }
 
         if ($actor->isPlatformAdmin()) {
@@ -214,11 +191,11 @@ class PointController extends Controller
 
         $target = User::byChurch()->find($userId);
         if ($target === null) {
-            return response()->json(['message' => 'User not found.'], 404);
+            return $this->notFound('User not found.');
         }
 
         if (! $this->scopeResolver->canAccessUser($actor, $target)) {
-            return response()->json(['message' => 'Forbidden.'], 403);
+            return $this->forbidden('Forbidden.');
         }
 
         return null;

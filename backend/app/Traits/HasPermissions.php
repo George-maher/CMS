@@ -39,7 +39,7 @@ trait HasPermissions
     /** @return array<int, string> */
     public function getAvailablePermissions(): array
     {
-        return Permission::getPermissionsForRole($this->role->value);
+        return Permission::permissionsForUser($this);
     }
 
     /** @param array<int, string> $permissions */

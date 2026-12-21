@@ -24,10 +24,7 @@ class DailyVerseController extends Controller
             perPage: $perPage,
         );
 
-        return response()->json([
-            'data' => $result['data'],
-            'meta' => $result['meta'],
-        ]);
+        return $this->success($result['data'], 'Success.', 200, $result['meta']);
     }
 
     public function store(StoreVerseRequest $request): JsonResponse
@@ -41,10 +38,7 @@ class DailyVerseController extends Controller
             creatorId: $creatorId,
         );
 
-        return response()->json([
-            'message' => 'Verse created successfully.',
-            'data' => $result['data'],
-        ], 201);
+        return $this->created($result['data'], 'Verse created successfully.');
     }
 
     public function show(int $id): JsonResponse
@@ -52,39 +46,31 @@ class DailyVerseController extends Controller
         $result = $this->verseService->findById($id);
 
         if (! $result) {
-            return response()->json(['message' => 'Verse not found.'], 404);
+            return $this->notFound('Verse not found.');
         }
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     public function update(UpdateVerseRequest $request, int $id): JsonResponse
     {
         $result = $this->verseService->update($id, $request->validated());
 
-        return response()->json([
-            'message' => 'Verse updated successfully.',
-            'data' => $result['data'],
-        ]);
+        return $this->success($result['data'], 'Verse updated successfully.', 200);
     }
 
     public function destroy(int $id): JsonResponse
     {
         $this->verseService->delete($id);
 
-        return response()->json([
-            'message' => 'Verse deleted successfully.',
-        ]);
+        return $this->success(null, 'Verse deleted successfully.');
     }
 
     public function activate(int $id): JsonResponse
     {
         $result = $this->verseService->activate($id);
 
-        return response()->json([
-            'message' => 'Verse activated successfully.',
-            'data' => $result['data'],
-        ]);
+        return $this->success($result['data'], 'Verse activated successfully.', 200);
     }
 
     public function getActive(): JsonResponse
@@ -92,9 +78,9 @@ class DailyVerseController extends Controller
         $result = $this->verseService->getActive();
 
         if (! $result) {
-            return response()->json(['data' => null]);
+            return $this->success(null);
         }
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 }

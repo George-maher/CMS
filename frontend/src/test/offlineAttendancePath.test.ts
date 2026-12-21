@@ -70,6 +70,14 @@ vi.mock('axios', () => ({
 const { getPendingSyncItems, getSyncQueueLength, addToSyncQueue } = await import('@/lib/db')
 const { trySyncAll } = await import('@/lib/sync')
 const { default: client } = await import('@/api/client')
+const { setAuthSession, clearAuthSession } = await import('@/lib/authStore')
+
+function signIn(token: string) {
+  setAuthSession(
+    { id: 1, name: 'Servant', email: 'servant@test.com', role: 'servant', church_id: 1 } as never,
+    { token, refreshToken: 'refresh-1', sessionId: 1 },
+  )
+}
 
 type Handlers = {
   request?: (c: unknown) => unknown
@@ -131,12 +139,13 @@ function asReplayedRequest(
 
 describe('offline attendance enqueue', () => {
   beforeEach(() => {
-    localStorage.setItem('auth_token', 'tenant-a-token')
+    signIn('tenant-a-token')
     Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
   })
 
   afterEach(() => {
     Object.defineProperty(navigator, 'onLine', { value: true, configurable: true })
+    clearAuthSession()
   })
 
   it.each(ATTENDANCE_WRITES)('queues %s when the device is offline', async (url) => {
@@ -152,11 +161,13 @@ describe('offline attendance enqueue', () => {
     expect(queued[0]?.method).toBe('POST')
   })
 
-  it('captures the bearer token, so the replay is not sent unauthenticated', async () => {
+  it('never persists a bearer token with the queued item', async () => {
     await runRequestInterceptor(config())
 
     const [item] = await getPendingSyncItems()
-    expect(item?.token).toBe('tenant-a-token')
+    expect(item).toBeDefined()
+    expect('token' in (item as object)).toBe(false)
+    expect(localStorage.getItem('auth_token')).toBeNull()
   })
 
   it('does not queue when the device is online', async () => {
@@ -179,6 +190,11 @@ describe('offline attendance enqueue', () => {
 describe('offline replay URL', () => {
   beforeEach(() => {
     request.mockClear()
+    signIn('tenant-a-token')
+  })
+
+  afterEach(() => {
+    clearAuthSession()
   })
 
   it('replays to the same base URL the live client uses', async () => {
@@ -187,7 +203,6 @@ describe('offline replay URL', () => {
       endpoint: '/attendances/record',
       method: 'POST',
       body: { qr_token: 'tok' },
-      token: 'tenant-a-token',
       status: 'pending',
       retries: 0,
     })
@@ -199,7 +214,8 @@ describe('offline replay URL', () => {
 
     // Whatever `VITE_API_URL` is, the replayed path must carry Laravel's
     // `/api/v1` prefix exactly once — the same construction `buildBaseUrl()`
-    // applies to the live axios instance.
+    // applies to the live axios instance, and the bearer token comes from
+    // memory rather than from IndexedDB.
     expect(sent.url).toMatch(/\/api\/v1\/attendances\/record$/)
     expect(sent.headers.Authorization).toBe('Bearer tenant-a-token')
   })
@@ -210,7 +226,6 @@ describe('offline replay URL', () => {
       endpoint: '/attendances/record-by-member-id',
       method: 'POST',
       body: { member_id: 'M1' },
-      token: 'tenant-a-token',
       status: 'pending',
       retries: 0,
     })
@@ -220,5 +235,24 @@ describe('offline replay URL', () => {
     const sent = asReplayedRequest(request, 0) as { url: string }
     expect(sent.url).toContain('/api/v1/')
     expect(sent.url).not.toMatch(/:\/\/[^/]+\/v1\//)
+  })
+
+  it('does not replay without an in-memory session (e.g. after reload)', async () => {
+    clearAuthSession()
+    await addToSyncQueue({
+      operation: 'create',
+      endpoint: '/attendances/record',
+      method: 'POST',
+      body: { qr_token: 'tok' },
+      status: 'pending',
+      retries: 0,
+    })
+
+    const result = await trySyncAll()
+
+    expect(request).not.toHaveBeenCalled()
+    expect(result).toEqual({ synced: 0, failed: 0 })
+    // The queued write is preserved for a later authenticated session.
+    expect(await getPendingSyncItems()).toHaveLength(1)
   })
 })

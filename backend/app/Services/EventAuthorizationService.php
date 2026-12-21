@@ -14,10 +14,13 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
  *
  * Two rules shape every decision here:
  *
- *  1. The General Secretary (`admin` / `assistant_admin`) has no event
- *     functionality at all. The check is shared by both roles so they can
- *     never diverge, and it is enforced server-side — hiding the navigation
- *     entry is only UX.
+ *  1. The General Secretary (`admin`) has no event functionality at all, and
+ *     neither does the legacy `assistant_admin`: that role is inert by
+ *     architecture (it derives no authority from its value and cannot hold an
+ *     `assistant_assignments` row), so letting it reach the church-wide event
+ *     list would recreate the implicit privilege the delegation model removed.
+ *     The check is enforced server-side — hiding the navigation entry is only
+ *     UX.
  *
  *  2. Stage ownership comes from an explicit `users.stage_id` assignment that
  *     resolves inside the actor's own church. It is never inferred from a
@@ -36,38 +39,60 @@ class EventAuthorizationService
     ) {}
 
     /**
-     * `admin` and `assistant_admin` share one predicate on purpose: the two
-     * General Secretary roles must have exactly matching restrictions.
+     * `admin` is the only General Secretary.
+     *
+     * The legacy `assistant_admin` value is deliberately **not** included: it
+     * is an inert role under the assistant-delegation model and must never be
+     * treated as an administrator (or as one of its splits).
      */
     public function isGeneralSecretary(User $user): bool
     {
-        return $user->isAdminOrAssistantAdmin();
+        return $user->isAdmin();
     }
 
     /**
-     * Every event endpoint — read or write — rejects the General Secretary.
+     * Whether the role is barred from the event API entirely.
+     *
+     *  - `admin` (General Secretary): events are stage business, never
+     *    church-wide administration.
+     *  - `assistant_admin` (legacy, collapsed assistant role): the role grants
+     *    no authority of its own. The `assistant_assignments` table only
+     *    admits the two split assistant types, and its validating trigger
+     *    rejects every other role/type combination, so no assignment can exist
+     *    for this role. Without an explicit delegation the actor has no
+     *    organizational scope, and `EventService::list()` would otherwise fall
+     *    through to a church-wide read.
+     */
+    public function isEventAccessDenied(User $user): bool
+    {
+        return $this->isGeneralSecretary($user) || $user->isLegacyAssistantAdmin();
+    }
+
+    /**
+     * Every event endpoint — read or write — rejects the denied roles.
      */
     public function assertRoleMayUseEvents(User $user): void
     {
-        if ($this->isGeneralSecretary($user)) {
+        if ($this->isEventAccessDenied($user)) {
             throw new AccessDeniedHttpException('Forbidden.');
         }
     }
 
     public function canViewAny(User $user): bool
     {
-        return ! $this->isGeneralSecretary($user);
+        return ! $this->isEventAccessDenied($user);
     }
 
     /**
      * The actor's authorized stage, or null when they have none.
      *
-     * Only Stage Admins and Servants are stage-scoped, and only an explicit
-     * `stage_id` belonging to their church counts. No class fallback.
+     * Stage Admins, Servants and an active Assistant Stage Admin are the
+     * stage-bound roles, and only an explicit `stage_id` belonging to their
+     * church counts. No class fallback.
      */
     public function authorizedStageId(User $user): ?int
     {
-        if (! $user->isStageAdmin() && ! $user->isServant()) {
+        if (! $user->isStageAdmin() && ! $user->isServant() && ! $user->isActiveAssistantStageAdmin()) {
             return null;
         }
 
@@ -85,10 +110,28 @@ class EventAuthorizationService
 
     /**
      * Whether the role is stage-scoped for event purposes.
+     *
+     * This is the *management* gate (`assertCanManageEvents`), so the assistant
+     * roles deliberately stay out of it: a delegation narrows reads, it never
+     * grants event writes.
      */
     public function isStageScoped(User $user): bool
     {
         return $user->isStageAdmin() || $user->isServant();
+    }
+
+    /**
+     * Whether event *reads* are confined to the actor's own stage.
+     *
+     * Stage Admins and Servants already were. An active Assistant Stage Admin
+     * is added here because the role model binds it to the stage carried by
+     * its assignment (`Stage (via assignment) — Stage-level, restricted to
+     * assigned stage`); without this branch the list endpoint fell through to
+     * the church-wide read.
+     */
+    public function isReadStageScoped(User $user): bool
+    {
+        return $this->isStageScoped($user) || $user->isActiveAssistantStageAdmin();
     }
 
     public function assertCanAccess(User $user, Event $event): void
@@ -103,7 +146,7 @@ class EventAuthorizationService
             throw new AccessDeniedHttpException('Forbidden.');
         }
 
-        if (! $this->isStageScoped($user)) {
+        if (! $this->isReadStageScoped($user)) {
             // Members keep their existing behaviour (active/inactive is decided
             // by the controller) and so does every other role.
             return;

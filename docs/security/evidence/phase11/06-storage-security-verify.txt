@@ -1,0 +1,88 @@
+﻿=== storage runtime probes (temporary probe files removed after test) ===
+www-data_write_probe_exit=0 (0=storage dirs writable by runtime user)
+public file via edge [/storage/p11-public-probe.txt] -> HTTP 200 content_type=text/plain HSTS_count=1 nosniff_count=1 XFO_count=1 CSP_count=1 contains_public_marker=True contains_private_marker=False is_spa_html=False body_bytes=16
+private file via public path [/storage/p11-private-probe.txt] -> HTTP 404 content_type=text/html HSTS_count=1 nosniff_count=1 XFO_count=1 CSP_count=1 contains_public_marker=False contains_private_marker=False is_spa_html=True body_bytes=146
+path-as-is traversal to private file [/storage/../app/private/p11-private-probe.txt] -> HTTP 200 content_type=text/html HSTS_count=1 nosniff_count=1 XFO_count=1 CSP_count=1 contains_public_marker=False contains_private_marker=False is_spa_html=True body_bytes=3710
+encoded traversal to private file [/storage/..%2fapp%2fprivate%2fp11-private-probe.txt] -> HTTP 200 content_type=text/html HSTS_count=1 nosniff_count=1 XFO_count=1 CSP_count=1 contains_public_marker=False contains_private_marker=False is_spa_html=True body_bytes=3710
+hidden storage file [/storage/.gitignore] -> HTTP 404 content_type=text/html HSTS_count=1 nosniff_count=1 XFO_count=1 CSP_count=1 contains_public_marker=False contains_private_marker=False is_spa_html=True body_bytes=146
+storage directory listing [/storage/] -> HTTP 403 content_type=text/html HSTS_count=1 nosniff_count=1 XFO_count=1 CSP_count=1 contains_public_marker=False contains_private_marker=False is_spa_html=True body_bytes=146
+stray app log path [/laravel.log] -> HTTP 200 content_type=text/html HSTS_count=1 nosniff_count=1 XFO_count=1 CSP_count=1 contains_public_marker=False contains_private_marker=False is_spa_html=True body_bytes=3710
+signed media route without signature [/api/v1/media/profiles/x] -> HTTP 403 content_type=application/json HSTS_count=1 nosniff_count=1 XFO_count=1 CSP_count=1 contains_public_marker=False contains_private_marker=False is_spa_html=False body_bytes=67
+=== internal app nginx (127.0.0.1:8080 inside prodtest_app) ===
+internal public file [/storage/p11-public-probe.txt] -> HTTP 200
+internal private path [/storage/p11-private-probe.txt] -> HTTP 404
+internal hidden file [/storage/.gitignore] -> HTTP 404
+probe_cleanup_exit=0
+=== PHP storage configuration (resolved values, no credentials) ===
+bound_storage_service=App\Services\LocalStorageService
+supabase_project_url_configured=false
+supabase_service_role_key_configured=false
+filesystems.default=local
+local.root=/var/www/storage/app/private
+local.serve=false
+public.root=/var/www/storage/app/public
+public.url=https://localhost:8443/storage
+media_url_env_empty=true
+session_driver=database secure_cookie=true
+=== prodtest storage tree (ownership/modes, no contents) ===
+[public root]
+total 24
+drwxr-xr-x 1 root root 4096 Dec 19 09:07 .
+drwxr-xr-x 1 root root 4096 Dec 19 09:07 ..
+-rwxr-xr-x 1 root root  740 Mar 14  2026 .htaccess
+-rwxr-xr-x 1 root root    0 Mar 14  2026 favicon.ico
+-rwxr-xr-x 1 root root  543 Mar 14  2026 index.php
+-rwxr-xr-x 1 root root   24 Mar 14  2026 robots.txt
+lrwxrwxrwx 1 root root   27 Dec 19 09:07 storage -> /var/www/storage/app/public
+[/var/www/storage]
+total 24
+drwxrwxr-x 5 www-data www-data 4096 Dec 19 08:39 .
+drwxr-xr-x 1 root     root     4096 Dec 19 09:07 ..
+-rwxrwxr-x 1 www-data www-data    0 Jun 29 12:43 .seed-flag
+drwxrwxr-x 4 www-data www-data 4096 Dec 19 08:39 app
+drwxrwxr-x 6 www-data www-data 4096 Dec 19 08:39 framework
+drwxrwxr-x 2 www-data www-data 4096 Dec 19 08:39 logs
+[/var/www/storage/app]
+total 20
+drwxrwxr-x 4 www-data www-data 4096 Dec 19 08:39 .
+drwxrwxr-x 5 www-data www-data 4096 Dec 19 08:39 ..
+-rwxrwxr-x 1 www-data www-data   33 Mar 14  2026 .gitignore
+drwxrwxr-x 2 www-data www-data 4096 Dec 19 09:09 private
+drwxrwxr-x 2 www-data www-data 4096 Dec 19 09:09 public
+[/var/www/storage/app/public]
+total 12
+drwxrwxr-x 2 www-data www-data 4096 Dec 19 09:09 .
+drwxrwxr-x 4 www-data www-data 4096 Dec 19 08:39 ..
+-rwxrwxr-x 1 www-data www-data   14 Mar 14  2026 .gitignore
+[/var/www/storage/app/private]
+total 12
+drwxrwxr-x 2 www-data www-data 4096 Dec 19 09:09 .
+drwxrwxr-x 4 www-data www-data 4096 Dec 19 08:39 ..
+-rwxrwxr-x 1 www-data www-data   14 Mar 14  2026 .gitignore
+[/var/www/storage/logs]
+total 12
+drwxrwxr-x 2 www-data www-data 4096 Dec 19 08:39 .
+drwxrwxr-x 5 www-data www-data 4096 Dec 19 08:39 ..
+-rwxrwxr-x 1 www-data www-data   14 Mar 14  2026 .gitignore
+-rwxrwxr-x 1 www-data www-data    0 Jun 28 10:45 .gitkeep
+[/var/www/storage/framework]
+total 28
+drwxrwxr-x 6 www-data www-data 4096 Dec 19 08:39 .
+drwxrwxr-x 5 www-data www-data 4096 Dec 19 08:39 ..
+-rwxrwxr-x 1 www-data www-data  119 Mar 14  2026 .gitignore
+drwxrwxr-x 3 www-data www-data 4096 Dec 19 08:39 cache
+drwxrwxr-x 2 www-data www-data 4096 Jun 28 10:45 sessions
+drwxrwxr-x 2 www-data www-data 4096 Nov 17 07:20 testing
+drwxrwxr-x 2 www-data www-data 4096 Dec 19 09:07 views
+=== prodtest app secret/runtime file checks ===
+dotenv=absent
+public_log_files=0
+public_top_entries=.htaccess, favicon.ico, index.php, robots.txt, storage
+private_payload_files=0
+public_payload_files=0
+storage_symlink_target=/var/www/storage/app/public
+=== dev docroot cleanup ===
+dev backend/public entries: .htaccess, favicon.ico, index.php, robots.txt, storage
+dev backend/public *.log count: 0
+dev encoded leaked-log URL -> HTTP 404
+dev /storage/.gitignore -> HTTP 404

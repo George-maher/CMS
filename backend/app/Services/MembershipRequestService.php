@@ -9,7 +9,9 @@ use App\Contracts\NotificationServiceInterface;
 use App\Enums\UserRole;
 use App\Models\MembershipRequest;
 use App\Models\Scopes\ChurchScope;
+use App\Models\Scopes\UserTenantScope;
 use App\Models\User;
+use App\Support\PlainText;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -21,10 +23,13 @@ class MembershipRequestService implements MembershipRequestServiceInterface
         private readonly MembershipRequestRepositoryInterface $repository,
         private readonly FileUploadServiceInterface $fileUploadService,
         private readonly NotificationServiceInterface $notificationService,
+        private readonly RoleAssignmentService $roleAssignment,
     ) {}
 
-    /** @param array<string, mixed> $data */
-    /** @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{request: mixed, message: string}
+     */
     public function submit(array $data, int $churchId): array
     {
         /** @var string $email */
@@ -44,8 +49,10 @@ class MembershipRequestService implements MembershipRequestServiceInterface
         }
 
         // A registered user with this email means the email is already in use,
-        // regardless of which church they belong to.
-        $existingUser = User::where('email', $email)->first();
+        // regardless of which church they belong to. Emails are globally
+        // unique, so this lookup deliberately drops the tenant scope.
+        $existingUser = User::withoutGlobalScope(UserTenantScope::class)
+            ->where('email', $email)->first();
 
         if ($existingUser) {
             throw ValidationException::withMessages([
@@ -102,7 +109,7 @@ class MembershipRequestService implements MembershipRequestServiceInterface
         ];
     }
 
-    /** @return array<string, mixed> */
+    /** @return array{user: User, message: string} */
     public function approve(int $id, int $adminId): array
     {
         $admin = User::find($adminId);
@@ -126,7 +133,20 @@ class MembershipRequestService implements MembershipRequestServiceInterface
             ]);
         }
 
-        $user = DB::transaction(function () use ($request, $admin) {
+        // The request expresses a preference; the reviewer's authority decides
+        // whether that role may be provisioned at all. A servant invite cannot
+        // be turned into leadership just because the applicant asked for it.
+        $role = $request->preferred_role === 'servant' ? UserRole::Servant : UserRole::Member;
+        $this->roleAssignment->assertProvisioningRole($admin, $role);
+
+        // Reject stored markup through the membership approval path (defense-in-depth)
+        if (! PlainText::isValid($request->name)) {
+            throw ValidationException::withMessages([
+                'name' => __('validation.plain_text', ['attribute' => 'name']),
+            ]);
+        }
+
+        $user = DB::transaction(function () use ($request, $admin, $role) {
             $request->update([
                 'status' => 'approved',
                 'reviewed_by' => $admin->id,
@@ -140,7 +160,7 @@ class MembershipRequestService implements MembershipRequestServiceInterface
                 'name' => $request->name,
                 'email' => $request->email,
                 'password' => bcrypt($tmpPassword),
-                'role' => $request->preferred_role === 'servant' ? UserRole::Servant : UserRole::Member,
+                'role' => $role,
                 'application_status' => 'approved',
                 'is_active' => true,
                 'phone' => $request->phone,
@@ -165,7 +185,7 @@ class MembershipRequestService implements MembershipRequestServiceInterface
         ];
     }
 
-    /** @return array<string, mixed> */
+    /** @return array{message: string} */
     public function reject(int $id, int $adminId, string $reason): array
     {
         $admin = User::find($adminId);
@@ -196,8 +216,10 @@ class MembershipRequestService implements MembershipRequestServiceInterface
         ];
     }
 
-    /** @param array<string, mixed> $filters */
-    /** @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{data: mixed, meta: array<string, mixed>}
+     */
     public function listRequests(int $churchId, int $perPage = 15, array $filters = []): array
     {
         $filters['church_id'] = $churchId;

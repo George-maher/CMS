@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\EventStatus;
 use App\Enums\UserRole;
 use App\Enums\UserScope;
+use App\Models\AssistantAssignment;
 use App\Models\AttendanceContext;
 use App\Models\Church;
 use App\Models\Classe;
@@ -23,7 +24,8 @@ use Tests\TestCase;
  *
  * Covers the four quadrants required by the stage-authorization spec:
  *
- *   A. admin == assistant_admin (church-wide parity, identical permissions)
+ *   A. admin (church-wide) / assigned assistant stage admin (stage tier)
+ *      / legacy assistant_admin (inert without an assignment)
  *   B. stage_admin ALLOW: reads limited to the assigned stage
  *   C. stage_admin DENY: IDOR, cross-church, client-supplied scope spoofing
  *   D. servant class isolation + fail-closed principals (stage admin without
@@ -88,11 +90,38 @@ class StageAdminAuthorizationMatrixTest extends TestCase
             ->create(['name' => 'Class B11']);
 
         $this->users['adminA'] = $this->actor(UserRole::Admin, $this->churchA, null, null, UserScope::Church);
-        $this->users['assistantA'] = $this->actor(UserRole::AssistantAdmin, $this->churchA, null, null, UserScope::Church);
         $this->users['stageAdminA'] = $this->actor(UserRole::StageAdmin, $this->churchA, $this->stages['A1'], null, UserScope::Stage);
         $this->users['stageAdminA2'] = $this->actor(UserRole::StageAdmin, $this->churchA, $this->stages['A2'], null, UserScope::Stage);
         // A stage admin without a stage assignment must fail closed.
         $this->users['stageAdminNoStage'] = $this->actor(UserRole::StageAdmin, $this->churchA, null, null, UserScope::Self);
+
+        // A valid Assistant Stage Admin. Its authority comes *only* from this
+        // explicit, active delegation by the Stage Admin of stage A1 — the
+        // role value alone grants nothing.
+        $this->users['assistantStageAdminA'] = $this->actor(
+            UserRole::AssistantStageAdmin,
+            $this->churchA,
+            $this->stages['A1'],
+            null,
+            UserScope::Stage,
+        );
+
+        AssistantAssignment::create([
+            'assistant_user_id' => $this->users['assistantStageAdminA']->id,
+            'principal_user_id' => $this->users['stageAdminA']->id,
+            'assistant_type' => UserRole::AssistantStageAdmin->value,
+            'church_id' => $this->churchA->id,
+            'stage_id' => $this->stages['A1']->id,
+            'delegated_permissions' => ['view_users', 'view_points', 'view_attendance'],
+            'assignment_status' => 'active',
+            'assigned_by' => $this->users['stageAdminA']->id,
+            'assigned_at' => now(),
+        ]);
+
+        // The retired legacy value, deliberately without any assignment: it is
+        // still a recognised role value, but it must grant nothing at all.
+        $this->users['assistantA'] = $this->actor(UserRole::AssistantAdmin, $this->churchA, null, null, UserScope::Church);
+
         $this->users['servantA11'] = $this->actor(UserRole::Servant, $this->churchA, $this->stages['A1'], $this->classes['A11'], UserScope::ClassScope);
         $this->users['servantA12'] = $this->actor(UserRole::Servant, $this->churchA, $this->stages['A1'], $this->classes['A12'], UserScope::ClassScope);
         $this->users['memberA11'] = $this->actor(UserRole::Member, $this->churchA, $this->stages['A1'], $this->classes['A11'], UserScope::Self);
@@ -201,54 +230,121 @@ class StageAdminAuthorizationMatrixTest extends TestCase
     }
 
     // =================================================================
-    // A. admin == assistant_admin parity
+    // A. admin (church-wide) / assigned assistant (stage tier) / legacy (inert)
     // =================================================================
 
-    public function test_admin_and_assistant_admin_have_identical_church_wide_reads(): void
+    public function test_admin_has_church_wide_reads(): void
     {
         $adminStages = $this->idsOf($this->items($this->withHeaders($this->auth('adminA'))->getJson('/api/v1/stages')));
-        $assistantStages = $this->idsOf($this->items($this->withHeaders($this->auth('assistantA'))->getJson('/api/v1/stages')));
-
-        $adminClasses = $this->idsOf($this->items($this->withHeaders($this->auth('adminA'))->getJson('/api/v1/classes')));
-        $assistantClasses = $this->idsOf($this->items($this->withHeaders($this->auth('assistantA'))->getJson('/api/v1/classes')));
-
-        // Church-wide: every stage and class of Church A, identical for both.
+        // Admin sees every stage of Church A.
         $expectedStages = [$this->stages['A1']->id, $this->stages['A2']->id];
         sort($expectedStages);
+        $this->assertSame($expectedStages, $adminStages);
+
+        $adminClasses = $this->idsOf($this->items($this->withHeaders($this->auth('adminA'))->getJson('/api/v1/classes')));
+        // Admin sees every class of Church A.
         $expectedClasses = [
             $this->classes['A11']->id,
             $this->classes['A12']->id,
             $this->classes['A21']->id,
         ];
         sort($expectedClasses);
-
-        $this->assertSame($expectedStages, $adminStages);
-        $this->assertSame($expectedStages, $assistantStages);
         $this->assertSame($expectedClasses, $adminClasses);
-        $this->assertSame($expectedClasses, $assistantClasses);
 
         $adminStats = $this->withHeaders($this->auth('adminA'))
             ->getJson('/api/v1/dashboard/stats')
             ->assertStatus(200)
             ->json('data');
-        $assistantStats = $this->withHeaders($this->auth('assistantA'))
+        // Admin sees 3 members church-wide.
+        $this->assertSame(3, $adminStats['total_members']);
+    }
+
+    public function test_assigned_assistant_stage_admin_has_stage_tier_reads(): void
+    {
+        $assistantStages = $this->idsOf($this->items($this->withHeaders($this->auth('assistantStageAdminA'))->getJson('/api/v1/stages')));
+        // The delegated assistant sees only its assigned stage (A1), never the
+        // sibling stage A2 of the same church.
+        $this->assertSame([$this->stages['A1']->id], $assistantStages);
+
+        $assistantClasses = $this->idsOf($this->items($this->withHeaders($this->auth('assistantStageAdminA'))->getJson('/api/v1/classes')));
+        // ...and only classes within that assigned stage (A11, A12).
+        $expectedAssistantClasses = [
+            $this->classes['A11']->id,
+            $this->classes['A12']->id,
+        ];
+        sort($expectedAssistantClasses);
+        $this->assertSame($expectedAssistantClasses, $assistantClasses);
+
+        $assistantStats = $this->withHeaders($this->auth('assistantStageAdminA'))
             ->getJson('/api/v1/dashboard/stats')
             ->assertStatus(200)
             ->json('data');
+        // Only members of the assigned stage's classes (A11 + A12).
+        $this->assertSame(2, $assistantStats['total_members']);
 
-        // 3 members church-wide (memberA11, memberA12, memberA21).
-        $this->assertSame(3, $adminStats['total_members']);
-        $this->assertSame($adminStats, $assistantStats);
+        // Denied: the sibling stage of the same church is outside the
+        // delegation, and another church's stage is outside the tenant.
+        $this->withHeaders($this->auth('assistantStageAdminA'))
+            ->getJson('/api/v1/stages/'.$this->stages['A2']->id)
+            ->assertStatus(403);
+        $this->withHeaders($this->auth('assistantStageAdminA'))
+            ->getJson('/api/v1/classes/'.$this->classes['A21']->id)
+            ->assertStatus(403);
+        $this->withHeaders($this->auth('assistantStageAdminA'))
+            ->getJson('/api/v1/stages/'.$this->stages['B1']->id)
+            ->assertStatus(404);
     }
 
-    public function test_permission_matrix_is_identical_for_admin_and_assistant_admin(): void
+    public function test_legacy_assistant_admin_without_assignment_is_inert(): void
     {
-        foreach (['manage_users', 'view_users', 'view_points'] as $key) {
-            $adminHas = Permission::userHasPermission($this->users['adminA'], $key);
-            $assistantHas = Permission::userHasPermission($this->users['assistantA'], $key);
+        // The legacy role value is still recognised, but it grants no scope:
+        // no stage list, no class list, no church-wide dashboard.
+        $this->assertSame(
+            [],
+            $this->idsOf($this->items($this->withHeaders($this->auth('assistantA'))->getJson('/api/v1/stages'))),
+        );
+        $this->assertSame(
+            [],
+            $this->idsOf($this->items($this->withHeaders($this->auth('assistantA'))->getJson('/api/v1/classes'))),
+        );
 
-            $this->assertTrue($adminHas, "admin must hold {$key}");
-            $this->assertSame($adminHas, $assistantHas, "admin and assistant_admin must agree on {$key}");
+        $stats = $this->withHeaders($this->auth('assistantA'))
+            ->getJson('/api/v1/dashboard/stats')
+            ->assertStatus(200)
+            ->json('data');
+        $this->assertSame(0, $stats['total_members']);
+
+        // ...and it cannot reach a stage it used to administer implicitly.
+        $this->withHeaders($this->auth('assistantA'))
+            ->getJson('/api/v1/stages/'.$this->stages['A1']->id)
+            ->assertStatus(403);
+    }
+
+    public function test_permission_matrix_admin_vs_assistant_stage_admin_and_legacy_assistant(): void
+    {
+        // Admin holds all three permissions church-wide.
+        $adminHasManage = Permission::userHasPermission($this->users['adminA'], 'manage_users');
+        $adminHasView = Permission::userHasPermission($this->users['adminA'], 'view_users');
+        $adminHasPoints = Permission::userHasPermission($this->users['adminA'], 'view_points');
+        $this->assertTrue($adminHasManage, 'admin must hold manage_users');
+        $this->assertTrue($adminHasView, 'admin must hold view_users');
+        $this->assertTrue($adminHasPoints, 'admin must hold view_points');
+
+        // The delegated Assistant Stage Admin holds exactly what the principal
+        // delegated and nothing more: no manage_users.
+        $this->assertTrue(Permission::userHasPermission($this->users['assistantStageAdminA'], 'view_users'));
+        $this->assertTrue(Permission::userHasPermission($this->users['assistantStageAdminA'], 'view_points'));
+        $this->assertFalse(
+            Permission::userHasPermission($this->users['assistantStageAdminA'], 'manage_users'),
+            'an assistant must never inherit manage_users unless it was explicitly delegated',
+        );
+
+        // The legacy value without an assignment holds nothing at all.
+        foreach (['manage_users', 'view_users', 'view_points'] as $permission) {
+            $this->assertFalse(
+                Permission::userHasPermission($this->users['assistantA'], $permission),
+                "legacy assistant_admin must not hold {$permission} without an active assignment",
+            );
         }
     }
 

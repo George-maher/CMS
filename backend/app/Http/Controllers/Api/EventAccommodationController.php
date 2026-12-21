@@ -22,12 +22,10 @@ class EventAccommodationController extends Controller
         $event = $this->findEvent($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
-        return response()->json([
-            'data' => $this->accommodationService->dashboard($event),
-        ]);
+        return $this->success($this->accommodationService->dashboard($event));
     }
 
     public function roomsIndex(Request $request, int $id): JsonResponse
@@ -35,7 +33,7 @@ class EventAccommodationController extends Controller
         $event = $this->findEvent($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         /** @var int $perPage */
@@ -43,15 +41,7 @@ class EventAccommodationController extends Controller
 
         $paginator = $this->accommodationService->listRooms($event, $perPage);
 
-        return response()->json([
-            'data' => EventRoomResource::collection($paginator->items()),
-            'meta' => [
-                'current_page' => $paginator->currentPage(),
-                'last_page' => $paginator->lastPage(),
-                'per_page' => $paginator->perPage(),
-                'total' => $paginator->total(),
-            ],
-        ]);
+        return $this->success(EventRoomResource::collection($paginator->items()), 'Success.', 200, ['current_page' => $paginator->currentPage(), 'last_page' => $paginator->lastPage(), 'per_page' => $paginator->perPage(), 'total' => $paginator->total()]);
     }
 
     public function roomsStore(Request $request, int $id): JsonResponse
@@ -59,7 +49,7 @@ class EventAccommodationController extends Controller
         $event = $this->findEvent($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         /** @var array<string, mixed> $validated */
@@ -74,10 +64,7 @@ class EventAccommodationController extends Controller
 
         $result = $this->accommodationService->bulkCreateRooms($event, $roomGroups);
 
-        return response()->json([
-            'message' => "Created {$result['rooms_created']} rooms with {$result['cells_created']} cells.",
-            'data' => $result,
-        ], 201);
+        return $this->created($result, "Created {$result['rooms_created']} rooms with {$result['cells_created']} cells.");
     }
 
     public function roomsShow(int $id, int $roomId): JsonResponse
@@ -85,17 +72,15 @@ class EventAccommodationController extends Controller
         $event = $this->findEvent($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         try {
             $room = $this->accommodationService->getRoom($event, $roomId);
 
-            return response()->json([
-                'data' => new EventRoomResource($room),
-            ]);
+            return $this->success(new EventRoomResource($room));
         } catch (ValidationException $e) {
-            return response()->json(['message' => $e->getMessage(), 'errors' => $e->errors()], 422);
+            return $this->validationError($e->getMessage(), $e->errors());
         }
     }
 
@@ -104,7 +89,7 @@ class EventAccommodationController extends Controller
         $event = $this->findEvent($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         /** @var array<string, mixed> $data */
@@ -116,12 +101,9 @@ class EventAccommodationController extends Controller
         try {
             $room = $this->accommodationService->updateRoom($event, $roomId, $data);
 
-            return response()->json([
-                'message' => 'Room updated.',
-                'data' => new EventRoomResource($room),
-            ]);
+            return $this->success(new EventRoomResource($room), 'Room updated.', 200);
         } catch (ValidationException $e) {
-            return response()->json(['message' => $e->getMessage(), 'errors' => $e->errors()], 422);
+            return $this->validationError($e->getMessage(), $e->errors());
         }
     }
 
@@ -130,15 +112,15 @@ class EventAccommodationController extends Controller
         $event = $this->findEvent($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         try {
             $this->accommodationService->deleteRoom($event, $roomId);
 
-            return response()->json(['message' => 'Room deleted.']);
+            return $this->success(null, 'Room deleted.');
         } catch (ValidationException $e) {
-            return response()->json(['message' => $e->getMessage(), 'errors' => $e->errors()], 422);
+            return $this->validationError($e->getMessage(), $e->errors());
         }
     }
 
@@ -147,7 +129,7 @@ class EventAccommodationController extends Controller
         $event = $this->findEvent($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         /** @var int $registrationId */
@@ -167,12 +149,9 @@ class EventAccommodationController extends Controller
                 $cellId,
             );
 
-            return response()->json([
-                'message' => 'Accommodation assigned.',
-                'data' => $accommodation->load(['cell.room', 'registration.user']),
-            ], 201);
+            return $this->created($accommodation->load(['cell.room', 'registration.user']), 'Accommodation assigned.');
         } catch (ValidationException $e) {
-            return response()->json(['message' => $e->getMessage(), 'errors' => $e->errors()], 422);
+            return $this->validationError($e->getMessage(), $e->errors());
         }
     }
 
@@ -181,15 +160,15 @@ class EventAccommodationController extends Controller
         $event = $this->findEvent($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         try {
             $this->accommodationService->removeAccommodation($event, $registrationId);
 
-            return response()->json(['message' => 'Accommodation removed.']);
+            return $this->success(null, 'Accommodation removed.');
         } catch (ValidationException $e) {
-            return response()->json(['message' => $e->getMessage(), 'errors' => $e->errors()], 422);
+            return $this->validationError($e->getMessage(), $e->errors());
         }
     }
 
@@ -198,7 +177,7 @@ class EventAccommodationController extends Controller
         $event = $this->findEvent($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         /** @var int $perPage */
@@ -206,7 +185,7 @@ class EventAccommodationController extends Controller
 
         $result = $this->accommodationService->unaccommodated($event, $perPage);
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     /**
@@ -220,12 +199,10 @@ class EventAccommodationController extends Controller
         $event = $this->findEvent($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
-        return response()->json([
-            'data' => $this->accommodationService->viewFor($event, (int) $user->id),
-        ]);
+        return $this->success($this->accommodationService->viewFor($event, (int) $user->id));
     }
 
     /**
@@ -240,7 +217,7 @@ class EventAccommodationController extends Controller
         $event = $this->findEvent($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         $validated = $request->validate([
@@ -253,22 +230,13 @@ class EventAccommodationController extends Controller
         try {
             $accommodation = $this->accommodationService->selectCell($event, (int) $user->id, $cellId);
 
-            return response()->json([
-                'message' => 'Cell assigned.',
-                'data' => [
-                    'cell_id' => $accommodation->cell_id,
-                    'room_number' => $accommodation->cell?->room?->room_number,
-                    'cell_number' => $accommodation->cell?->cell_number,
-                ],
-            ], 201);
+            return $this->created(['cell_id' => $accommodation->cell_id, 'room_number' => $accommodation->cell?->room?->room_number, 'cell_number' => $accommodation->cell?->cell_number], 'Cell assigned.');
         } catch (ValidationException $e) {
             $errors = $e->errors();
             $first = reset($errors);
 
             /** @var array<int, string> $first */
-            return response()->json([
-                'message' => is_array($first) && $first !== [] ? strval($first[0]) : __('eventMgmt.actionFailed'),
-            ], 422);
+            return $this->validationError(is_array($first) && $first !== [] ? strval($first[0]) : __('eventMgmt.actionFailed'));
         }
     }
 

@@ -173,9 +173,9 @@ export default function ProfileUpdateRequests() {
           </div>
         </div>
         {pendingCount > 0 && (
-          <div className="flex items-center gap-2 rounded-xl bg-warning-50 dark:bg-warning-900/20 border border-warning-200 dark:border-warning-800 px-3 py-2.5 shadow-sm">
-            <AlertCircle className="h-4 w-4 text-warning-600 dark:text-warning-400 shrink-0" />
-            <span className="text-sm font-medium text-warning-700 dark:text-warning-300">
+          <div className="flex items-center gap-2 rounded-xl bg-warning-light border border-warning px-3 py-2.5 shadow-sm">
+            <AlertCircle className="h-4 w-4 text-warning-dark shrink-0" />
+            <span className="text-sm font-medium text-warning-dark">
               {pendingCount} {t('common.pending')}
             </span>
           </div>
@@ -268,7 +268,7 @@ export default function ProfileUpdateRequests() {
                             <span className="font-medium text-secondary shrink-0">{fieldLabel(field)}:</span>
                             <span className="text-muted line-through text-xs sm:text-sm truncate">{change.old || '-'}</span>
                             <ArrowRight className="h-3 w-3 text-muted shrink-0 rtl-flip" />
-                            <span className="font-medium text-success-700 dark:text-success-400 text-xs sm:text-sm truncate">{change.new || '-'}</span>
+                            <span className="font-medium text-success-dark text-xs sm:text-sm truncate">{change.new || '-'}</span>
                           </div>
                         )
                       })}
@@ -284,7 +284,7 @@ export default function ProfileUpdateRequests() {
                         setRejectOpen(true)
                         setRejectId(req.id)
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold text-danger hover:bg-danger-50 dark:hover:bg-danger-900/20 border border-danger-200 dark:border-danger-800 transition-colors"
+                      className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold text-danger hover:bg-danger-light border border-danger transition-colors"
                     >
                       <XCircle className="h-4 w-4" />
                       {t('common.reject')}
@@ -395,11 +395,11 @@ export default function ProfileUpdateRequests() {
                           {change.old || '-'}
                         </p>
                       </div>
-                      <div className="rounded-lg bg-success-50 dark:bg-success-900/20 p-3 border border-success-200 dark:border-success-800">
-                        <p className="text-xs text-success-600 dark:text-success-400 mb-1 font-medium">
+                      <div className="rounded-lg bg-success-light p-3 border border-success">
+                        <p className="text-xs text-success-dark mb-1 font-medium">
                           {t('profileUpdateRequests.new')}
                         </p>
-                        <p className="font-semibold text-success-700 dark:text-success-300 break-words">
+                        <p className="font-semibold text-success-dark break-words">
                           {change.new || '-'}
                         </p>
                       </div>
@@ -411,11 +411,11 @@ export default function ProfileUpdateRequests() {
 
             {/* Rejection Reason */}
             {detail.rejection_reason && (
-              <div className="rounded-xl bg-danger-50 dark:bg-danger-900/20 border border-danger-200 dark:border-danger-800 p-4">
-                <p className="text-sm font-bold text-danger-700 dark:text-danger-300 mb-1">
+              <div className="rounded-xl bg-danger-light border border-danger p-4">
+                <p className="text-sm font-bold text-danger-dark mb-1">
                   {t('profileUpdateRequests.rejectionReason')}
                 </p>
-                <p className="text-sm text-danger-600 dark:text-danger-400">
+                <p className="text-sm text-danger-dark">
                   {detail.rejection_reason}
                 </p>
               </div>
@@ -469,9 +469,9 @@ export default function ProfileUpdateRequests() {
         title={t('profileUpdateRequests.confirmApprove')}
       >
         <div className="space-y-4">
-          <div className="flex items-start gap-3 rounded-xl bg-success-50 dark:bg-success-900/20 border border-success-200 dark:border-success-800 p-4">
-            <AlertCircle className="h-5 w-5 text-success-600 dark:text-success-400 shrink-0 mt-0.5" />
-            <p className="text-sm text-success-700 dark:text-success-300">
+          <div className="flex items-start gap-3 rounded-xl bg-success-light border border-success p-4">
+            <AlertCircle className="h-5 w-5 text-success-dark shrink-0 mt-0.5" />
+            <p className="text-sm text-success-dark">
               {t('profileUpdateRequests.approveWarning')}
             </p>
           </div>

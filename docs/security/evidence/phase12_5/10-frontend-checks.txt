@@ -1,0 +1,6 @@
+﻿# Frontend checks (no frontend files changed in Phase 12.5)
+npm run check:i18n -> exit 0 (EN 1495 / AR 1495 keys, parity exact, all used keys present)
+npm run typecheck  -> exit 0
+npm run lint       -> exit 0
+npm test           -> exit 0 (Test Files 26 passed (26), Tests 219 passed (219))
+npm run build      -> exit 0 (tsc -b && vite build, PWA precache 140 entries)

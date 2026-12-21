@@ -56,6 +56,26 @@ class FileUploadService implements FileUploadServiceInterface
         return $this->storageService->generatePublicUrl($path, $bucket);
     }
 
+    /**
+     * Short-lived URL for a private object such as a national ID scan.
+     *
+     * Never falls back to `url()`: for a private bucket that would emit a
+     * permanent public link, which is exactly the defect this method exists to
+     * remove. A null result means "not currently available".
+     */
+    public function temporaryUrl(string $path): ?string
+    {
+        if ($path === '') {
+            return null;
+        }
+
+        $bucket = $this->resolveBucket($path);
+        /** @var int $ttl */
+        $ttl = config('supabase-storage.signed_url_ttl', 900);
+
+        return $this->storageService->temporaryUrl($path, $bucket, $ttl);
+    }
+
     public function publicDisk(): string
     {
         /** @var string $default */

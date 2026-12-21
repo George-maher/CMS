@@ -268,9 +268,14 @@ class PointLeaderboardScopeTest extends TestCase
         $this->fetchAs($this->staffUser(UserRole::Admin))->assertStatus(403);
     }
 
-    public function test_assistant_admin_is_blocked_from_the_leaderboard(): void
+    public function test_legacy_assistant_admin_without_assignment_gets_an_empty_ranking(): void
     {
-        $this->fetchAs($this->staffUser(UserRole::AssistantAdmin))->assertStatus(403);
+        // The retired role is no longer treated as a General Secretary, so the
+        // `deny.gs` gate does not fire. It still holds no scope, so the
+        // ranking is empty rather than church-wide.
+        $assistant = $this->staffUser(UserRole::AssistantAdmin);
+
+        $this->assertSame([], $this->userIds($this->fetchAs($assistant)));
     }
 
     public function test_limit_is_normalized_and_clamped_server_side(): void

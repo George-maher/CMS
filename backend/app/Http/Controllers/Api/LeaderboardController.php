@@ -39,9 +39,7 @@ class LeaderboardController extends Controller
 
         $result = $this->leaderboardService->globalLeaderboard(5, $classIds);
 
-        return response()->json([
-            'data' => $result['leaderboard'],
-        ]);
+        return $this->success($result['leaderboard']);
     }
 
     public function byClass(int $classId): JsonResponse
@@ -57,9 +55,7 @@ class LeaderboardController extends Controller
 
         $result = $this->leaderboardService->classLeaderboard($classId, 3);
 
-        return response()->json([
-            'data' => $result,
-        ]);
+        return $this->success($result);
     }
 
     public function stages(): JsonResponse
@@ -84,9 +80,7 @@ class LeaderboardController extends Controller
 
         $result = $this->leaderboardService->stagesLeaderboards($stageIds);
 
-        return response()->json([
-            'data' => $result,
-        ]);
+        return $this->success($result);
     }
 
     public function myClass(): JsonResponse
@@ -95,20 +89,12 @@ class LeaderboardController extends Controller
         $user = request()->user();
 
         if (! $user->class_id) {
-            return response()->json([
-                'data' => [
-                    'class' => null,
-                    'stage' => null,
-                    'leaderboard' => [],
-                ],
-            ]);
+            return $this->success(['class' => null, 'stage' => null, 'leaderboard' => []]);
         }
 
         $result = $this->leaderboardService->classLeaderboard($user->class_id, 3);
 
-        return response()->json([
-            'data' => $result,
-        ]);
+        return $this->success($result);
     }
 
     public function myClasses(): JsonResponse
@@ -125,9 +111,7 @@ class LeaderboardController extends Controller
         }
 
         if (empty($classIds)) {
-            return response()->json([
-                'data' => [],
-            ]);
+            return $this->success([]);
         }
 
         $result = [];
@@ -135,8 +119,6 @@ class LeaderboardController extends Controller
             $result[] = $this->leaderboardService->classLeaderboard($classId, 3);
         }
 
-        return response()->json([
-            'data' => $result,
-        ]);
+        return $this->success($result);
     }
 }

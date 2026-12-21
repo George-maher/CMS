@@ -1,0 +1,6 @@
+﻿app|church_app|running|healthy|chproject_app
+frontend|church_frontend|running|healthy|chproject-frontend
+nginx|church_nginx|running|healthy|chproject-nginx
+postgres|church_postgres|running|healthy|chproject-postgres
+scheduler|church_scheduler|running|healthy|chproject_app
+worker|church_worker|running|healthy|chproject_app

@@ -1,0 +1,2 @@
+﻿entrypoint_syntax_output=
+docker_entrypoint_bash_n_exit=0

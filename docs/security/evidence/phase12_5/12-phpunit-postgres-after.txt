@@ -1,0 +1,15 @@
+﻿# PHPUnit full suite, exact PostgreSQL configuration (AFTER corrections)
+
+command=php vendor/phpunit/phpunit/phpunit -c phpunit.postgres.xml --colors=never --no-coverage
+working_directory=D:\xampp\htdocs\CHproject\backend
+exit_code=0
+duration_seconds=475.1
+timestamp=2026-12-20T10:00:57.9108371+02:00
+
+# final output
+PHPUnit 11.5.55 by Sebastian Bergmann and contributors.
+Runtime:       PHP 8.2.12
+Configuration: D:\xampp\htdocs\CHproject\backend\phpunit.postgres.xml
+.................................                             1131 / 1131 (100%)
+Time: 07:53.881, Memory: 118.00 MB
+OK (1131 tests, 4669 assertions)

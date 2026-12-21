@@ -4,13 +4,16 @@ namespace App\Services;
 
 use App\Contracts\ChurchApplicationServiceInterface;
 use App\Contracts\FileUploadServiceInterface;
+use App\Enums\RoleChangeReason;
 use App\Enums\UserRole;
 use App\Models\Church;
 use App\Models\ChurchApplication;
+use App\Models\Scopes\UserTenantScope;
 use App\Models\User;
 use App\Notifications\ApplicationApprovedNotification;
 use App\Notifications\ApplicationRejectedNotification;
 use App\Notifications\NewChurchApplicationNotification;
+use App\Support\PlainText;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +27,7 @@ class ChurchApplicationService implements ChurchApplicationServiceInterface
     public function __construct(
         private readonly FileUploadServiceInterface $fileUploadService,
         private readonly AuditService $auditService,
+        private readonly RoleAssignmentService $roleAssignment,
     ) {}
 
     public function findByEmail(string $email): ?ChurchApplication
@@ -51,7 +55,7 @@ class ChurchApplicationService implements ChurchApplicationServiceInterface
         // registered anywhere in the system. Fail with a clear validation
         // error instead of a misleading success or a 500 from the unique
         // constraint.
-        if (User::where('email', $email)->exists()) {
+        if (User::withoutGlobalScope(UserTenantScope::class)->where('email', $email)->exists()) {
             throw ValidationException::withMessages([
                 'email' => [__('application.email_in_use')],
             ]);
@@ -75,7 +79,7 @@ class ChurchApplicationService implements ChurchApplicationServiceInterface
             ]);
         }
 
-        $owner = User::where('church_application_id', $application->id)->first();
+        $owner = User::withoutGlobalScope(UserTenantScope::class)->where('church_application_id', $application->id)->first();
 
         $isOwnerSession = $owner !== null && $authUserId !== null && $authUserId === $owner->id;
         $isOwnerPassword = $owner !== null && $password !== '' && Hash::check($password, $owner->password);
@@ -103,6 +107,14 @@ class ChurchApplicationService implements ChurchApplicationServiceInterface
             $phone = $data['phone'] ?? null;
             /** @var string|null $mainServantName */
             $mainServantName = $data['main_servant_name'] ?? null;
+
+            // Reject stored markup through the user-creation path (defense-in-depth)
+            if ($mainServantName && ! PlainText::isValid($mainServantName)) {
+                throw ValidationException::withMessages([
+                    'main_servant_name' => __('validation.plain_text', ['attribute' => 'main_servant_name']),
+                ]);
+            }
+
             /** @var string $address */
             $address = $data['address'];
 
@@ -161,6 +173,14 @@ class ChurchApplicationService implements ChurchApplicationServiceInterface
             $priestName = $data['priest_name'];
             /** @var string|null $mainServantName */
             $mainServantName = $data['main_servant_name'] ?? $application->main_servant_name;
+
+            // Reject stored markup through the user-update path (defense-in-depth)
+            if ($mainServantName && ! PlainText::isValid($mainServantName)) {
+                throw ValidationException::withMessages([
+                    'main_servant_name' => __('validation.plain_text', ['attribute' => 'main_servant_name']),
+                ]);
+            }
+
             /** @var string $address */
             $address = $data['address'];
 
@@ -183,7 +203,7 @@ class ChurchApplicationService implements ChurchApplicationServiceInterface
                     'reviewed_at' => null,
                 ]);
 
-                User::where('church_application_id', $application->id)->update([
+                User::withoutGlobalScope(UserTenantScope::class)->where('church_application_id', $application->id)->update([
                     'application_status' => 'pending',
                 ]);
             }
@@ -198,7 +218,7 @@ class ChurchApplicationService implements ChurchApplicationServiceInterface
                 newValues: ['church_name' => $churchName, 'status' => $application->status],
             );
 
-            $user = User::where('church_application_id', $application->id)->first();
+            $user = User::withoutGlobalScope(UserTenantScope::class)->where('church_application_id', $application->id)->first();
 
             if ($user) {
                 $user->update(['name' => $mainServantName ?: $user->name]);
@@ -305,16 +325,26 @@ class ChurchApplicationService implements ChurchApplicationServiceInterface
                 'admin_notes' => $notes ? ($existingNotes ? $existingNotes."\n".$notes : $notes) : $existingNotes,
             ]);
 
-            $admin = User::where('church_application_id', $application->id)->first();
+            $admin = User::withoutGlobalScope(UserTenantScope::class)->where('church_application_id', $application->id)->first();
 
             if ($admin) {
                 $admin->update([
                     'church_id' => $church->id,
                     'application_status' => 'approved',
-                    'role' => UserRole::Admin,
                     'is_active' => true,
                     'email_verified_at' => $admin->email_verified_at ?? now(),
                 ]);
+
+                // Membership of the newly created church is a role write. Route
+                // it through the single role authority so it is audited and its
+                // scope/placement cannot drift from the role.
+                $this->roleAssignment->assign(
+                    target: $admin,
+                    newRole: UserRole::Admin,
+                    reason: RoleChangeReason::ChurchApplicationApproval,
+                    actor: $platformAdmin,
+                    placement: ['stage_id' => null, 'class_id' => null],
+                );
             }
 
             $church->update(['contact_email' => $application->contact_email]);
@@ -364,7 +394,7 @@ class ChurchApplicationService implements ChurchApplicationServiceInterface
                 'rejection_reason' => $reason,
             ]);
 
-            User::where('church_application_id', $application->id)->update([
+            User::withoutGlobalScope(UserTenantScope::class)->where('church_application_id', $application->id)->update([
                 'application_status' => 'rejected',
             ]);
 
@@ -377,7 +407,7 @@ class ChurchApplicationService implements ChurchApplicationServiceInterface
                 userId: $platformAdmin->id,
             );
 
-            $applicant = User::where('church_application_id', $application->id)->first();
+            $applicant = User::withoutGlobalScope(UserTenantScope::class)->where('church_application_id', $application->id)->first();
             if ($applicant) {
                 try {
                     $applicant->notify(new ApplicationRejectedNotification($application, $applicant, $reason));

@@ -26,7 +26,7 @@ class MembershipRequestController extends Controller
         $church = Church::find($churchId);
 
         if (! $church) {
-            return response()->json(['message' => 'Church not found.'], 404);
+            return $this->notFound('Church not found.');
         }
 
         $data = $request->validated();
@@ -42,10 +42,7 @@ class MembershipRequestController extends Controller
             $churchId,
         );
 
-        return response()->json([
-            'message' => $result['message'],
-            'data' => new MembershipRequestResource($result['request']),
-        ], 201);
+        return $this->created(new MembershipRequestResource($result['request']), $result['message']);
     }
 
     public function index(Request $request): JsonResponse
@@ -64,10 +61,7 @@ class MembershipRequestController extends Controller
             filters: $filters,
         );
 
-        return response()->json([
-            'data' => MembershipRequestResource::collection($result['data']),
-            'meta' => $result['meta'],
-        ]);
+        return $this->success(MembershipRequestResource::collection($result['data']), 'Success.', 200, $result['meta']);
     }
 
     public function show(Request $request, int $id): JsonResponse
@@ -83,12 +77,10 @@ class MembershipRequestController extends Controller
         );
 
         if (! $membershipRequest) {
-            return response()->json(['message' => 'Request not found.'], 404);
+            return $this->notFound('Request not found.');
         }
 
-        return response()->json([
-            'data' => new MembershipRequestResource($membershipRequest),
-        ]);
+        return $this->success(new MembershipRequestResource($membershipRequest));
     }
 
     public function approve(Request $request, int $id): JsonResponse
@@ -102,9 +94,7 @@ class MembershipRequestController extends Controller
             adminId: $adminId,
         );
 
-        return response()->json([
-            'message' => $result['message'],
-        ]);
+        return $this->success(null, $result['message']);
     }
 
     public function reject(MembershipRequestReviewRequest $request, int $id): JsonResponse
@@ -121,8 +111,6 @@ class MembershipRequestController extends Controller
             reason: $reason,
         );
 
-        return response()->json([
-            'message' => $result['message'],
-        ]);
+        return $this->success(null, $result['message']);
     }
 }

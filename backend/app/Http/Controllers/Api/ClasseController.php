@@ -48,7 +48,7 @@ class ClasseController extends Controller
             }
         }
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     public function store(StoreClasseRequest $request): JsonResponse
@@ -70,7 +70,7 @@ class ClasseController extends Controller
         // existence of another tenant's stage is not disclosed either.
         $stage = Stage::query()->find($stageId ?? 0);
         if ($stage === null) {
-            return response()->json(['message' => 'Stage not found.'], 404);
+            return $this->notFound('Stage not found.');
         }
 
         // ClassePolicy::create() owns the rule (admin in own church, Stage
@@ -81,10 +81,7 @@ class ClasseController extends Controller
 
         $result = $this->classeService->create($data);
 
-        return response()->json([
-            'message' => 'Class created successfully.',
-            'data' => $result['data'],
-        ], 201);
+        return $this->created($result['data'], 'Class created successfully.');
     }
 
     public function bulkCreate(BulkCreateClassesRequest $request, int $id): JsonResponse
@@ -94,16 +91,13 @@ class ClasseController extends Controller
         // cannot create classes in another stage by tampering with input.
         $stage = Stage::query()->find($id);
         if ($stage === null) {
-            return response()->json(['message' => 'Stage not found.'], 404);
+            return $this->notFound('Stage not found.');
         }
         $this->authorize('create', [Classe::class, $stage]);
 
         $result = $this->classeService->createBulk($stage->id, $request->integer('count'));
 
-        return response()->json([
-            'message' => 'Classes created successfully.',
-            'data' => $result['data'],
-        ], 201);
+        return $this->created($result['data'], 'Classes created successfully.');
     }
 
     public function show(Request $request, int $id): JsonResponse
@@ -113,27 +107,27 @@ class ClasseController extends Controller
         if ($user !== null && ! $user->isPlatformAdmin()) {
             $classe = Classe::query()->find($id);
             if ($classe === null) {
-                return response()->json(['message' => 'Class not found.'], 404);
+                return $this->notFound('Class not found.');
             }
             if (! $this->scopeResolver->canAccessClass($user, $classe)) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+                return $this->forbidden('Forbidden.');
             }
         }
 
         $result = $this->classeService->findById($id);
 
         if (! $result) {
-            return response()->json(['message' => 'Class not found.'], 404);
+            return $this->notFound('Class not found.');
         }
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     public function update(UpdateClasseRequest $request, int $id): JsonResponse
     {
         $classe = Classe::query()->find($id);
         if ($classe === null) {
-            return response()->json(['message' => 'Class not found.'], 404);
+            return $this->notFound('Class not found.');
         }
         $this->authorize('update', $classe);
 
@@ -142,25 +136,20 @@ class ClasseController extends Controller
         /** @var array{data: ClasseResource}|null $updated */
         $updated = $this->classeService->findById($id);
 
-        return response()->json([
-            'message' => 'Class updated successfully.',
-            'data' => $updated['data'] ?? null,
-        ]);
+        return $this->success($updated['data'] ?? null, 'Class updated successfully.', 200);
     }
 
     public function destroy(Request $request, int $id): JsonResponse
     {
         $classe = Classe::query()->find($id);
         if ($classe === null) {
-            return response()->json(['message' => 'Class not found.'], 404);
+            return $this->notFound('Class not found.');
         }
         $this->authorize('delete', $classe);
 
         $this->classeService->delete($id);
 
-        return response()->json([
-            'message' => 'Class deleted successfully.',
-        ]);
+        return $this->success(null, 'Class deleted successfully.');
     }
 
     public function detail(Request $request, int $id): JsonResponse
@@ -170,23 +159,23 @@ class ClasseController extends Controller
         if ($user !== null && ! $user->isPlatformAdmin()) {
             $classe = Classe::query()->find($id);
             if ($classe === null) {
-                return response()->json(['message' => 'Class not found.'], 404);
+                return $this->notFound('Class not found.');
             }
             if (! $this->scopeResolver->canAccessClass($user, $classe)) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+                return $this->forbidden('Forbidden.');
             }
         }
 
         $result = $this->classeService->getDetail($id);
 
-        return response()->json(['data' => $result]);
+        return $this->success($result);
     }
 
     public function assignServant(Request $request, int $id): JsonResponse
     {
         $classe = Classe::query()->find($id);
         if ($classe === null) {
-            return response()->json(['message' => 'Class not found.'], 404);
+            return $this->notFound('Class not found.');
         }
         $this->authorize('manageServants', $classe);
 
@@ -196,13 +185,13 @@ class ClasseController extends Controller
         $servantId = $request->input('user_id');
         $servant = User::byChurch()->find($servantId);
         if (! $servant) {
-            return response()->json(['message' => 'Servant not found.'], 404);
+            return $this->notFound('Servant not found.');
         }
 
         /** @var User|null $actor */
         $actor = $request->user();
         if ($actor === null || ! $this->scopeResolver->canAccessUser($actor, $servant)) {
-            return response()->json(['message' => 'Forbidden.'], 403);
+            return $this->forbidden('Forbidden.');
         }
 
         $result = $this->classeService->assignServant(
@@ -210,17 +199,14 @@ class ClasseController extends Controller
             servantId: $servantId,
         );
 
-        return response()->json([
-            'message' => 'Servant assigned to class successfully.',
-            'data' => $result['data'],
-        ]);
+        return $this->success($result['data'], 'Servant assigned to class successfully.', 200);
     }
 
     public function removeServant(Request $request, int $id): JsonResponse
     {
         $classe = Classe::query()->find($id);
         if ($classe === null) {
-            return response()->json(['message' => 'Class not found.'], 404);
+            return $this->notFound('Class not found.');
         }
         $this->authorize('manageServants', $classe);
 
@@ -233,7 +219,7 @@ class ClasseController extends Controller
             servantId: $servantId,
         );
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     public function updateOrder(Request $request): JsonResponse
@@ -256,7 +242,7 @@ class ClasseController extends Controller
         $actor = $request->user();
         $this->classeService->updateOrder($orderedIds, $actor);
 
-        return response()->json(['message' => 'Class order updated successfully.']);
+        return $this->success(null, 'Class order updated successfully.');
     }
 
     public function members(Request $request, int $id): JsonResponse
@@ -266,10 +252,10 @@ class ClasseController extends Controller
         if ($user !== null && ! $user->isPlatformAdmin()) {
             $classe = Classe::query()->find($id);
             if ($classe === null) {
-                return response()->json(['message' => 'Class not found.'], 404);
+                return $this->notFound('Class not found.');
             }
             if (! $this->scopeResolver->canAccessClass($user, $classe)) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+                return $this->forbidden('Forbidden.');
             }
         }
 
@@ -278,7 +264,7 @@ class ClasseController extends Controller
             perPage: $request->integer('per_page', 15),
         );
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     public function servants(Request $request, int $id): JsonResponse
@@ -288,10 +274,10 @@ class ClasseController extends Controller
         if ($user !== null && ! $user->isPlatformAdmin()) {
             $classe = Classe::query()->find($id);
             if ($classe === null) {
-                return response()->json(['message' => 'Class not found.'], 404);
+                return $this->notFound('Class not found.');
             }
             if (! $this->scopeResolver->canAccessClass($user, $classe)) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+                return $this->forbidden('Forbidden.');
             }
         }
 
@@ -300,14 +286,14 @@ class ClasseController extends Controller
             perPage: $request->integer('per_page', 15),
         );
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     public function assignMember(Request $request, int $id): JsonResponse
     {
         $classe = Classe::query()->find($id);
         if ($classe === null) {
-            return response()->json(['message' => 'Class not found.'], 404);
+            return $this->notFound('Class not found.');
         }
         $this->authorize('manageMembers', $classe);
 
@@ -317,12 +303,12 @@ class ClasseController extends Controller
         $memberId = $request->input('user_id');
         $user = User::byChurch()->find($memberId);
         if (! $user) {
-            return response()->json(['message' => 'User not found.'], 404);
+            return $this->notFound('User not found.');
         }
         /** @var User|null $actor */
         $actor = $request->user();
         if ($actor === null || ! $this->scopeResolver->canAccessUser($actor, $user)) {
-            return response()->json(['message' => 'Forbidden.'], 403);
+            return $this->forbidden('Forbidden.');
         }
 
         $result = $this->classeService->assignMember(
@@ -330,17 +316,14 @@ class ClasseController extends Controller
             memberId: $memberId,
         );
 
-        return response()->json([
-            'message' => 'Member assigned to class successfully.',
-            'data' => $result['data'],
-        ]);
+        return $this->success($result['data'], 'Member assigned to class successfully.', 200);
     }
 
     public function assignSecretary(AssignSecretaryRequest $request, int $id): JsonResponse
     {
         $classe = Classe::query()->find($id);
         if ($classe === null) {
-            return response()->json(['message' => 'Class not found.'], 404);
+            return $this->notFound('Class not found.');
         }
         $this->authorize('manageSecretary', $classe);
 
@@ -349,44 +332,41 @@ class ClasseController extends Controller
             secretaryId: $request->integer('user_id'),
         );
 
-        return response()->json([
-            'message' => 'Class secretary assigned successfully.',
-            'data' => $result['data'],
-        ]);
+        return $this->success($result['data'], 'Class secretary assigned successfully.', 200);
     }
 
     public function removeSecretary(Request $request, int $id): JsonResponse
     {
         $classe = Classe::query()->find($id);
         if ($classe === null) {
-            return response()->json(['message' => 'Class not found.'], 404);
+            return $this->notFound('Class not found.');
         }
         $this->authorize('manageSecretary', $classe);
 
-        return response()->json($this->classeService->removeSecretary($id));
+        return $this->respondWithPayload($this->classeService->removeSecretary($id));
     }
 
     public function eligibleSecretaries(Request $request, int $id): JsonResponse
     {
         $classe = Classe::query()->find($id);
         if ($classe === null) {
-            return response()->json(['message' => 'Class not found.'], 404);
+            return $this->notFound('Class not found.');
         }
         $this->authorize('manageSecretary', $classe);
 
-        return response()->json($this->classeService->getEligibleSecretaries($id));
+        return $this->respondWithPayload($this->classeService->getEligibleSecretaries($id));
     }
 
     public function moveServant(MoveServantRequest $request, int $id): JsonResponse
     {
         $to = Classe::query()->find($id);
         if ($to === null) {
-            return response()->json(['message' => 'Class not found.'], 404);
+            return $this->notFound('Class not found.');
         }
 
         $from = Classe::query()->find($request->integer('from_class_id'));
         if ($from === null) {
-            return response()->json(['message' => 'Source class not found.'], 404);
+            return $this->notFound('Source class not found.');
         }
 
         // Both sides of the move must be manageable; the service re-checks
@@ -400,9 +380,6 @@ class ClasseController extends Controller
             servantId: $request->integer('user_id'),
         );
 
-        return response()->json([
-            'message' => 'Servant moved successfully.',
-            'data' => $result['data'],
-        ]);
+        return $this->success($result['data'], 'Servant moved successfully.', 200);
     }
 }

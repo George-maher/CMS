@@ -9,6 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import ImageUpload from '@/components/common/ImageUpload'
+import { PROFILE_IMAGE_MAX_BYTES, PROFILE_IMAGE_TYPES } from '@/lib/imageUploadLimits'
 
 vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => {} },
@@ -70,5 +71,36 @@ describe('ImageUpload', () => {
 
     expect(onChange).not.toHaveBeenCalled()
     expect(screen.getByRole('alert').textContent).toBe('events.imageTooLarge')
+  })
+
+  it('applies the stricter profile-photo rules when configured', () => {
+    const onChange = vi.fn()
+    const { container } = render(
+      <ImageUpload
+        value={null}
+        onChange={onChange}
+        accept={PROFILE_IMAGE_TYPES}
+        maxBytes={PROFILE_IMAGE_MAX_BYTES}
+      />,
+    )
+
+    // 3 MB PNG is valid for activity images (5 MB) but above RegisterRequest's
+    // 2 MB limit.
+    const tooBig = new File([new Uint8Array(3 * 1024 * 1024)], 'big.png', { type: 'image/png' })
+    fireEvent.change(fileInput(container), { target: { files: [tooBig] } })
+    expect(onChange).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert').textContent).toBe('events.imageTooLarge')
+
+    // GIF is in the storage allow-list but RegisterRequest rejects it.
+    const gif = new File(['gif'], 'photo.gif', { type: 'image/gif' })
+    fireEvent.change(fileInput(container), { target: { files: [gif] } })
+    expect(onChange).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert').textContent).toBe('events.imageInvalidType')
+
+    // A 1 MB PNG is within both the type and size rules.
+    const ok = new File([new Uint8Array(1024 * 1024)], 'ok.png', { type: 'image/png' })
+    fireEvent.change(fileInput(container), { target: { files: [ok] } })
+    expect(onChange).toHaveBeenCalledWith(ok)
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

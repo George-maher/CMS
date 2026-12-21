@@ -6,12 +6,14 @@ use App\Contracts\QRInviteRepositoryInterface;
 use App\Contracts\QRInviteServiceInterface;
 use App\Enums\QRInvitePurpose;
 use App\Enums\QRInviteType;
+use App\Enums\RoleChangeReason;
 use App\Enums\ServantAssignmentScope;
 use App\Enums\UserRole;
-use App\Enums\UserScope;
+use App\Exceptions\RoleChangeDeniedException;
 use App\Models\Classe;
 use App\Models\QRInvite;
 use App\Models\Scopes\ChurchScope;
+use App\Models\Scopes\UserTenantScope;
 use App\Models\Stage;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -29,6 +31,8 @@ class QRInviteService implements QRInviteServiceInterface
 
     public function __construct(
         private readonly QRInviteRepositoryInterface $qrInviteRepository,
+        private readonly RoleAssignmentService $roleAssignment,
+        private readonly AuthTokenService $authTokenService,
     ) {}
 
     /** @param array<string, mixed> $data */
@@ -40,7 +44,7 @@ class QRInviteService implements QRInviteServiceInterface
         $type = QRInviteType::from($typeValue);
 
         /** @var User|null $creator */
-        $creator = User::withoutGlobalScope(ChurchScope::class)->find($creatorId);
+        $creator = User::withoutGlobalScope(UserTenantScope::class)->find($creatorId);
         if ($creator === null) {
             throw ValidationException::withMessages([
                 'created_by' => [__('invite.creator_not_found')],
@@ -362,7 +366,7 @@ class QRInviteService implements QRInviteServiceInterface
 
         /** @var User|null $creator */
         $creator = $invite->created_by !== null
-            ? User::withoutGlobalScope(ChurchScope::class)->find((int) $invite->created_by)
+            ? User::withoutGlobalScope(UserTenantScope::class)->find((int) $invite->created_by)
             : null;
 
         if ($creator === null
@@ -769,64 +773,66 @@ class QRInviteService implements QRInviteServiceInterface
                 ]);
             }
 
-            if ($user->role->value === $role->value) {
+            if ($user->role === $role) {
                 throw ValidationException::withMessages([
                     'invite' => ['You are already registered as a '.$role->label().'.'],
                 ]);
             }
 
-            $updateData = [
-                'role' => $role->value,
-                'invite_id' => $freshInvite->id,
-            ];
+            // Role integrity. An invitation is an onboarding document, never a
+            // role-management tool:
+            //   - it may never rewrite an existing account downwards;
+            //   - a Platform Admin account is untouchable from church flows;
+            //   - the only self-service transition is `member -> servant`.
+            // Anything else is an explicit role change performed by an
+            // administrator through RoleAssignmentService.
+            if ($user->role === UserRole::PlatformAdmin) {
+                throw RoleChangeDeniedException::platformAdminImmutable();
+            }
+
+            if ($role->authorityRank() < $user->role->authorityRank()) {
+                throw RoleChangeDeniedException::downgradeViaInvite();
+            }
+
+            if ($user->role !== UserRole::Member || $role !== UserRole::Servant) {
+                throw RoleChangeDeniedException::inviteElevationForbidden();
+            }
 
             // The class is derived from the validated invitation, never from
             // the browser. A servant invite without a usable class binding
             // fails here instead of guessing one.
             $classe = $this->resolveInviteClass($freshInvite, 'invite');
 
-            if ($role === UserRole::StageAdmin || $role === UserRole::StageSecretary) {
-                // Stage Admins are stage-scoped only: no class membership.
-                if ($freshInvite->stage_id === null) {
-                    throw ValidationException::withMessages([
-                        'invite' => [__('invite.stage_required')],
-                    ]);
-                }
-
-                $updateData['class_id'] = null;
-                $updateData['stage_id'] = (int) $freshInvite->stage_id;
-                $updateData['scope'] = UserScope::Stage->value;
-            } else {
-                $resolvedStageId = $freshInvite->stage_id !== null ? (int) $freshInvite->stage_id : null;
-
-                if ($classe !== null) {
-                    $updateData['class_id'] = (int) $classe->id;
-                    $resolvedStageId ??= $classe->stage_id !== null ? (int) $classe->stage_id : null;
-                }
-
-                $updateData['stage_id'] = $resolvedStageId;
-                $updateData['scope'] = $role === UserRole::Member
-                    ? UserScope::Self->value
-                    : UserScope::ClassScope->value;
+            $resolvedStageId = $freshInvite->stage_id !== null ? (int) $freshInvite->stage_id : null;
+            if ($resolvedStageId === null && $classe?->stage_id !== null) {
+                $resolvedStageId = (int) $classe->stage_id;
             }
 
-            if ($role === UserRole::Member) {
-                $updateData['servant_id'] = $freshInvite->created_by;
+            $placement = [
+                'invite_id' => (int) $freshInvite->id,
+                'stage_id' => $resolvedStageId,
+            ];
+
+            if ($classe !== null) {
+                $placement['class_id'] = (int) $classe->id;
             }
 
-            $user->update($updateData);
-
-            if ($role === UserRole::StageSecretary && $freshInvite->stage_id !== null) {
-                Stage::withoutGlobalScope(ChurchScope::class)
-                    ->where('id', (int) $freshInvite->stage_id)
-                    ->where('church_id', (int) $freshInvite->church_id)
-                    ->update(['stage_secretary_id' => $user->id]);
-            }
+            // The service re-validates authority, derives scope, invalidates
+            // the auth cache and writes the `role_changed` audit record. A
+            // refusal below throws before the invite is consumed or the
+            // account's tokens are revoked.
+            $user = $this->roleAssignment->assign(
+                target: $user,
+                newRole: $role,
+                reason: RoleChangeReason::InviteAcceptance,
+                actor: $user,
+                placement: $placement,
+            );
 
             // Attach the servant-class pivot for the exact class the invite
             // names. The (class_id, user_id) primary key plus
             // syncWithoutDetaching make this idempotent.
-            if ($role === UserRole::Servant && $classe !== null) {
+            if ($classe !== null) {
                 $user->classes()->syncWithoutDetaching([(int) $classe->id]);
             }
 
@@ -838,6 +844,7 @@ class QRInviteService implements QRInviteServiceInterface
             }
 
             $user->tokens()->delete();
+            $this->authTokenService->revokeAllForUser((int) $user->id, 'invite_accepted');
 
             Log::info('Invite accepted — tokens revoked, re-login required', [
                 'invite_id' => $freshInvite->id,

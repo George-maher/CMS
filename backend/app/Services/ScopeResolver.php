@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Contracts\ScopeResolverInterface;
+use App\Enums\UserRole;
 use App\Enums\UserScope;
 use App\Models\Classe;
 use App\Models\Stage;
@@ -12,6 +13,20 @@ class ScopeResolver implements ScopeResolverInterface
 {
     public function getScope(User $user): UserScope
     {
+        $assignment = $user->freshAssistantAssignment();
+
+        if ($assignment !== null) {
+            return $assignment->getEffectiveScope();
+        }
+
+        // An assistant role without an active assignment is deliberately inert.
+        // Falling back to `defaultScope()` would reintroduce the silent grant
+        // this architecture removes: an unassigned Assistant General Secretary
+        // would otherwise resolve to Church scope.
+        if ($user->role->isAssistant()) {
+            return UserScope::Self;
+        }
+
         return $user->getScope();
     }
 
@@ -39,7 +54,7 @@ class ScopeResolver implements ScopeResolverInterface
 
         return match ($scope) {
             UserScope::Church => null,
-            UserScope::Stage => ($stageId = $this->stageIdForUser($user)) !== null
+            UserScope::Stage => ($stageId = $this->stageIdForStageScope($user)) !== null
                 ? $this->classIdsForStage($stageId)
                 : [],
             UserScope::ClassScope => $user->getServantClassIds() ?? [],
@@ -53,7 +68,7 @@ class ScopeResolver implements ScopeResolverInterface
             return true;
         }
 
-        if ($stage->church_id !== $user->church_id) {
+        if ($user->church_id !== $stage->church_id) {
             return false;
         }
 
@@ -98,6 +113,19 @@ class ScopeResolver implements ScopeResolverInterface
 
     public function userStageId(User $user): ?int
     {
+        // An explicit assistant assignment wins: it is the only source of
+        // delegated authority for an assistant role.
+        $assignment = $user->freshAssistantAssignment();
+
+        if ($assignment !== null) {
+            if ($assignment->assistant_type === UserRole::AssistantStageAdmin->value) {
+                return $assignment->stage_id !== null ? (int) $assignment->stage_id : null;
+            }
+
+            // Assistant General Secretary is church-wide; it has no single stage.
+            return null;
+        }
+
         if ($user->isStageAdmin()) {
             return $this->stageIdForUser($user);
         }
@@ -123,9 +151,33 @@ class ScopeResolver implements ScopeResolverInterface
     /** @return array<int, int> */
     private function allowedStageAdminIds(User $user): array
     {
-        $stageId = $this->stageIdForUser($user);
+        $stageId = $this->stageIdForStageScope($user);
 
         return $stageId === null ? [] : [$stageId];
+    }
+
+    /**
+     * The single stage a Stage-scoped principal may act in.
+     *
+     * Stage Admins/Secretaries resolve it from their explicit stage link; an
+     * Assistant Stage Admin resolves it from the assigned stage. Anything else
+     * fails closed.
+     */
+    private function stageIdForStageScope(User $user): ?int
+    {
+        if ($user->isStageAdmin()) {
+            return $this->stageIdForUser($user);
+        }
+
+        $assignment = $user->freshAssistantAssignment();
+
+        if ($assignment !== null
+            && $assignment->assistant_type === UserRole::AssistantStageAdmin->value
+            && $assignment->stage_id !== null) {
+            return (int) $assignment->stage_id;
+        }
+
+        return null;
     }
 
     /**

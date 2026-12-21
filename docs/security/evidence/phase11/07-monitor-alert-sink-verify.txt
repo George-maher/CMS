@@ -1,0 +1,6 @@
+﻿MONITOR_WARN_PATH_EXIT=0
+WARN storage:filesystem used_percent=2 threshold=0
+SUMMARY pass=19 warn=1 fail=0
+ALERT_SINK webhook-delivered
+WEBHOOK_RECEIVED=listening
+{"method":"POST","path":"/alert","source":"church-management-system","summary":{"pass":19,"warn":1,"fail":0},"nonPassCount":1}

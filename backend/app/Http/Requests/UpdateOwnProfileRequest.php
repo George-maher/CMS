@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\User;
+use App\Rules\HtmlSanitize;
 use App\Rules\PhoneRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -20,7 +21,7 @@ class UpdateOwnProfileRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['sometimes', 'required', 'string', 'max:255'],
+            'name' => ['sometimes', 'required', 'string', 'max:255', new HtmlSanitize],
             'phone' => ['sometimes', 'nullable', 'string', 'max:20', new PhoneRule],
             'email' => ['sometimes', 'required', 'email'],
             'address' => ['sometimes', 'nullable', 'string', 'max:500'],

@@ -125,7 +125,9 @@ class MemberProfileAccessTest extends TestCase
         /** @var array<string, mixed> $body */
         $body = $response->json();
 
-        $this->assertSame(['message'], array_keys($body), 'A denial returned more than a constant message.');
+        // The standard error envelope is exactly {success, message, code} —
+        // no attribute of the refused member may appear alongside it.
+        $this->assertSame(['success', 'message', 'code'], array_keys($body), 'A denial returned more than the standard envelope.');
 
         $encoded = (string) $response->getContent();
         $this->assertStringNotContainsString($target->email, $encoded);

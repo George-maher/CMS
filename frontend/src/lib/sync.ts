@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { resolveApiUrl } from '@/lib/apiUrl'
+import { getAccessToken, getAuthEpoch } from '@/lib/authStore'
 import { addToSyncQueue, getPendingSyncItems, markSyncCompleted, markSyncFailed, markSyncAbandoned, clearCompletedSyncItems, clearAllData } from './db'
 
 const MAX_RETRIES = 5
@@ -12,11 +13,6 @@ const listeners: Set<SyncEventCallback> = new Set()
 export function onSyncEvent(cb: SyncEventCallback) {
   listeners.add(cb)
   return () => listeners.delete(cb)
-}
-
-/** The bearer token of the session that is currently active, if any. */
-function currentSessionToken(): string | null {
-  return localStorage.getItem('auth_token')
 }
 
 /** HTTP status of a replay failure, when there is a response. */
@@ -116,9 +112,10 @@ export async function queueOfflineRequest(
   endpoint: string,
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   body: unknown,
-  token: string,
 ): Promise<number> {
-  return addToSyncQueue({ operation, endpoint, method, body, token, status: 'pending', retries: 0 })
+  // No bearer token is persisted with the item. Replay reads the live
+  // in-memory token of the session performing the sync.
+  return addToSyncQueue({ operation, endpoint, method, body, status: 'pending', retries: 0 })
 }
 
 export async function processSyncQueue(): Promise<void> {
@@ -132,6 +129,13 @@ export async function trySyncAll(): Promise<{ synced: number; failed: number }> 
   const items = await getPendingSyncItems()
   if (items.length === 0) return { synced: 0, failed: 0 }
 
+  // Credentials are memory-only. After a reload/restart (or after logout)
+  // there is no token to sign a replay with, so queued items stay untouched
+  // until a live session exists again. They are never sent unauthenticated.
+  if (!getAccessToken()) {
+    return { synced: 0, failed: 0 }
+  }
+
   emit({ type: 'start', message: `Syncing ${items.length} item(s)...` })
 
   let synced = 0
@@ -142,17 +146,12 @@ export async function trySyncAll(): Promise<{ synced: number; failed: number }> 
   // `AuthContext.login()` / `logout()` / `platformLogin()` clear the queue,
   // but they do so with a fire-and-forget `clearAllData()` and this loop holds
   // an in-memory snapshot taken before the wipe. A session switch landing
-  // mid-replay therefore used to keep the loop running: it would transmit the
-  // PREVIOUS tenant's queued writes, signed with that tenant's bearer token,
-  // after the switch. `markSyncCompleted` then no-opped because the row was
-  // already gone, so the write happened and the queue silently lost the record
-  // of it.
-  //
-  // Re-checking the active token before every send closes that window: if the
-  // session changed, the run aborts and the remaining items are left pending
-  // for the next session's own queue (which is empty) rather than being
-  // transmitted under a foreign credential.
-  const sessionToken = currentSessionToken()
+  // mid-replay therefore used to keep the loop running and transmit the
+  // PREVIOUS tenant's queued writes after the switch. The epoch changes on
+  // every new session/clear (but NOT on a normal token rotation), so checking
+  // it before every send closes that window while allowing a mid-sync refresh
+  // to supply a newer access token for the SAME session.
+  const sessionEpoch = getAuthEpoch()
 
   for (const item of items) {
     if (item.status === 'completed') {
@@ -160,7 +159,8 @@ export async function trySyncAll(): Promise<{ synced: number; failed: number }> 
       continue
     }
 
-    if (currentSessionToken() !== sessionToken) {
+    const activeToken = getAccessToken()
+    if (activeToken === null || getAuthEpoch() !== sessionEpoch) {
       emit({
         type: 'error',
         message: 'Session changed during sync — remaining items were left queued.',
@@ -179,7 +179,7 @@ export async function trySyncAll(): Promise<{ synced: number; failed: number }> 
         url: item.endpoint.startsWith('http') ? item.endpoint : resolveApiUrl(item.endpoint),
         data: item.body,
         headers: {
-          Authorization: `Bearer ${item.token}`,
+          Authorization: `Bearer ${activeToken}`,
           Accept: 'application/json',
           'Content-Type': 'application/json',
         },

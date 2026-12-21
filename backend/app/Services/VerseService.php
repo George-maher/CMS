@@ -15,7 +15,7 @@ class VerseService implements VerseServiceInterface
         private readonly CacheService $cacheService,
     ) {}
 
-    /** @return array<string, mixed> */
+    /** @return array{data: mixed, meta: array<string, mixed>} */
     public function list(int $perPage = 15): array
     {
         $paginator = $this->verseRepository->paginate($perPage);

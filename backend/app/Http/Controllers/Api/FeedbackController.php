@@ -37,10 +37,7 @@ class FeedbackController extends Controller
             ? 'Feedback submitted anonymously.'
             : 'Feedback submitted successfully.';
 
-        return response()->json([
-            'message' => $msg,
-            'data' => $result['data'],
-        ], 201);
+        return $this->created($result['data'], $msg);
     }
 
     public function myFeedback(Request $request): JsonResponse
@@ -54,10 +51,7 @@ class FeedbackController extends Controller
             filters: ['user_id' => $user->id],
         );
 
-        return response()->json([
-            'data' => $result['data'],
-            'meta' => $result['meta'],
-        ]);
+        return $this->success($result['data'], 'Success.', 200, $result['meta']);
     }
 
     public function index(Request $request): JsonResponse
@@ -84,7 +78,7 @@ class FeedbackController extends Controller
             filters: $filters,
         );
 
-        return response()->json([
+        return $this->respondWithPayload([
             'data' => $result['data'],
             'meta' => $result['meta'],
             'unresolved_count' => $result['unresolved_count'],
@@ -100,7 +94,7 @@ class FeedbackController extends Controller
 
         $result = $this->feedbackService->markAsResolved($id);
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     public function reply(Request $request, int $id): JsonResponse
@@ -123,10 +117,7 @@ class FeedbackController extends Controller
             message: $message,
         );
 
-        return response()->json([
-            'message' => 'Reply added successfully.',
-            'data' => $result['data'],
-        ]);
+        return $this->success($result['data'], 'Reply added successfully.', 200);
     }
 
     public function markSeen(Request $request, int $id): JsonResponse
@@ -138,7 +129,7 @@ class FeedbackController extends Controller
         $userId = $user->id;
         $result = $this->feedbackService->markAsSeen($id, $userId);
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     public function show(Request $request, int $id): JsonResponse
@@ -171,9 +162,7 @@ class FeedbackController extends Controller
             $this->throwNotFound();
         }
 
-        return response()->json([
-            'data' => $feedback,
-        ]);
+        return $this->success($feedback);
     }
 
     /**
@@ -201,7 +190,7 @@ class FeedbackController extends Controller
 
     private function emptyPage(): JsonResponse
     {
-        return response()->json([
+        return $this->respondWithPayload([
             'data' => [],
             'meta' => ['current_page' => 1, 'last_page' => 1, 'per_page' => 15, 'total' => 0],
             'unresolved_count' => 0,

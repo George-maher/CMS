@@ -23,7 +23,7 @@ class UserPolicy
 
     public function create(User $user): bool
     {
-        return $user->isAdmin() || $user->isStageAdmin();
+        return $user->isAdmin() || $user->isStageAdmin() || $user->isActiveAssistantGeneralSecretary();
     }
 
     public function update(User $user, User $target): bool
@@ -32,8 +32,12 @@ class UserPolicy
             return true;
         }
 
-        return ($user->isAdmin() || $user->isStageAdmin())
-            && $this->scopeResolver->canAccessUser($user, $target);
+        // Only admin, stage admin, or active assistant general secretary can update users
+        if (! $user->isAdmin() && ! $user->isStageAdmin() && ! $user->isActiveAssistantGeneralSecretary()) {
+            return false;
+        }
+
+        return $this->scopeResolver->canAccessUser($user, $target);
     }
 
     public function delete(User $user, User $target): bool
@@ -58,7 +62,12 @@ class UserPolicy
         }
 
         // Stage admins may only grant non-privileged roles (enforced upstream).
-        return $user->isAdmin() || $user->isStageAdmin();
+        // Assistant types cannot promote users.
+        if (! $user->isAdmin()) {
+            return false;
+        }
+
+        return $user->isAdmin();
     }
 
     public function demote(User $user, User $target): bool
@@ -67,7 +76,12 @@ class UserPolicy
             return false;
         }
 
-        return $user->isAdmin() || $user->isStageAdmin();
+        // Only admin can demote
+        if (! $user->isAdmin()) {
+            return false;
+        }
+
+        return $user->isAdmin();
     }
 
     private function canManageUserRoles(User $user, User $target): bool
@@ -101,7 +115,7 @@ class UserPolicy
 
     public function regenerateQrToken(User $user, User $target): bool
     {
-        if ($user->isAdmin() || $user->isStageAdmin()) {
+        if ($user->isAdmin() || $user->isStageAdmin() || $user->isActiveAssistantGeneralSecretary()) {
             return $this->scopeResolver->canAccessUser($user, $target);
         }
 

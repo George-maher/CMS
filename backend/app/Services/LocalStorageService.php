@@ -5,7 +5,9 @@ namespace App\Services;
 use App\Contracts\StorageServiceInterface;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 class LocalStorageService implements StorageServiceInterface
@@ -64,7 +66,7 @@ class LocalStorageService implements StorageServiceInterface
     {
         $this->validateImage($file);
         $key = $this->generateKey($file, $bucket, $path);
-        Storage::disk($this->disk)->putFileAs(
+        Storage::disk($this->diskFor($bucket))->putFileAs(
             dirname($key),
             $file,
             basename($key),
@@ -83,7 +85,7 @@ class LocalStorageService implements StorageServiceInterface
     {
         $this->validateDocument($file);
         $key = $this->generateKey($file, $bucket, $path);
-        Storage::disk($this->disk)->putFileAs(
+        Storage::disk($this->diskFor($bucket))->putFileAs(
             dirname($key),
             $file,
             basename($key),
@@ -122,8 +124,10 @@ class LocalStorageService implements StorageServiceInterface
             return false;
         }
         try {
-            if (Storage::disk($this->disk)->exists($key)) {
-                Storage::disk($this->disk)->delete($key);
+            $disk = $this->diskForKey($key, $bucket);
+
+            if (Storage::disk($disk)->exists($key)) {
+                Storage::disk($disk)->delete($key);
                 Log::info('File deleted from local storage', ['key' => $key]);
 
                 return true;
@@ -154,6 +158,13 @@ class LocalStorageService implements StorageServiceInterface
     {
         $key = ltrim($key, '/');
 
+        // A private object must never be handed out with a permanent URL. The
+        // caller may use temporaryUrl() explicitly, but if it does not, sign
+        // here rather than silently exposing the object.
+        if ($this->isPrivateBucket($bucket)) {
+            return $this->temporaryUrl($key, $bucket) ?? '';
+        }
+
         try {
             $url = Storage::disk($this->disk)->url($key);
         } catch (\RuntimeException $e) {
@@ -172,6 +183,43 @@ class LocalStorageService implements StorageServiceInterface
         return $url !== '' ? $url : '/storage/'.$key;
     }
 
+    /**
+     * Short-lived URL for a private object.
+     *
+     * The local disk has no signed-URL primitive, so this points at the
+     * signature-protected media route. The signature covers the expiry and the
+     * exact bucket/key pair, and the route only serves the private buckets.
+     */
+    public function temporaryUrl(string $key, string $bucket, int $ttlSeconds = 900): ?string
+    {
+        $key = $this->normalizeKey($key, $bucket);
+
+        if ($key === null || $key === '') {
+            return null;
+        }
+
+        if (! str_starts_with($key, trim($bucket, '/').'/')) {
+            Log::warning('Refused to sign an object outside its bucket', [
+                'bucket' => $bucket,
+                'key' => $key,
+            ]);
+
+            return null;
+        }
+
+        if (! Route::has('media.show')) {
+            Log::warning('Media route is not registered; cannot sign a local private object');
+
+            return null;
+        }
+
+        return URL::temporarySignedRoute(
+            'media.show',
+            now()->addSeconds(max(60, $ttlSeconds)),
+            ['bucket' => $bucket, 'key' => $key],
+        );
+    }
+
     public function getBucketUrl(string $bucket): string
     {
         /** @var string $appUrl */
@@ -183,14 +231,14 @@ class LocalStorageService implements StorageServiceInterface
 
     public function fileExists(string $key, string $bucket): bool
     {
-        return Storage::disk($this->disk)->exists($key);
+        return Storage::disk($this->diskFor($bucket))->exists($key);
     }
 
     /** @return ?array<string, mixed> */
     public function getFileMetadata(string $key, string $bucket): ?array
     {
         try {
-            $path = Storage::disk($this->disk)->path($key);
+            $path = Storage::disk($this->diskFor($bucket))->path($key);
             if (! file_exists($path)) {
                 return null;
             }
@@ -209,6 +257,65 @@ class LocalStorageService implements StorageServiceInterface
 
             return null;
         }
+    }
+
+    /**
+     * Buckets that must not be served from the public disk.
+     *
+     * Read from the same config the Supabase driver uses, so the two drivers
+     * can never disagree about which objects are private.
+     *
+     * @return array<int, string>
+     */
+    protected function privateBuckets(): array
+    {
+        /** @var array<string, array<string, mixed>> $buckets */
+        $buckets = config('supabase-storage.buckets', []);
+
+        $private = [];
+        foreach ($buckets as $name => $definition) {
+            if (($definition['public'] ?? true) === false) {
+                $private[] = (string) $name;
+            }
+        }
+
+        return $private;
+    }
+
+    protected function isPrivateBucket(string $bucket): bool
+    {
+        return in_array(trim($bucket, '/'), $this->privateBuckets(), true);
+    }
+
+    /**
+     * Public objects stay on the configured public disk; private objects go to
+     * storage/app/private, which nginx and Laravel's /storage route do not
+     * expose.
+     */
+    protected function diskFor(string $bucket): string
+    {
+        return $this->isPrivateBucket($bucket) ? 'local' : $this->disk;
+    }
+
+    protected function diskForKey(string $key, ?string $bucket = null): string
+    {
+        $resolved = $bucket !== null ? trim($bucket, '/') : (explode('/', ltrim($key, '/'))[0] ?? '');
+
+        return $this->diskFor($resolved);
+    }
+
+    /**
+     * Accept either a storage key or a URL and return a bucket-prefixed key.
+     */
+    protected function normalizeKey(string $key, string $bucket): ?string
+    {
+        if (str_starts_with($key, 'http://') || str_starts_with($key, 'https://')) {
+            $key = (string) $this->extractKeyFromUrl($key);
+        }
+
+        $key = ltrim($key, '/');
+
+        return $key !== '' ? $key : null;
     }
 
     protected function generateKey(UploadedFile $file, string $bucket, ?string $path = null): string
@@ -257,6 +364,11 @@ class LocalStorageService implements StorageServiceInterface
         $clean = ltrim($path, '/');
         if (str_starts_with($clean, 'storage/')) {
             return substr($clean, strlen('storage/'));
+        }
+
+        // Signature-protected media route: /api/v1/media/{bucket}/{key}
+        if (preg_match('#(?:^|/)media/([a-z0-9_-]+)/(.+)$#i', $clean, $matches) === 1) {
+            return $matches[1].'/'.$matches[2];
         }
 
         return $clean ?: null;

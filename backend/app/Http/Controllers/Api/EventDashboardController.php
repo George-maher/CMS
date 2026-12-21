@@ -19,12 +19,10 @@ class EventDashboardController extends Controller
         $event = Event::query()->find($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
-        return response()->json([
-            'data' => $this->reportService->dashboard($event),
-        ]);
+        return $this->success($this->reportService->dashboard($event));
     }
 
     public function participantsReport(int $id): Response
@@ -47,7 +45,7 @@ class EventDashboardController extends Controller
         $event = Event::query()->find($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         return match ($type) {

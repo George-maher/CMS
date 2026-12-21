@@ -1,0 +1,12 @@
+﻿# Production entrypoint guard (backend/docker-entrypoint.sh lines 79-96)
+bash -n backend/docker-entrypoint.sh -> exit 0
+
+Isolated sh harness (guard block extracted verbatim, BLOCKERS initialised empty):
+DB_SSLMODE unset                         -> BLOCKERS=[\n  - DB_SSLMODE must be verify-full in production (TLS with CA and hostname validation).]
+DB_SSLMODE=require                       -> BLOCKERS=[... DB_SSLMODE must be verify-full ...]
+DB_SSLMODE=prefer                        -> BLOCKERS=[... DB_SSLMODE must be verify-full ...]
+DB_SSLMODE=verify-full, no cert          -> BLOCKERS=[] (pass)
+DB_SSLMODE=verify-full, unreadable cert  -> BLOCKERS=[... PGSSLROOTCERT is set but the CA certificate file is not readable.]
+DB_SSLMODE=verify-full, readable cert    -> BLOCKERS=[] (pass)
+
+Container boot with guard NOT TESTED: Docker daemon is not running.

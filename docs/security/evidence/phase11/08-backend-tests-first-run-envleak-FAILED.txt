@@ -1,0 +1,3514 @@
+
+   PASS  Tests\Unit\ExampleTest
+  ✓ that true is true
+
+   PASS  Tests\Unit\PhpunitSuiteConfigurationTest
+  ✓ security suite files are excluded from the feature suite             0.02s  
+  ✓ every security suite file exists                                     0.09s  
+  ✓ every feature exclude points at an existing security file            0.09s  
+  ✓ security suite does not list a file twice                            0.01s  
+  ✓ database environment is explicitly a test database                   0.01s  
+
+   PASS  Tests\Unit\PlainTextTest
+  ✓ values that must be rejected with data set "script tag"              0.02s  
+  ✓ values that must be rejected with data set "img with handler"
+  ✓ values that must be rejected with data set "attribute break-out"
+  ✓ values that must be rejected with data set "lone opening bracket"
+  ✓ values that must be rejected with data set "lone closing bracket"
+  ✓ values that must be rejected with data set "empty tag"
+  ✓ values that must be rejected with data set "double bracket"
+  ✓ values that must be rejected with data set "html comment"
+  ✓ values that must be rejected with data set "doctype"
+  ✓ values that must be rejected with data set "tab"
+  ✓ values that must be rejected with data set "line feed"
+  ✓ values that must be rejected with data set "carriage return"
+  ✓ values that must be rejected with data set "nul byte"
+  ✓ values that must be rejected with data set "escape"
+  ✓ values that must be rejected with data set "del"
+  ✓ values that must be rejected with data set "crlf header split"
+  ✓ values that must be rejected with data set "invalid utf-8"
+  ✓ legitimate text is accepted with data set "english"
+  ✓ legitimate text is accepted with data set "apostrophe"
+  ✓ legitimate text is accepted with data set "hyphen"
+  ✓ legitimate text is accepted with data set "punctuation"
+  ✓ legitimate text is accepted with data set "arabic"
+  ✓ legitimate text is accepted with data set "arabic with space"
+  ✓ legitimate text is accepted with data set "mixed arabic and english"
+  ✓ legitimate text is accepted with data set "combining mark"
+  ✓ legitimate text is accepted with data set "emoji"
+  ✓ legitimate text is accepted with data set "single character"
+  ✓ url schemes without markup are tolerated by policy
+  ✓ non strings are not plain text
+  ✓ empty string is structurally valid but left to the required rule
+
+   PASS  Tests\Unit\TestDatabaseGuardTest
+  ✓ disposable databases are permitted with data set "developer databas… 0.02s  
+  ✓ disposable databases are permitted with data set "ci database"
+  ✓ disposable databases are permitted with data set "sqlite memory"
+  ✓ persistent databases are refused with data set "developer database"
+  ✓ persistent databases are refused with data set "production-like name"
+  ✓ persistent databases are refused with data set "suffix in the middle only"
+  ✓ persistent databases are refused with data set "sqlite file"
+  ✓ persistent databases are refused with data set "empty name"
+  ✓ persistent databases are refused with data set "missing name"
+  ✓ refusal message is actionable and free of credentials
+
+   FAIL  Tests\Unit\TestLoggingIsolationTest
+  ⨯ logging inside a test never touches the application log              0.41s  
+
+   PASS  Tests\Feature\AbsentMemberTest
+  ✓ admin can get absent members                                         5.96s  
+  ✓ correct absent count with seventy members                            0.59s  
+  ✓ no duplicate absent members                                          0.33s  
+  ✓ correct class filtering                                              0.34s  
+  ✓ servant can view absent members for assigned class                   0.32s  
+  ✓ servant cannot view absent members for other class                   0.32s  
+  ✓ servant with no assigned class gets empty                            0.30s  
+  ✓ member cannot access absent members                                  0.30s  
+  ✓ cross church isolation                                               0.31s  
+  ✓ filter by attendance context                                         0.36s  
+  ✓ filter by date range                                                 0.35s  
+  ✓ absent member response contains all fields                           0.34s  
+  ✓ attendance percentage is accurate                                    0.33s  
+  ✓ member with no attendance has zero percentage                        0.33s  
+  ✓ class id is required                                                 0.30s  
+  ✓ absent members sorted by consecutive absences desc                   0.34s  
+
+   PASS  Tests\Feature\ApiResponseContractTest
+  ✓ controllers and middleware do not hand roll json responses           0.52s  
+  ✓ success responses carry the standard envelope                        0.31s  
+  ✓ role middleware denials use the same envelope as exceptions          0.18s  
+  ✓ respond with payload preserves domain keys and adds the envelope     0.16s  
+  ✓ respond with payload lets the payload override the default message   0.16s  
+
+   PASS  Tests\Feature\AttendanceContextTest
+  ✓ admin can create context                                             0.31s  
+  ✓ legacy assistant admin without an assignment cannot create context   0.33s  
+  ✓ servant can create context                                           0.33s  
+  ✓ active contexts appear in dropdown                                   0.28s  
+  ✓ contexts appear in management list                                   0.32s  
+  ✓ member cannot access management list                                 0.28s  
+  ✓ member cannot create context                                         0.41s  
+  ✓ member cannot update context                                         0.29s  
+  ✓ member cannot delete context                                         0.30s  
+  ✓ member cannot toggle context active                                  0.30s  
+  ✓ cross church context isolation                                       0.31s  
+  ✓ cross church context cannot be accessed by id                        0.29s  
+  ✓ servant can edit context                                             0.31s  
+  ✓ servant can delete context                                           0.31s  
+  ✓ servant cannot toggle active                                         0.30s  
+  ✓ admin can toggle context active                                      0.31s  
+  ✓ legacy assistant admin without an assignment cannot toggle context…  0.30s  
+  ✓ context name unique within church                                    0.31s  
+  ✓ same context name allowed in different church                        0.27s  
+  ✓ new church gets default contexts                                     0.28s  
+  ✓ active contexts require authentication                               0.28s  
+  ✓ client church header cannot change active context scope              0.25s  
+
+   PASS  Tests\Feature\AttendanceReadAuthorizationTest
+  ✓ member can read own history                                          0.27s  
+  ✓ member cannot read another members history                           0.31s  
+  ✓ stage secretary can read history of member in own stage              0.23s  
+  ✓ stage secretary cannot read foreign stage member history             0.23s  
+  ✓ stage admin cannot read foreign stage member history                 0.26s  
+  ✓ servant cannot read history of member outside their class            0.23s  
+  ✓ servant can read history of member in their class                    0.23s  
+  ✓ church admin cannot read history from another church                 0.22s  
+  ✓ church admin can read history within their church                    0.27s  
+  ✓ stage secretary stats do not disclose foreign stage member           0.26s  
+  ✓ stage secretary stats are served for own stage member                0.27s  
+
+   PASS  Tests\Feature\AttendanceTest
+  ✓ servant can record attendance for member                             0.32s  
+  ✓ duplicate attendance same day is rejected                            0.31s  
+  ✓ member cannot record attendance                                      0.32s  
+  ✓ duplicate attendance awards points only once                         0.36s  
+  ✓ qr and member id paths share the duplicate guard                     0.37s  
+  ✓ a different context on the same day is a separate attendance         0.36s  
+
+   PASS  Tests\Feature\AuthTest
+  ✓ user can register via invite                                         0.28s  
+  ✓ user cannot register without invite                                  0.23s  
+  ✓ user cannot register with expired invite                             0.19s  
+  ✓ user cannot register with used invite                                0.20s  
+  ✓ user can login                                                       0.22s  
+  ✓ login fails with wrong credentials                                   0.68s  
+  ✓ user with placeholder like email local part can login                0.22s  
+  ✓ rejected user can login                                              0.20s  
+  ✓ pending user can login                                               0.19s  
+  ✓ unverified pending applicant can login with restricted access        0.24s  
+  ✓ unverified rejected applicant sees rejection reason                  0.19s  
+  ✓ unverified approved account is still refused                         0.18s  
+  ✓ authenticated user can access protected route                        0.18s  
+  ✓ unauthenticated user cannot access protected route                   0.17s  
+  ✓ registration does not return token                                   0.21s  
+  ✓ member can login                                                     0.19s  
+  ✓ servant can login                                                    0.20s  
+  ✓ admin can login                                                      0.27s  
+  ✓ assistant admin can login                                            0.20s  
+  ✓ platform admin cannot login via regular endpoint                     0.18s  
+  ✓ pending login returns restricted access state                        0.19s  
+  ✓ rejected login returns actual rejection reason                       0.20s  
+  ✓ pending user can access status but not dashboard                     0.19s  
+  ✓ approved user can access dashboard                                   0.20s  
+  ✓ registration uses the invite class and ignores a client class        0.25s  
+  ✓ login returns class for class linked user                            0.21s  
+
+   PASS  Tests\Feature\BulkAtomicityTest
+  ✓ a failed bulk permission update changes nothing                      0.28s  
+  ✓ a cross tenant id in the batch is not applied                        0.28s  
+  ✓ a fully permitted batch applies to every user                        0.24s  
+  ✓ an empty batch is a no op                                            0.22s  
+  ✓ class bulk creation is atomic on a name collision                    0.26s  
+
+   FAIL  Tests\Feature\ChurchApplicationApprovalTest
+  ✓ platform admin can approve application                               0.27s  
+  ✓ approval with arabic church name works                               0.27s  
+  ⨯ approval creates audit log                                           0.20s  
+  ✓ already approved cannot be approved again                            0.18s  
+  ✓ non platform admin cannot approve                                    0.18s  
+
+   PASS  Tests\Feature\DailySpiritualRecordTest
+  ✓ member can create today record                                       0.31s  
+  ✓ member can edit own record                                           0.30s  
+  ✓ member can view own records                                          0.27s  
+  ✓ member cannot access other member records                            0.25s  
+  ✓ separate dates create separate records                               0.28s  
+  ✓ all activity combinations work                                       0.27s  
+  ✓ invalid date rejected                                                0.26s  
+  ✓ future date rejected                                                 0.26s  
+  ✓ unauthorized request rejected                                        0.22s  
+  ✓ servant can view assigned member records                             0.33s  
+  ✓ servant cannot view unrelated member records                         0.26s  
+  ✓ admin can view any member records                                    0.26s  
+  ✓ member can delete own record                                         0.28s  
+  ✓ date range filtering works                                           0.30s  
+
+   PASS  Tests\Feature\DashboardScopeTest
+  ✓ admin and assigned assistant share church wide dashboard aggregates  0.96s  
+  ✓ legacy assistant admin without assignment sees no church aggregates  0.35s  
+  ✓ dashboard stats are scoped to the callers own class for members      0.36s  
+  ✓ stage attendance statistics are scoped and support date and context… 0.39s  
+
+   PASS  Tests\Feature\EmailVerificationOnProvisioningTest
+  ✓ admin created user is verified and can log in                        0.31s  
+  ✓ admin created servant is verified and can log in                     0.25s  
+  ✓ qr invite servant is verified and can log in immediately             0.31s  
+  ✓ qr invite member is verified and can log in immediately              0.27s  
+  ✓ expired invite still cannot create a verified account                0.20s  
+  ✓ used invite still cannot create a second verified account            0.27s  
+  ✓ invalid invite token cannot create a verified account                0.22s  
+  ✓ attendance qr cannot be used to register an account                  0.24s  
+  ✓ cross tenant class is ignored during invite registration             0.26s  
+  ✓ unauthorized actor cannot create a verified user                     0.23s  
+  ✓ untrusted church application submission stays unverified             0.24s  
+  ✓ provisioning service is the only insert path                         0.16s  
+  ✓ invite backed channels require an invite id                          0.18s  
+  ✓ channel trust matrix                                                 0.20s  
+  ✓ every trusted channel verifies and untrusted does not                0.21s  
+  ✓ provisioning does not reverify existing accounts                     0.18s  
+
+   PASS  Tests\Feature\EnumColumnConstraintTest
+  ✓ the database rejects values outside each column domain               0.29s  
+  ✓ a nullable column still accepts null                                 0.17s  
+  ✓ the snapshot matches the current enum cases                          0.21s  
+  ✓ the status columns use the documented application domain             0.16s  
+  ✓ every enum cast in the models is covered                             0.27s  
+
+   FAIL  Tests\Feature\EventGeneralSecretaryAccessTest
+  ✓ admin cannot list events                                             0.24s  
+  ✓ assistant admin cannot list events                                   0.25s  
+  ✓ admin cannot create event                                            0.23s  
+  ✓ assistant admin cannot create event                                  0.22s  
+  ✓ admin cannot show event                                              0.22s  
+  ✓ assistant admin cannot show event                                    0.22s  
+  ✓ admin cannot update event                                            0.22s  
+  ⨯ assistant admin cannot update event                                  0.21s  
+  ⨯ admin cannot delete event                                            0.20s  
+  ⨯ assistant admin cannot delete event                                  0.19s  
+  ⨯ admin cannot manage registrations                                    0.19s  
+  ⨯ assistant admin cannot manage registrations                          0.19s  
+  ⨯ admin cannot manage payments                                         0.19s  
+  ⨯ assistant admin cannot manage payments                               0.20s  
+  ⨯ admin cannot manage reports                                          0.19s  
+  ⨯ assistant admin cannot manage reports                                0.19s  
+  ⨯ admin cannot access schedule speakers                                0.22s  
+  ⨯ assistant admin cannot access schedule speakers                      0.20s  
+  ⨯ admin cannot access storage upload                                   0.18s  
+  ⨯ assistant admin cannot access storage upload                         0.18s  
+
+   PASS  Tests\Feature\EventImageLifecycleTest
+  ✓ created event image is stored under a key the public url serves      0.34s  
+  ✓ event image is exposed in the list and the detail view               0.35s  
+  ✓ replacing the image stores the new file and deletes the old one      0.35s  
+  ✓ updating without a new file keeps the existing image                 0.34s  
+  ✓ removing the image clears the column and deletes the file            0.34s  
+  ✓ an image stored under the legacy nested key still renders and delet… 0.35s  
+  ✓ an unsupported image type is rejected as a validation error not a s… 0.32s  
+  ✓ the rejection message is translated in arabic                        0.30s  
+
+   FAIL  Tests\Feature\EventLegacyAssistantAdminAccessTest
+  ⨯ legacy assistant admin cannot read events of its own church          0.27s  
+  ⨯ legacy assistant admin cannot use the assigned events endpoint       0.18s  
+  ✓ legacy assistant admin is denied by the event policy                 0.18s  
+  ⨯ assigned assistant stage admin reads only its stage                  0.23s  
+  ⨯ stage admin keeps stage scoped event reads                           0.21s  
+
+   PASS  Tests\Feature\EventManagementTest
+  ✓ stage admin can create trip event with details                       0.28s  
+  ✓ stage admin can update event                                         0.40s  
+  ✓ draft event can be published closed and reopened                     0.49s  
+  ✓ stage admin can register member for event                            0.34s  
+  ✓ duplicate registration is prevented                                  0.34s  
+  ✓ registration beyond capacity is waitlisted                           0.33s  
+  ✓ cancelling a registration promotes the first waitlisted participant  0.36s  
+  ✓ payment tracking updates status and rejects overpayment              0.45s  
+  ✓ check in by qr token and undo check in                               0.38s  
+  ✓ member cannot manage registrations or payments                       0.35s  
+  ✓ bus assignment respects bus capacity                                 0.43s  
+  ✓ cancelled event rejects new registrations                            0.35s  
+  ✓ completed event rejects new registrations                            0.36s  
+  ✓ stage admin can approve and reject reservation                       0.41s  
+  ✓ only approved registrations can be approved                          0.34s  
+  ✓ responsible servant can approve reservations                         0.35s  
+  ✓ non responsible servant cannot approve reservations                  0.37s  
+  ✓ stage admin can create conference with rooms                         0.38s  
+  ✓ bulk room creation via event create                                  0.40s  
+  ✓ accommodation assign and remove                                      0.42s  
+  ✓ duplicate accommodation is prevented                                 0.40s  
+  ✓ cannot assign to servant cell                                        0.38s  
+  ✓ cross church accommodation access is blocked                         0.36s  
+  ✓ only approved registrations can be assigned accommodation            0.37s  
+  ✓ delete room with occupants is blocked                                0.36s  
+  ✓ responsible servant can update event                                 0.35s  
+  ✓ non responsible servant cannot update event                          0.32s  
+  ✓ member can submit reservation request                                0.36s  
+  ✓ member reservation submission updates existing request               0.44s  
+  ✓ stage admin can list event registrations                             0.30s  
+  ✓ member reservation requires valid status                             0.29s  
+  ✓ member cannot override servant managed registration                  0.33s  
+  ✓ member identity is taken from token not payload                      0.30s  
+  ✓ member cannot submit reservation for cross church event              0.28s  
+  ✓ unaccommodated lists approved registrations without accommodation    0.32s  
+  ✓ accommodation structure cannot be created twice                      0.39s  
+  ✓ member accommodation view is gated by approval                       0.37s  
+  ✓ approved member can select an available member cell                  0.37s  
+  ✓ member cannot select pending servant or occupied cells               0.55s  
+  ✓ responsible servant can approve booked member request                0.37s  
+  ✓ double approve is rejected                                           0.35s  
+  ✓ rejection records metadata and keeps accommodation locked            0.40s  
+  ✓ rooms list includes cells and occupant names                         0.38s  
+  ✓ member room view hides occupant identity                             0.37s  
+  ✓ selecting occupied cell returns friendly conflict                    0.37s  
+  ✓ accommodation dashboard aggregates                                   0.35s  
+
+   PASS  Tests\Feature\EventReactionTest
+  ✓ member can react and reaction is tenant scoped                       0.37s  
+  ✓ reacting twice updates without duplicate                             0.32s  
+  ✓ member can unreact                                                   0.31s  
+  ✓ non member cannot react                                              0.25s  
+  ✓ cross church reaction is blocked                                     0.25s  
+  ✓ analytics reactions is not reachable by members                      0.25s  
+
+   PASS  Tests\Feature\EventRoomCapacityResizeTest
+  ✓ increasing capacity creates the new member cells                     0.20s  
+  ✓ decreasing capacity removes unoccupied member cells                  0.21s  
+  ✓ decreasing capacity keeps occupied member cells                      0.20s  
+  ✓ reduction below the occupied member cells is refused                 0.21s  
+
+   FAIL  Tests\Feature\EventStageActorScopeTest
+  ⨯ stage admin can create event in own stage                            0.22s  
+  ⨯ stage admin can view own stage events                                0.20s  
+  ⨯ stage admin can update own stage event                               0.19s  
+  ⨯ stage admin cannot delete foreign stage event                        0.21s  
+  ⨯ servant can list stage events                                        0.27s  
+  ⨯ servant can create event targeting own class                         0.19s  
+  ⨯ servant can target another class in own stage                        0.19s  
+  ⨯ servant stage audience targets every class in own stage              0.19s  
+  ⨯ servant cannot target a class in another stage                       0.19s  
+  ⨯ servant can switch an event to stage audience                        0.21s  
+  ⨯ servant cannot update foreign stage event                            0.20s  
+  ⨯ member can list events                                               0.20s  
+  ⨯ member cannot create event                                           0.19s  
+  ⨯ servant without stage fails closed                                   0.19s  
+  ⨯ stage admin cannot see legacy events                                 0.21s  
+
+   PASS  Tests\Feature\EventTenantIsolationTest
+  ✓ child rows derive church id from their parent                        0.24s  
+  ✓ registration and payment are not readable from another church        0.19s  
+  ✓ same church admin still reads their own rows                         0.19s  
+  ✓ platform admin keeps cross tenant visibility                         0.19s  
+  ✓ authenticated user without church fails closed                       0.19s  
+
+   FAIL  Tests\Feature\ExampleTest
+  ✓ the application returns a successful response                        0.18s  
+  ⨯ health returns 503 when database is unreachable                      4.64s  
+  ✓ storage route serves files inside public directory                   0.18s  
+  ✓ storage route rejects path traversal                                 0.19s  
+
+   PASS  Tests\Feature\ExceptionHandlingTest
+  ✓ validation exception returns 422 with field errors                   0.20s  
+  ✓ authentication exception returns 401                                 0.17s  
+  ✓ authorization exception returns 403                                  0.20s  
+  ✓ not found returns 404                                                0.20s  
+  ✓ rate limit returns 429 not 500                                       1.58s  
+  ✓ throttle exception is not swallowed by catch all                     0.20s  
+  ✓ cross tenant access does not leak data                               0.20s  
+  ✓ churchless principal gets empty results                              0.18s  
+  ✓ invalid token returns 401                                            0.18s  
+  ✓ malformed request returns 422 not 500                                0.21s  
+
+   PASS  Tests\Feature\FeedbackScopeAndAnonymityTest
+  ✓ stage admin sees only their stage                                    0.35s  
+  ✓ stage admin can identify an anonymous sender within their stage      0.36s  
+  ✓ stage admin receives classless feedback of a sender in their stage   0.33s  
+  ✓ stage admin cannot read another stage record                         0.33s  
+  ✓ stage admin cannot resolve or reply outside their stage              0.34s  
+  ✓ stage admin can resolve and reply inside their stage                 0.35s  
+  ✓ servant sees only class bound feedback of their own class            0.43s  
+  ✓ servant never receives an anonymous sender identity                  0.33s  
+  ✓ servant list payload does not leak the anonymous sender              0.34s  
+  ✓ servant reply response does not leak the anonymous sender            0.34s  
+  ✓ servant cannot reply outside their class                             0.32s  
+  ✓ servant without a class fails closed                                 0.31s  
+  ✓ stage admin without a resolvable stage fails closed                  0.31s  
+  ✓ church admin is blocked from feedback management                     0.32s  
+  ✓ church admin cannot read another church record                       0.31s  
+  ✓ unresolved count matches the visible scope                           0.32s  
+  ✓ servant unresolved count matches their class only                    0.34s  
+
+   FAIL  Tests\Feature\FullServantFlowTest
+  ⨯ complete church admin to stage admin flow                            0.24s  
+  ⨯ complete flow with class assignment                                  0.20s  
+
+   PASS  Tests\Feature\GeneralSecretaryQrInviteTest
+  ✓ general secretary creates stage only servant qr with data set "admi… 0.25s  
+  ✓ general secretary can create a stage less servant qr                 0.28s  
+  ✓ general secretary cannot create a member qr with data set "admin"    0.30s  
+  ✓ general secretary cannot create an attendance qr                     0.29s  
+  ✓ legacy assistant admin cannot create invites                         0.33s  
+  ✓ general secretary cannot supply role church or assignment            0.31s  
+  ✓ general secretary cannot supply a class                              0.25s  
+  ✓ general secretary cannot use a stage from another church             0.37s  
+  ✓ idempotency key cannot replay a legacy member invite                 0.30s  
+  ✓ stage invite registers a stage admin for the invitation stage        0.31s  
+  ✓ stage less qr registers a stageless servant                          0.30s  
+  ✓ registration tampering cannot escalate role or tenant                0.45s  
+  ✓ legacy stage assigned invite never grants stage admin                0.31s  
+  ✓ general secretary cannot create a multi use stage invite             0.32s  
+  ✓ stage invite is rejected when the creator loses authority            0.28s  
+  ✓ expired revoked consumed and invalid tokens are rejected             0.30s  
+  ✓ single use stage only qr cannot be replayed                          0.32s  
+  ✓ cross church stage binding cannot be persisted                       0.23s  
+  ✓ failed registration leaves no partial account or consumed invite     0.28s  
+  ✓ legacy classless servant invite is rejected                          0.25s  
+  ✓ legacy class bound servant invite still registers                    0.26s  
+  ✓ legacy member invite created by the secretary is still redeemable    0.29s  
+  ✓ stage admin class bound servant qr still assigns the class           0.32s  
+
+   FAIL  Tests\Feature\GeneralSecretaryServantCreationTest
+  ⨯ general secretary can create a servant in their own stage            0.26s  
+  ⨯ servant can be created without a stage                               0.27s  
+  ⨯ client supplied church id is ignored and actor church wins           0.24s  
+  ⨯ legacy assistant admin cannot provision accounts                     0.24s  
+  ⨯ general secretary cannot create a member                             0.23s  
+  ✓ general secretary cannot create a privileged role                    0.35s  
+  ✓ general secretary cannot attach a class to a servant                 0.30s  
+  ✓ general secretary cannot assign a stage from another church          0.31s  
+  ✓ a stage that does not exist is a validation failure                  0.31s  
+  ✓ assigned stage can be changed later                                  0.35s  
+  ✓ assigned stage can be cleared later                                  0.32s  
+  ✓ stage change to another churchs stage is refused                     0.32s  
+  ✓ servant stage assignment creates no class link                       0.32s  
+  ✓ stage list only contains the actors church                           0.32s  
+  ✓ stage admin can still create a member in their stage                 0.32s  
+  ✓ admin and legacy assistant admin resolve different permissions       0.26s  
+
+   FAIL  Tests\Feature\HttpExceptionResponseShapeTest
+  ✓ abort 403 returns a forbidden envelope not internal error            0.30s  
+  ✓ specialised subclasses still win over the generic slot               0.21s  
+  ⨯ 5xx http exceptions still reach the catch all                        0.22s  
+  ✓ non api requests keep the framework error page                       0.21s  
+
+   PASS  Tests\Feature\InviteRoleEscalationTest
+  ✓ a general secretary cannot be downgraded by accepting a servant inv… 0.29s  
+  ✓ legacy assistant admin cannot reach the accept endpoint at all       0.29s  
+  ✓ a servant cannot escalate to stage admin by accepting an invite      0.31s  
+  ✓ a stage admin cannot be downgraded by accepting a servant invite     0.26s  
+  ✓ a member cannot reach the accept endpoint at all                     0.29s  
+  ✓ an unknown invitee role cannot be rewritten by a member invite       0.33s  
+
+   FAIL  Tests\Feature\LoginTimingParityTest
+  ✓ unknown email performs three bcrypt operations                       0.65s  
+  ✓ wrong password performs three bcrypt operations                      0.19s  
+  ✓ successful login performs a single verification                      0.20s  
+  ✓ unknown email and wrong password failures are identical              0.61s  
+  ✓ legacy double hash is repaired when detection succeeds               0.20s  
+  ✓ platform login verifies the password for unknown accounts            0.38s  
+  ⨯ platform login wrong password performs one verification              0.18s  
+  ⨯ platform login accepts valid platform admin credentials              0.18s  
+  ⨯ church admin cannot authenticate as platform admin                   0.17s  
+
+   PASS  Tests\Feature\MemberProfileAccessTest
+  ✓ member can view their own profile                                    0.29s  
+  ✓ member cannot view another member of the same church                 0.20s  
+  ✓ a missing member answers 404 and never 403                           0.24s  
+  ✓ a forbidden profile is byte identical to a missing one               0.21s  
+  ✓ church admin can view a member of their own church                   0.22s  
+  ✓ church admin cannot read a member of another church                  0.21s  
+  ✓ servant can view their own class but not another class               0.23s  
+  ✓ stage admin can view their own stage but not another stage           0.25s  
+  ✓ denial body does not distinguish same tenant from cross tenant       0.21s  
+  ✓ profile payload never contains authentication secrets                0.22s  
+  ✓ stage admin can view a classless member anchored to their stage      0.22s  
+  ✓ servant cannot view a classless member                               0.21s  
+
+   FAIL  Tests\Feature\MemberStageClassRegistrationTest
+  ✓ member can choose a stage and class when the invite leaves them ope… 0.21s  
+  ⨯ registration succeeds without any class selection                    0.19s  
+  ⨯ registration with only a stage leaves the class null                 0.19s  
+  ⨯ stage is derived from the selected class when no stage is sent       0.20s  
+  ⨯ stage from another church is rejected                                0.19s  
+  ⨯ class from another church is rejected                                0.19s  
+  ⨯ class must belong to the selected stage                              0.20s  
+  ⨯ nonexistent stage and class are rejected                             0.18s  
+  ⨯ pinned stage cannot be overridden but a class inside it is accepted  0.19s  
+  ⨯ pinned class and stage ignore client overrides                       0.19s  
+  ✓ invite details expose only the invite church stages and classes      0.20s  
+
+   PASS  Tests\Feature\MigrationRollbackTest
+  ✓ tenant migrations roll back and re apply cleanly                     2.09s  
+  ✓ composite tenant constraints can be dropped and recreated            1.82s  
+
+   PASS  Tests\Feature\MultiTenantAuthorizationAuditTest
+  ✓ non public api routes require authentication                         0.58s  
+  ✓ churchless admin gets an empty user directory                        0.44s  
+  ✓ churchless admin cannot resolve a foreign attendance qr              0.30s  
+  ✓ churchless admin gets zero dashboard aggregates                      0.32s  
+  ✓ admin cannot read foreign member profile                             0.31s  
+  ✓ admin cannot read foreign attendance history                         0.28s  
+  ✓ admin cannot read foreign points balance                             0.29s  
+  ✓ admin cannot read foreign points history                             0.34s  
+  ✓ admin cannot read foreign feedback                                   0.33s  
+  ✓ admin cannot resolve foreign feedback                                0.33s  
+  ✓ admin cannot mark foreign feedback seen                              0.32s  
+  ✓ admin cannot read foreign attendance context                         0.32s  
+  ✓ admin cannot delete foreign attendance context                       0.29s  
+  ✓ stage admin cannot read foreign event                                0.33s  
+  ✓ stage admin cannot update foreign event                              0.33s  
+  ✓ stage admin cannot delete foreign event                              0.29s  
+  ✓ admin cannot read foreign class leaderboard                          0.33s  
+  ✓ admin foreign class attendance returns no foreign rows               0.38s  
+  ✓ admin cannot read foreign spiritual records                          0.34s  
+  ✓ admin cannot read foreign user                                       0.32s  
+  ✓ users directory is scoped to own church                              0.30s  
+  ✓ qr invite list is scoped to own church                               0.37s  
+  ✓ parameterized servants route is removed                              0.32s  
+  ✓ servants endpoint is scoped to own church                            0.34s  
+  ✓ notification mark read is scoped to the owning user                  0.31s  
+  ✓ admin cannot promote foreign user                                    0.35s  
+  ✓ admin cannot update foreign user                                     0.30s  
+  ✓ admin cannot delete foreign user                                     0.33s  
+  ✓ admin cannot create class in foreign stage                           0.35s  
+  ✓ admin cannot bulk create classes in foreign stage                    0.34s  
+  ✓ admin cannot assign member to foreign class                          0.33s  
+  ✓ mixed tenant reorder is rejected wholesale                           0.33s  
+  ✓ admin cannot award bonus points to foreign member                    0.39s  
+  ✓ admin cannot record attendance for foreign member qr                 0.38s  
+  ✓ admin cannot record attendance for foreign member id                 0.34s  
+  ✓ admin cannot create invite for foreign class                         0.33s  
+  ✓ stage create ignores client supplied church id                       0.33s  
+  ✓ stage bulk create ignores client supplied church id                  0.39s  
+  ✓ stage admin cannot read sibling class                                0.33s  
+  ✓ stage admin cannot delete sibling class                              0.33s  
+  ✓ stage admin cannot read foreign church stage                         0.29s  
+  ✓ stage admin cannot update foreign church class                       0.33s  
+  ✓ stage admin cannot promote sibling stage member                      0.29s  
+  ✓ stage admin cannot self promote to admin                             0.34s  
+  ✓ stage admin cannot self promote to sibling stage                     0.33s  
+  ✓ stage admin attendance history falls back to self                    0.34s  
+  ✓ stage admin cannot view sibling stage member profile                 0.34s  
+  ✓ member cannot list users                                             0.40s  
+  ✓ member cannot create users                                           0.35s  
+  ✓ member cannot promote users                                          0.34s  
+  ✓ member cannot change own role via user update                        0.33s  
+  ✓ member cannot change own role via profile update                     0.35s  
+  ✓ servant cannot promote users                                         0.33s  
+  ✓ stage admin cannot escalate own role or church                       0.31s  
+  ✓ stage admin cannot move member to sibling stage                      0.35s  
+  ✓ stage admin cannot create stage admin                                0.34s  
+  ✓ stage admin cannot plant a foreign church on create                  0.34s  
+
+   PASS  Tests\Feature\MyClassServantsEndpointTest
+  ✓ servant with a class gets the class roster instead of http 500       0.32s  
+  ✓ both route aliases are served by the same authorized scope           0.28s  
+  ✓ servant sees only their own class and only allowlisted columns       0.24s  
+  ✓ servant without a class gets an empty list                           0.24s  
+  ✓ member reaches their own class contacts only                         0.29s  
+  ✓ member without a class gets an empty list                            0.23s  
+  ✓ stage admin is confined to their own stage                           0.24s  
+  ✓ stage secretary has the same stage bound scope                       0.26s  
+  ✓ stage admin of another church never receives foreign servants        0.25s  
+  ✓ legacy assistant admin is inert and receives nothing                 0.24s  
+  ✓ assigned and unassigned assistants do not gain a class roster        0.26s  
+  ✓ general secretary and platform admin receive no class roster         0.24s  
+  ✓ unauthenticated request is rejected                                  0.23s  
+  ✓ pending user is blocked by the approval gate                         0.23s  
+
+   PASS  Tests\Feature\PlatformApplicationRejectionTest
+  ✓ platform admin can reject with reason                                0.19s  
+  ✓ rejection reason is required                                         0.21s  
+  ✓ rejection reason must be string                                      0.19s  
+  ✓ rejection reason max length                                          0.19s  
+  ✓ non platform admin cannot reject                                     0.18s  
+  ✓ rejection updates user application status                            0.20s  
+  ✓ rejection reason appears in resource                                 0.19s  
+  ✓ pending dashboard returns rejection reason                           0.19s  
+
+   PASS  Tests\Feature\PointLeaderboardScopeTest
+  ✓ member only sees their own class                                     0.22s  
+  ✓ member leaderboard never exposes email                               0.22s  
+  ✓ member without a class gets an empty ranking                         0.23s  
+  ✓ servant only sees their assigned class                               0.23s  
+  ✓ a legacy class year id does not widen the ranking                    0.24s  
+  ✓ stage admin only sees their own stage                                0.24s  
+  ✓ stage admin without a stage fails closed                             0.22s  
+  ✓ church admin is blocked from the leaderboard                         0.24s  
+  ✓ legacy assistant admin without assignment gets an empty ranking      0.28s  
+  ✓ limit is normalized and clamped server side                          0.73s  
+
+   PASS  Tests\Feature\PointTest
+  ✓ user can view points balance                                         0.20s  
+  ✓ user can view points history                                         0.19s  
+
+   PASS  Tests\Feature\PrivateDocumentAccessTest
+  ✓ private buckets are configured as private                            0.15s  
+  ✓ identity documents are written to the private disk                   0.15s  
+  ✓ public objects still use the public disk                             0.16s  
+  ✓ temporary url is signed and never a public storage path              0.22s  
+  ✓ signed url serves the object                                         0.23s  
+  ✓ object cannot be fetched without a signature                         0.20s  
+  ✓ signature for one object cannot read another                         0.20s  
+  ✓ public bucket cannot be served through the media route               0.20s  
+  ✓ church application resource emits a signed url                       0.19s  
+  ✓ file upload service never returns a public url for ids               0.19s  
+  ✓ supabase driver signs private objects                                0.21s  
+  ✓ supabase public buckets keep their public url                        0.19s  
+
+   FAIL  Tests\Feature\ProductionFlowTest
+  ⨯ complete production flow                                             0.19s  
+
+   PASS  Tests\Feature\ProfileUpdateRequestReviewerTest
+  ✓ the reviewer column is canonical and the old name is gone            0.19s  
+  ✓ approval persists the actual reviewer                                0.25s  
+  ✓ rejection persists the actual reviewer                               0.23s  
+  ✓ an unauthorized user cannot approve and does not overwrite the revi… 0.20s  
+  ✓ a failed approval rolls back the profile change and the reviewer     0.19s  
+  ✓ the api exposes the canonical reviewer field                         0.24s  
+
+   PASS  Tests\Feature\ProfileUpdateRequestTest
+  ✓ admin can update own profile directly                                0.20s  
+  ✓ servant can update own profile directly                              0.21s  
+  ✓ admin cannot modify protected fields via profile                     0.20s  
+  ✓ member cannot update profile directly                                0.19s  
+  ✓ member can submit profile update request                             0.22s  
+  ✓ member cannot submit empty request                                   0.20s  
+  ✓ member receives error when already has pending request               0.21s  
+  ✓ member request stores old and new values                             0.21s  
+  ✓ member can list own requests                                         0.20s  
+  ✓ responsible servant can list pending requests                        0.20s  
+  ✓ responsible servant can approve request                              0.22s  
+  ✓ responsible servant can reject request                               0.23s  
+  ✓ unrelated servant cannot approve request                             0.22s  
+  ✓ cross church request access denied                                   0.21s  
+  ✓ cannot approve already processed request                             0.20s  
+  ✓ invalid email rejected                                               0.24s  
+  ✓ duplicate email rejected on approval                                 0.23s  
+  ✓ admin can approve request                                            0.22s  
+  ✓ submitting no changes rejected                                       0.22s  
+  ✓ admin can add phone when previously null                             0.25s  
+  ✓ servant can add phone when previously null                           0.23s  
+  ✓ member can submit phone when previously null                         0.21s  
+  ✓ empty phone is allowed for direct update                             0.28s  
+  ✓ empty phone is allowed for member request                            0.22s  
+  ✓ invalid phone rejected                                               0.22s  
+  ✓ duplicate phone rejected on direct update                            0.20s  
+  ✓ same phone is accepted                                               0.21s  
+  ✓ validation error contains field specific message                     0.21s  
+  ✓ member request with only phone change works                          0.21s  
+
+   PASS  Tests\Feature\QRInviteSearchTest
+  ✓ search by creator name is case insensitive                           0.28s  
+  ✓ search by creator email is case insensitive                          0.25s  
+  ✓ search by token fragment finds the invite                            0.31s  
+  ✓ search returns no rows for an unknown term                           0.28s  
+  ✓ search never returns another churchs invites                         0.29s  
+
+   FAIL  Tests\Feature\QRInviteServantClassTest
+  ✓ servant invite creation requires a class                             0.30s  
+  ✓ servant invite creation stores the validated class and stage         0.30s  
+  ✓ servant invite cannot name a class from another church               0.30s  
+  ✓ stage admin cannot bind a servant invite to another stage            0.31s  
+  ⨯ registration derives the class from the invite and ignores the clie… 0.27s  
+  ⨯ legacy classless servant invite cannot register                      0.28s  
+  ✓ invite bound to a class from another church cannot be persisted      0.23s  
+  ⨯ invite bound to a class from another stage is rejected               0.25s  
+  ⨯ single use servant invite creates exactly one user and one pivot     0.27s  
+  ✓ servant invite details show church and class without a picker        0.24s  
+
+   PASS  Tests\Feature\RateLimitResponseTest
+  ✓ a request below the limit reaches the handler                        0.86s  
+  ✓ requests up to the configured limit are still allowed                2.20s  
+  ✓ the next throttled request returns 429 and not 500                   2.22s  
+  ✓ the throttled response uses the application json error structure     2.22s  
+  ✓ the throttled response preserves rate limit headers                  2.38s  
+  ✓ the throttled response leaks no internal exception details           2.24s  
+  ✓ other named limiters also return 429 instead of 500                  0.26s  
+  ✓ the 429 is not logged as an unhandled exception                      2.29s  
+
+   PASS  Tests\Feature\ResetNotificationEncryptionTest
+  ✓ reset password notification is queued encrypted                      0.25s  
+  ✓ approved reset request notification is queued encrypted              0.17s  
+
+   PASS  Tests\Feature\ResponsibleServantFlowTest
+  ✓ conference requires a responsible servant on create                  0.27s  
+  ✓ trip requires a responsible servant on create                        0.28s  
+  ✓ regular event does not require a responsible servant                 0.33s  
+  ✓ creating a trip persists the selected responsible servant            0.34s  
+  ✓ stage admin cannot assign a servant from another church              0.37s  
+  ✓ registration request notifies the responsible servant                0.36s  
+  ✓ responsible servant can approve but other servants cannot            0.41s  
+  ✓ editing an event without sending the servant preserves the assignme… 0.35s  
+  ✓ edit can change the responsible servant                              0.35s  
+
+   PASS  Tests\Feature\RoleIntegrityTest
+  ✓ platform admin can assign a church admin                             0.30s  
+  ✓ platform admin role can never be assigned                            0.31s  
+  ✓ general secretary can promote a member to servant                    0.28s  
+  ✓ legacy assistant admin cannot appoint a full church admin            0.27s  
+  ✓ stage admin can manage servants inside its stage                     0.26s  
+  ✓ stage admin cannot grant stage leadership                            0.37s  
+  ✓ servant cannot grant roles                                           0.26s  
+  ✓ a church admin cannot touch another church                           0.26s  
+  ✓ a stage admin cannot touch a sibling stage                           0.32s  
+  ✓ the last general secretary of a church cannot be demoted             0.26s  
+  ✓ an administrator cannot change their own role through the user endp… 0.33s  
+  ✓ a profile update request cannot smuggle a role change                0.31s  
+  ✓ an approved church application durably yields a general secretary    0.37s  
+
+   PASS  Tests\Feature\RouteAuthorizationCoverageTest
+  ✓ every authenticated route declares its authorization                 0.18s  
+  ✓ authorization map does not go stale or name the wrong action         0.17s  
+  ✓ every route permission argument is a permission key                  0.18s  
+  ✓ permission enum matches the table definition                         0.17s  
+  ✓ role defaults only reference known permission keys                   0.18s  
+
+   PASS  Tests\Feature\SecurityRegressionTest
+  ✓ login fails with generic response for existing user wrong password   0.22s  
+  ✓ login fails with generic response for non existing user              0.59s  
+  ✓ login failure responses are identical for existing and non existing… 0.62s  
+  ✓ login failure hash operation counts match for nonexistent account    0.23s  
+  ✓ login failure hash operation counts match for existing account       0.23s  
+  ✓ login success behavior unchanged                                     0.23s  
+  ✓ anonymous cannot access active verse                                 0.17s  
+  ✓ authenticated user can access active verse                           0.24s  
+  ✓ active verse response does not expose administrative fields          0.23s  
+  ✓ verses index still requires authentication                           0.19s  
+  ✓ verses show still requires authentication                            0.19s  
+  ✓ active churches listing endpoint has been removed                    0.21s  
+  ✓ churches index still requires authentication                         0.17s  
+  ✓ platform churches still requires authentication                      0.18s  
+  ✓ platform churches deleted history still requires authentication      0.16s  
+
+   PASS  Tests\Feature\ServantListTest
+  ✓ admin gets all active servants of own church                         0.27s  
+  ✓ servants list is church isolated                                     0.25s  
+  ✓ inactive and non servant users are excluded                          0.29s  
+  ✓ servant can access the list for event assignment                     0.28s  
+  ✓ member cannot access the servants list                               0.29s  
+
+   PASS  Tests\Feature\StageAdminInviteRegistrationTest
+  ✓ stage invite persists stage admin purpose with data set "admin"      0.33s  
+  ✓ stage less invite persists servant purpose without assignment        0.29s  
+  ✓ client cannot supply purpose or assignment                           0.32s  
+  ✓ stage invite rejects multiple uses                                   0.29s  
+  ✓ stage invite rejects a stage from another church                     0.32s  
+  ✓ stage admin cannot mint a stage admin invite                         0.38s  
+  ✓ registration creates a stage admin for the invitation stage with da… 0.31s  
+  ✓ legacy assistant admin cannot issue a stage invite                   0.28s  
+  ✓ registration of a stage less invite creates a plain servant          0.30s  
+  ✓ registration ignores tampered role church stage class and purpose    0.28s  
+  ✓ legacy stage marker cannot promote to stage admin                    0.30s  
+  ✓ legacy classless invite is still rejected                            0.28s  
+  ✓ demoted creator invalidates the invite before account creation       0.28s  
+  ✓ failed registration rolls back the invite and account                0.27s  
+  ✓ mark as used rejects a stale concurrent redemption                   0.27s  
+  ✓ registered stage admin can access own stage and classes only         0.35s  
+  ✓ registered stage admin cannot reach other stages or manage stages    0.33s  
+  ✓ registered stage admin cannot use church wide general secretary fea… 0.36s  
+
+   PASS  Tests\Feature\StageAdminMembershipTest
+  ✓ general secretary cannot create a stage admin                        0.30s  
+  ✓ stage admin cannot be created with a class at service level          0.29s  
+  ✓ stage admin still requires a stage                                   0.35s  
+  ✓ updating a stage admin with a class is rejected                      0.27s  
+  ✓ promoting a servant to stage admin clears every class link           0.33s  
+  ✓ promoting to admin also clears class links                           0.31s  
+  ✓ promoting to assistant admin also clears class links                 0.34s  
+  ✓ cleanup command is a dry run by default                              0.28s  
+  ✓ cleanup command apply removes links without deleting users or class… 0.31s  
+  ✓ cleanup command is idempotent                                        0.24s  
+  ✓ stage admin without any class membership can reach the dashboard     0.26s  
+
+   PASS  Tests\Feature\StageAdminSecurityRegressionTest
+  ✓ idor stage admin cannot read other stage by id                       0.26s  
+  ✓ idor stage admin cannot read other stage class by id                 0.27s  
+  ✓ idor stage admin cannot read other stage user by id                  0.26s  
+  ✓ idor stage admin cannot update other stage user                      0.27s  
+  ✓ idor stage admin cannot update other stage class                     0.30s  
+  ✓ idor stage admin cannot delete other stage class                     0.30s  
+  ✓ list stage admin stages returns only assigned stage                  0.30s  
+  ✓ list stage admin classes returns only stage classes                  0.31s  
+  ✓ list stage admin users returns only stage users                      0.28s  
+  ✓ dashboard aggregates are stage scoped                                0.29s  
+  ✓ dashboard aggregates not church wide                                 0.38s  
+  ✓ denied write produces zero mutation on user update                   0.27s  
+  ✓ denied write produces zero mutation on class update                  0.26s  
+  ✓ denied write produces zero mutation on user creation                 0.30s  
+  ✓ spoofing stage id in user creation is ignored                        0.32s  
+  ✓ spoofing class id in user creation is denied                         0.31s  
+  ✓ spoofing stage id in class creation is denied                        0.31s  
+  ✓ servant cannot access sibling class                                  0.33s  
+  ✓ servant cannot access other stage class                              0.34s  
+  ✓ servant cannot list users globally                                   0.28s  
+  ✓ assigned assistant general secretary has church wide reads           0.28s  
+  ✓ legacy assistant admin without assignment has no stage visibility    0.32s  
+  ✓ legacy assistant admin cannot access other church                    0.27s  
+
+   PASS  Tests\Feature\StageClassManagementTest
+  ✓ stage admin creates class in own stage with derived ownership        0.29s  
+  ✓ stage admin updates class and sees it in list                        0.36s  
+  ✓ stage admin class detail includes stage and empty secretary          0.32s  
+  ✓ stage admin assigns class secretary                                  0.36s  
+  ✓ stage admin replaces class secretary without leaving two             0.34s  
+  ✓ stage admin removes class secretary                                  0.33s  
+  ✓ one user cannot be secretary of two classes                          0.33s  
+  ✓ eligible secretaries are stage servants excluding other class secre… 0.38s  
+  ✓ class detail shows assigned secretary                                0.33s  
+  ✓ stage admin assigns multiple servants to one class                   0.35s  
+  ✓ stage admin removes one servant without touching others              0.39s  
+  ✓ stage admin moves servant between classes and keeps other assignmen… 0.35s  
+  ✓ move servant rejects target class in another stage                   0.33s  
+  ✓ class secretary can read own class only                              0.36s  
+  ✓ class secretary cannot assign secretary or servant                   0.33s  
+  ✓ general secretary manages classes while the legacy assistant value…  0.34s  
+
+   PASS  Tests\Feature\TenantSchemaVerificationTest
+  ✓ tenant verify schema reports no violations                           0.30s  
+  ✓ every composite tenant foreign key is present and validated          0.18s  
+
+   PASS  Tests\Feature\TransactionSafetyTest
+  ✓ promote rolls back on failure                                        0.20s  
+  ✓ demote rolls back on failure                                         0.23s  
+  ✓ assign servant rolls back on failure                                 0.18s  
+  ✓ assign member rolls back on failure                                  0.18s  
+  ✓ event registration cancel is atomic                                  0.20s  
+  ✓ event bus deletion is atomic                                         0.19s  
+
+   PASS  Tests\Feature\UnassignedMemberAssignmentTest
+  ✓ church admin sees every unassigned member of the church              0.28s  
+  ✓ stage admin only sees unassigned members already in their stage      0.32s  
+  ✓ servant cannot list the user directory                               0.30s  
+  ✓ stage admin can assign a member of their stage to a class            0.32s  
+  ✓ stage admin cannot claim a member without a stage                    0.33s  
+  ✓ stage admin cannot claim a member of another stage                   0.31s  
+  ✓ stage admin cannot move a member into another stage class            0.32s  
+  ✓ church admin can assign an unanchored member                         0.32s  
+  ✓ servant cannot assign members                                        0.33s  
+  ✓ repeated assignment is idempotent                                    0.36s  
+
+   PASS  Tests\Feature\UserNameXssTest
+  ✓ name write path enforces the plain text policy with data set "plain… 0.38s  
+  ✓ name write path enforces the plain text policy with data set "apost… 0.30s  
+  ✓ name write path enforces the plain text policy with data set "simpl… 0.30s  
+  ✓ name write path enforces the plain text policy with data set "trail… 0.32s  
+  ✓ name write path enforces the plain text policy with data set "arabi… 0.30s  
+  ✓ name write path enforces the plain text policy with data set "arabi… 0.30s  
+  ✓ name write path enforces the plain text policy with data set "arabi… 0.30s  
+  ✓ name write path enforces the plain text policy with data set "arabi… 0.33s  
+  ✓ name write path enforces the plain text policy with data set "apost… 0.29s  
+  ✓ name write path enforces the plain text policy with data set "hyphe… 0.31s  
+  ✓ name write path enforces the plain text policy with data set "punct… 0.30s  
+  ✓ name write path enforces the plain text policy with data set "mixed… 0.30s  
+  ✓ name write path enforces the plain text policy with data set "scrip… 0.29s  
+  ✓ name write path enforces the plain text policy with data set "img h… 0.29s  
+  ✓ name write path enforces the plain text policy with data set "svg b… 0.29s  
+  ✓ name write path enforces the plain text policy with data set "doubl… 0.30s  
+  ✓ name write path enforces the plain text policy with data set "parti… 0.30s  
+  ✓ name write path enforces the plain text policy with data set "empty… 0.29s  
+  ✓ name write path enforces the plain text policy with data set "tab o… 0.30s  
+  ✓ name write path enforces the plain text policy with data set "newli… 0.31s  
+  ✓ name write path enforces the plain text policy with data set "inert… 0.32s  
+  ✓ markup is rejected on profile and profile update request paths       0.32s  
+  ✓ arabic name is stored verbatim                                       0.30s  
+  ✓ plain text message is translated in english and arabic               0.29s  
+
+   PASS  Tests\Feature\UserResourceContractTest
+  ✓ exactly one user resource class exists                               0.82s  
+  ✓ auth me and user detail return the same key set                      0.22s  
+  ✓ stage admin sees member id on the management endpoint                0.20s  
+  ✓ stage falls back to the class stage when the user has none           0.21s  
+  ✓ legacy member address is still serialised                            0.20s  
+
+   PASS  Tests\Feature\UserResourceNullClasseTest
+  ✓ user resource handles null classe                                    0.17s  
+  ✓ user resource handles null classe when loaded                        0.17s  
+
+   PASS  Tests\Feature\UserResourceNullRelationshipsTest
+  ✓ user resource handles null servant when loaded                       0.17s  
+  ✓ user resource handles null created by when loaded                    0.17s  
+  ✓ user resource handles null church when loaded                        0.17s  
+
+   PASS  Tests\Feature\UserResourceServantTest
+  ✓ servant user resource includes church and created by                 0.18s  
+
+   PASS  Tests\Feature\UserServantsResponseContractTest
+  ✓ stage scoped servants payload contains no secret user columns        0.32s  
+  ✓ church and stage scoped payloads share the same contract             0.27s  
+
+   PASS  Tests\Feature\UserTenantScopeTest
+  ✓ admin can resolve a user in their own church                         0.22s  
+  ✓ admin cannot resolve a user in another church                        0.18s  
+  ✓ tenant scope also applies to list queries                            0.24s  
+  ✓ authenticated principal without church fails closed                  0.19s  
+  ✓ platform admin keeps global visibility                               0.18s  
+  ✓ public credential flow resolves users without an actor               0.19s  
+  ✓ global email lookup still crosses tenants                            0.18s  
+  ✓ repository find by id stays tenant scoped                            0.19s  
+  ✓ member cannot resolve a user from another church even with a valid…  0.20s  
+
+   PASS  Tests\Feature\CompositeForeignKeyTest
+  ✓ supporting unique keys exist for composite foreign keys              0.25s  
+  ✓ class cannot reference another churchs stage                         0.26s  
+  ✓ class within own church still inserts                                0.22s  
+  ✓ a stage may hold multiple classes                                    0.23s  
+  ✓ user cannot reference another churchs class                          0.23s  
+  ✓ user cannot reference another churchs stage                          0.22s  
+  ✓ user within own church class still inserts                           0.23s  
+  ✓ user without class or stage is allowed                               0.28s  
+  ✓ event cannot reference another churchs class                         0.22s  
+  ✓ stage cannot be silently moved to another church                     0.22s  
+  ✓ class cannot be repointed at a foreign stage                         0.22s  
+  ✓ no cross tenant relationship exists after normal flows               0.30s  
+
+   PASS  Tests\Feature\AttendanceConcurrencyTest
+  ✓ a concurrent session is blocked by an uncommitted duplicate          1.06s  
+  ✓ a second identical attendance row cannot be stored                   4.59s  
+  ✓ plain attendance without context is also deduplicated                0.20s  
+  ✓ recording the same member twice creates one attendance and one poin… 0.26s  
+  ✓ points cannot be awarded twice for the same attendance               0.22s  
+  ✓ a second member and a second day are both allowed                    0.19s  
+
+   PASS  Tests\Feature\AttendanceClassIdSpaceTest
+  ✓ users class year id still references the deprecated class years tab… 0.21s  
+  ✓ legacy class year id does not redirect attendance to another class   0.22s  
+  ✓ attendance still records the members class                           0.28s  
+  ✓ member without a class records a null class                          0.26s  
+
+   PASS  Tests\Feature\CreateUserStageOwnershipTest
+  ✓ church admin cannot create servant with foreign stage id only        0.29s  
+  ✓ church admin cannot create servant with class id                     0.33s  
+  ✓ church admin cannot create servant with foreign stage id and no cla… 0.31s  
+  ✓ foreign stage id never produces a server error                       0.35s  
+  ✓ church admin can create servant with own stage id                    0.32s  
+  ✓ church admin cannot create member with own stage id                  0.30s  
+  ✓ servant can be created without a stage                               0.31s  
+  ✓ servant without any scope is still created                           0.31s  
+  ✓ stage admin cannot create user with foreign stage id                 0.33s  
+  ✓ update still refuses a foreign stage id                              0.33s  
+  ✓ platform admin cannot reach the church user creation endpoint        0.29s  
+
+   PASS  Tests\Feature\TenantArchitectureTest
+  ✓ composite tenant foreign key exists with data set #0                 0.22s  
+  ✓ composite tenant foreign key exists with data set #1                 0.19s  
+  ✓ composite tenant foreign key exists with data set #2                 0.17s  
+  ✓ composite tenant foreign key exists with data set #3                 0.17s  
+  ✓ composite tenant foreign key exists with data set #4                 0.16s  
+  ✓ composite tenant foreign key exists with data set #5                 0.17s  
+  ✓ composite tenant foreign key exists with data set #6                 0.16s  
+  ✓ parent keys support the composite constraints                        0.17s  
+  ✓ tenant model declares the church scope with data set #0              0.15s  
+  ✓ tenant model declares the church scope with data set #1              0.15s  
+  ✓ tenant model declares the church scope with data set #2              0.15s  
+  ✓ tenant model declares the church scope with data set #3              0.15s  
+  ✓ tenant model declares the church scope with data set #4              0.16s  
+  ✓ tenant model declares the church scope with data set #5              0.15s  
+  ✓ tenant model declares the church scope with data set #6              0.15s  
+  ✓ tenant model declares the church scope with data set #7              0.15s  
+  ✓ tenant model declares the church scope with data set #8              0.15s  
+  ✓ tenant model declares the church scope with data set #9              0.16s  
+  ✓ tenant model declares the church scope with data set #10             0.18s  
+  ✓ tenant model declares the church scope with data set #11             0.15s  
+  ✓ tenant model declares the church scope with data set #12             0.15s  
+  ✓ tenant sensitive field has a named ownership check                   0.15s  
+  ✓ scope resolver remains the single source of truth                    0.15s  
+  ✓ effective scope is role derived and ignores the stored column        0.16s  
+  ✓ tenant models resolve through the scope                              0.21s  
+
+   PASS  Tests\Feature\TenantConsistencyTest
+  ✓ clean database reports no inconsistencies                            0.55s  
+  ✓ user without a church is detected and repaired from its class        0.80s  
+  ✓ migration refuses to repair implicitly                               0.54s  
+  ✓ inspector reports ids and the proposed direction                     0.39s  
+  ✓ migration contains no driver specific is not subquery                0.18s  
+  ✓ composite constraints survive the audit cycle                        0.20s  
+
+   PASS  Tests\Feature\TenantHierarchyIntegrityTest
+  ✓ church admin cannot create class in another churchs stage            0.23s  
+  ✓ church admin cannot create member bound to another churchs class     0.22s  
+  ✓ church admin cannot create stage admin bound to another churchs sta… 0.23s  
+  ✓ church admin still creates class and users within own church         0.26s  
+  ✓ stage admin cannot bind a user to a class in another stage           0.23s  
+
+   FAIL  Tests\Feature\TenantIsolationMatrixTest
+  ✓ church admin can create class in own stage                           0.29s  
+  ✓ church admin can move member within own church                       0.34s  
+  ✓ stage admin can create event targeting own stage class               0.40s  
+  ✓ church admin cannot create class in foreign stage                    0.32s  
+  ⨯ church admin cannot create member in foreign class                   0.29s  
+  ⨯ church admin cannot move member into foreign class                   0.30s  
+  ⨯ stage admin cannot create event targeting foreign class              0.27s  
+  ⨯ mixed target class ids rejects entire operation                      0.29s  
+  ⨯ stage admin cannot create class in sibling stage                     0.25s  
+  ⨯ stage admin cannot create member in sibling stage class              0.26s  
+  ⨯ stage admin can still create member in own stage                     0.25s  
+  ⨯ church admin cannot read foreign user                                0.26s  
+  ⨯ church admin cannot read or write foreign stage or class             0.25s  
+  ⨯ stage admin cannot retarget event to foreign class                   0.26s  
+  ⨯ stage admin cannot touch foreign event                               0.25s  
+  ⨯ client supplied church id cannot override ownership                  0.24s  
+  ⨯ tampered stored scope grants no extra tenancy                        0.26s  
+
+   PASS  Tests\Feature\TenantOrphanRepairTest
+  ✓ orphan is reported but never given a null church                     0.67s  
+  ✓ fixture is a true orphan and not merely unowned                      0.19s  
+
+   FAIL  Tests\Feature\TenantOwnershipBoundaryTest
+  ⨯ a church admin can create class in own stage                         0.23s  
+  ⨯ b church admin cannot create class in foreign stage                  0.31s  
+  ⨯ c church admin can create servant in own stage                       0.24s  
+  ⨯ d church admin cannot create member in foreign class                 0.24s  
+  ⨯ e stage admin can create class in own stage                          0.24s  
+  ⨯ f stage admin cannot create class in foreign stage                   0.25s  
+  ⨯ f stage admin can still create member in own stage                   0.25s  
+  ⨯ f stage admin cannot create member in foreign class                  0.24s  
+  ⨯ g client supplied church id does not grant access                    0.24s  
+  ⨯ g class and church ids stay consistent on create                     0.26s  
+  ⨯ h tampered stored scope does not escalate privileges                 0.25s  
+  ⨯ h tampered member scope grants no write access                       0.29s  
+  ⨯ i nonexistent stage id is rejected by validation                     0.23s  
+  ⨯ j nonexistent class id is rejected by validation                     0.23s  
+  ⨯ stage admin cannot create event targeting foreign class              0.25s  
+  ⨯ stage admin cannot create event with foreign target class ids        0.24s  
+  ⨯ stage admin cannot retarget event to foreign class                   0.24s  
+  ⨯ stage admin can create event targeting own class                     0.23s  
+  ⨯ stage admin cannot create event targeting sibling stage class        0.23s  
+  ✓ service layer refuses foreign stage without the controller           0.24s  
+  ✓ service layer refuses foreign class without the controller           0.23s  
+
+   PASS  Tests\Feature\TenantScopeHeaderIsolationTest
+  ✓ unauthenticated church header cannot select records for a web query  0.18s  
+  ✓ unauthenticated church header cannot assign model tenant             0.16s  
+
+   PASS  Tests\Feature\PlatformAdminAuthorizationMatrixTest
+  ✓ platform endpoint rejects every non platform role with data set #0   0.29s  
+  ✓ platform endpoint rejects every non platform role with data set #1   0.30s  
+  ✓ platform endpoint rejects every non platform role with data set #2   0.30s  
+  ✓ platform admin holds no church level permissions                     0.26s  
+  ✓ permission lookup has no platform admin default                      0.27s  
+  ✓ platform admin sees every church on its own endpoints                0.28s  
+  ✓ platform admin can address either church by id                       0.37s  
+  ✓ platform church deletion requires reauthentication and confirmation  0.29s  
+  ✓ church role cannot read another churchs resource with data set #0    0.24s  
+  ✓ church role cannot read another churchs resource with data set #1    0.24s  
+  ✓ church role cannot read another churchs resource with data set #2    0.24s  
+  ✓ church role cannot read another churchs resource with data set #3    0.25s  
+  ✓ church role cannot read another churchs resource with data set #4    0.24s  
+  ✓ church role cannot read another churchs resource with data set #5    0.24s  
+  ✓ church role cannot read another churchs resource with data set #6    0.24s  
+  ✓ authenticated user without a church sees no tenant data              0.27s  
+  ✓ platform admin bypass is preserved                                   0.25s  
+
+   FAIL  Tests\Feature\ChurchScopeLoginTest
+  ⨯ church scope does not block login query                              0.23s  
+  ✓ user model has no fail closed global church scope                    0.17s  
+  ⨯ church scope does not block servant login                            0.19s  
+
+   PASS  Tests\Feature\StageAdminScopeTest
+  ✓ stage admin can create member in own class                           0.34s  
+  ✓ stage admin cannot create member in other stage class                0.27s  
+  ✓ stage admin cannot create admin or assistant                         0.31s  
+  ✓ stage admin cannot create member without class                       0.36s  
+  ✓ stage admin client stage id ignored                                  0.32s  
+  ✓ stage admin list users scoped to stage                               0.34s  
+  ✓ stage admin can read own stage user                                  0.32s  
+  ✓ stage admin cannot read other stage user                             0.30s  
+  ✓ stage admin cannot update other stage user                           0.31s  
+  ✓ promote to stage admin sets stage                                    0.32s  
+  ✓ update cannot promote to stage admin using only the member class     0.30s  
+  ✓ promote to admin clears stage                                        0.32s  
+  ✓ demote stage admin to member clears stage                            0.31s  
+  ✓ stage admin can create class in own stage                            0.31s  
+  ✓ stage admin class creation ignores client church and stage ownershi… 0.32s  
+  ✓ stage admin cannot create class in other stage                       0.30s  
+  ✓ stage admin can update own class                                     0.31s  
+  ✓ stage admin cannot update other stage class                          0.32s  
+  ✓ stage admin cannot reorder class from other stage                    0.32s  
+  ✓ stage admin can assign member within stage                           0.35s  
+  ✓ stage admin cannot assign other stage member                         0.34s  
+  ✓ stage admin can assign servant within stage                          0.33s  
+  ✓ stage admin cannot assign other stage servant                        0.31s  
+  ✓ stage admin cannot create or update or delete stages                 0.32s  
+  ✓ stage admin can read own stage                                       0.36s  
+  ✓ stage admin cannot read other stage                                  0.32s  
+  ✓ stage admin invite forced to own stage                               0.29s  
+  ✓ stage admin invite list filtered to own stage                        0.29s  
+  ✓ stage admin cannot access other church user                          0.32s  
+  ✓ stage admin cannot access other church class                         0.32s  
+  ✓ stage admin cannot grant admin role via user update                  0.37s  
+  ✓ stage admin cannot reset in scope user password via user update      0.32s  
+  ✓ stage admin cannot demote peer stage admin via user update           0.32s  
+  ✓ church admin can change role and password via user update            0.32s  
+  ✓ user service update defense in depth blocks privileged role grant    0.27s  
+  ✓ stage admin cannot read absent members of another stage class        0.31s  
+  ✓ absent members class lookup is church scoped                         0.29s  
+  ✓ stage admin cannot demote peer stage admin via demote endpoint       0.34s  
+  ✓ stage admin cannot read points history of member in another stage    0.30s  
+  ✓ stage admin cannot read points balance of member in another stage    0.31s  
+  ✓ stage admin cannot award bonus points to member in another stage     0.30s  
+  ✓ stage admin event update cannot target class in another church       0.32s  
+  ✓ stage admin cannot update event to foreign stage class               0.32s  
+  ✓ church admin cannot assign stage admin scope from class alone        0.32s  
+  ✓ stage admin without valid explicit stage fails closed even with cla… 0.41s  
+  ✓ stage admin structure contains only the assigned stage               0.32s  
+  ✓ member structure exposes only their own class                        0.30s  
+
+   PASS  Tests\Feature\StageAdminAuthorizationMatrixTest
+  ✓ admin has church wide reads                                          0.38s  
+  ✓ assigned assistant stage admin has stage tier reads                  0.38s  
+  ✓ legacy assistant admin without assignment is inert                   0.37s  
+  ✓ permission matrix admin vs assistant stage admin and legacy assista… 0.33s  
+  ✓ stage admin reads are limited to own stage                           0.39s  
+  ✓ stage admin dashboard cache is not shared with church admin          0.41s  
+  ✓ stage admin leaderboards are stage scoped                            0.40s  
+  ✓ stage admin attendance context access is read only                   0.37s  
+  ✓ stage admin spiritual records follow stage scope                     0.37s  
+  ✓ stage admin cannot read other stage resources                        0.41s  
+  ✓ stage admin cannot write other stage resources                       0.33s  
+  ✓ stage admin cannot access other church resources                     0.41s  
+  ✓ client supplied scope identifiers cannot widen stage admin           0.47s  
+  ✓ servant is isolated to own class                                     0.45s  
+  ✓ stage admin without assigned stage fails closed                      0.44s  
+
+   PASS  Tests\Feature\StageClassBulkTest
+  ✓ admin can bulk create stages in own church                           0.32s  
+  ✓ stage bulk rejects invalid count                                     0.35s  
+  ✓ stage admin cannot bulk create stages                                0.39s  
+  ✓ member cannot bulk create stages                                     0.33s  
+  ✓ admin can bulk create classes in stage                               0.35s  
+  ✓ stage admin can bulk create classes in own stage                     0.35s  
+  ✓ stage admin cannot bulk create in other stage                        0.34s  
+  ✓ class bulk rejects invalid count                                     0.38s  
+  ✓ member cannot bulk create classes                                    0.38s  
+  ✓ class bulk avoids existing names atomically                          0.36s  
+  ✓ class bulk unknown stage returns 404                                 0.34s  
+
+   PASS  Tests\Feature\ClassSecretaryScopeTest
+  ✓ stage admin cannot read another stage class                          0.38s  
+  ✓ stage admin can read own stage class                                 0.39s  
+  ✓ stage admin cannot create class in another stage                     0.36s  
+  ✓ stage admin cannot create class in another church                    0.34s  
+  ✓ stage admin cannot update or delete another stage class              0.37s  
+  ✓ stage admin cannot assign secretary from another stage               0.37s  
+  ✓ stage admin cannot assign secretary from another church              0.36s  
+  ✓ stage admin cannot assign secretary to another stage class by id     0.40s  
+  ✓ stage admin cannot assign non servant as secretary                   0.36s  
+  ✓ stage admin cannot assign servant from another stage                 0.35s  
+  ✓ stage admin cannot assign servant from another church                0.36s  
+  ✓ stage admin cannot move servant into another stage                   0.34s  
+  ✓ class secretary cannot read another class by url                     0.38s  
+  ✓ class secretary cannot reach another church class                    0.45s  
+  ✓ class secretary cannot assign themselves or anyone                   0.34s  
+  ✓ servant cannot gain class access by submitting another class id      0.35s  
+  ✓ secretary of one stage cannot be appointed in another stage          0.35s  
+  ✓ admin broad scope contrasted with the inert legacy assistant value   0.38s  
+  ✓ general secretary assigns secretaries in any stage while the legacy… 0.40s  
+  ✓ stage admin without a stage fails closed                             0.37s  
+
+   PASS  Tests\Feature\QRInviteCrossChurchScopingTest
+  ✓ invite cannot reference attendance context from another church       0.33s  
+  ✓ invite can reference attendance context from own church              0.32s  
+  ✓ lookup by token does not leak foreign church attendance context      0.29s  
+  ✓ user from another church cannot accept invite                        0.30s  
+
+   PASS  Tests\Feature\QRInviteTest
+  ✓ servant can create member invite                                     0.31s  
+  ✓ general secretary creates stage admin invite                         0.29s  
+  ✓ general secretary cannot create servant invite with a class          0.30s  
+  ✓ servant cannot create servant invite                                 0.29s  
+  ✓ member cannot create invite                                          0.27s  
+  ✓ token not exposed in list                                            0.33s  
+  ✓ create invite is idempotent with same request id                     0.32s  
+  ✓ create invite with different request ids creates separate records    0.37s  
+  ✓ duplicate request id reuses existing invite                          0.36s  
+  ✓ rotating an invite invalidates the old token and issues a new four…  0.39s  
+  ✓ public invite details returns eligible classes and stage             0.28s  
+  ✓ public invite details does not expose used by users pii              0.28s  
+  ✓ public qr validate returns classes stage and own church context      0.24s  
+  ✓ public qr validate lists classes only for classless member invites   0.24s  
+  ✓ public qr validate rejects legacy classless servant invite           0.24s  
+
+   FAIL  Tests\Feature\ChurchApplicationAccessTest
+  ✓ lookup reveals nothing to unauthenticated caller                     0.20s  
+  ✓ lookup is indistinguishable for existing missing and foreign owner   0.20s  
+  ✓ lookup returns full application to authenticated owner               0.19s  
+  ✓ anonymous update of existing application is rejected                 0.19s  
+  ✓ wrong password update of existing application is rejected            0.19s  
+  ✓ owner password update of existing application is accepted            0.19s  
+  ✓ authenticated owner session update is accepted                       0.18s  
+  ✓ approved application cannot be updated via public endpoint           0.20s  
+  ⨯ rejected application resubmission by owner resets to pending         0.23s  
+
+   FAIL  Tests\Feature\ChurchDeletionTest
+  ⨯ platform admin can soft delete church                                0.30s  
+  ✓ soft delete twice returns 409 already deleted                        0.31s  
+  ✓ restore active church returns 409 not deleted                        0.21s  
+  ✓ restore expired recovery window returns 422                          0.31s  
+  ✓ platform admin can restore church                                    0.29s  
+  ✓ hard delete removes entire church graph                              0.40s  
+  ✓ hard delete cross church registration regression                     0.37s  
+  ✓ hard delete rolls back on failure                                    0.37s  
+  ✓ delete requires password and confirmation                            0.21s  
+  ✓ non platform admin is forbidden                                      0.21s  
+  ✓ unauthenticated request returns 401                                  0.17s  
+  ✓ delete nonexistent church returns 404                                0.22s  
+  ✓ deletion summary counts and trashed metadata                         0.40s  
+  ✓ arabic localized messages                                            0.30s  
+
+   PASS  Tests\Feature\StorageEndpointAuthorizationTest
+  ✓ member cannot delete files                                           0.26s  
+  ✓ member cannot replace files                                          0.26s  
+  ✓ member cannot upload documents                                       0.29s  
+  ✓ member cannot upload to generic bucket                               0.28s  
+  ✓ servant cannot delete files                                          0.28s  
+  ✓ member cannot upload event image                                     0.28s  
+  ✓ servant can upload event image                                       0.31s  
+  ✓ servant can upload own profile image                                 0.30s  
+  ✓ admin upload with unsupported bucket is rejected                     0.32s  
+  ✓ admin upload with dotted bucket is rejected                          0.26s  
+  ✓ admin can upload to allowed bucket                                   0.30s  
+  ✓ upload derives stored extension from content not client filename     0.30s  
+  ✓ unauthenticated user cannot access storage endpoints                 0.27s  
+  ✓ supabase storage rejects url bucket mismatch before mutation         0.26s  
+  ✓ local storage rejects url bucket mismatch before mutation            0.23s  
+  ✓ local storage replace rejects cross bucket old url                   0.24s  
+
+   PASS  Tests\Feature\EmailVerificationTokenSecurityTest
+  ✓ production rejects non delivering transports with data set "log tra… 0.20s  
+  ✓ production rejects non delivering transports with data set "array t… 0.15s  
+  ✓ production rejects non delivering transports with data set "null tr… 0.15s  
+  ✓ production rejects non delivering transports with data set "fail tr… 0.15s  
+  ✓ production rejects missing from address                              0.15s  
+  ✓ production accepts a real transport                                  0.15s  
+  ✓ local and testing permit the log transport                           0.15s  
+  ✓ boot enforcement is scoped to processes that can send mail with dat… 0.15s  
+  ✓ boot enforcement is scoped to processes that can send mail with dat… 0.21s  
+  ✓ boot enforcement is scoped to processes that can send mail with dat… 0.16s  
+  ✓ boot enforcement is scoped to processes that can send mail with dat… 0.15s  
+  ✓ boot enforcement is scoped to processes that can send mail with dat… 0.15s  
+  ✓ boot enforcement is scoped to processes that can send mail with dat… 0.15s  
+  ✓ boot enforcement is scoped to processes that can send mail with dat… 0.15s  
+  ✓ token is hashed at rest and never persisted in plaintext             0.18s  
+  ✓ database dump cannot be replayed to verify                           0.19s  
+  ✓ notification is queued with an encrypted payload                     0.22s  
+  ✓ dispatch is refused when the transport cannot deliver                0.20s  
+  ✓ raw token never appears in the application log                       0.19s  
+  ✓ failed notification hook logs metadata only                          0.17s  
+  ✓ expired token is rejected                                            0.22s  
+  ✓ valid token is accepted and consumed                                 0.17s  
+  ✓ token cannot be replayed after use                                   0.18s  
+  ✓ issue replaces any previous token                                    0.18s  
+  ✓ wrong token is rejected                                              0.17s  
+  ✓ verify email endpoint is indistinguishable across account states     0.20s  
+  ✓ resend verification is indistinguishable across account states       0.19s  
+
+   FAIL  Tests\Feature\InviteRegistrationFlowTest
+  ⨯ complete invite register login flow                                  0.21s  
+  ✓ unverified account is still refused at login                         0.21s  
+  ✓ verify email endpoint with valid token                               0.22s  
+  ✓ verify email endpoint rejects invalid token                          0.18s  
+  ✓ verify email endpoint rejects expired token                          0.18s  
+  ✓ verify email endpoint rejects wrong email                            0.19s  
+  ⨯ wrong password after verification fails                              0.19s  
+  ⨯ invite register servant then login                                   0.23s  
+  ⨯ resend verification is a noop for verified invited account           0.20s  
+  ⨯ registration requires birthday phone and address                     0.20s  
+  ⨯ invite registration persists uploaded avatar                         0.21s  
+  ⨯ avatar upload failure returns a localized validation error           0.21s  
+  ⨯ failed registration removes the uploaded avatar                      0.21s  
+
+   FAIL  Tests\Feature\ServantLoginLifecycleTest
+  ✓ church admin can login                                               0.24s  
+  ⨯ stage admin creates class invite and servant accepts it              0.27s  
+  ⨯ invitation acceptance establishes the verified email state           0.39s  
+  ✓ servant with verified email can login and issue sanctum token        0.28s  
+  ✓ servant with unverified email is refused                             0.27s  
+  ✓ servant with wrong password gets 401 login failed                    0.21s  
+  ✓ unknown email gets the same 401 as a wrong password                  0.57s  
+  ✓ inactive servant is refused                                          0.20s  
+  ⨯ verify email with valid token succeeds                               0.18s  
+  ⨯ verify email with expired token is rejected                          0.18s  
+  ⨯ verify email on an already verified account is idempotent            0.18s  
+  ⨯ verify email rejects an invalid token                                0.18s  
+  ⨯ expired qr invitation cannot register an account                     0.19s  
+  ⨯ qr invitation cannot be reused                                       0.19s  
+  ⨯ registration ignores a client supplied class from another church     0.21s  
+  ⨯ registration ignores a client supplied church id                     0.20s  
+  ✓ servant sees only own church data                                    0.29s  
+  ✓ login response serializes the relationship keys                      0.21s  
+  ✓ verify invited accounts command backfills only proven rows           0.20s  
+
+   PASS  Tests\Feature\MembershipRequestSubmitTest
+  ✓ duplicate pending membership request is rejected                     0.24s  
+
+   FAIL  Tests\Feature\PasswordResetRequestTest
+  ✓ member submit creates request and notifies church admin              0.30s  
+  ✓ servant submit creates request and notifies church admin             0.28s  
+  ✓ request is not created for unknown email                             0.23s  
+  ✓ request is not created for admin or platform admin                   0.24s  
+  ✓ duplicate pending request is blocked                                 0.27s  
+  ✓ submit is rate limited                                               0.27s  
+  ✓ admin can list and view pending requests                             0.28s  
+  ✓ member cannot access admin list                                      0.25s  
+  ⨯ admin approve marks approved with reviewer                           0.28s  
+  ⨯ admin reject marks rejected with reason                              0.27s  
+  ⨯ member cannot approve their own request                              0.24s  
+  ⨯ servant cannot approve request                                       0.27s  
+  ⨯ church a admin cannot review church b request                        0.25s  
+  ✓ church a admin does not see church b requests in list                0.25s  
+  ✓ unauthenticated user cannot access admin endpoints                   0.23s  
+  ✓ public token reset endpoint no longer exists                         0.26s  
+  ⨯ admin reset password changes password and completes request          0.27s  
+  ⨯ completed request cannot be reset again                              0.27s  
+  ⨯ approve prevents double approval via locking                         0.23s  
+
+   PASS  Tests\Feature\PasswordHashTest
+  ✓ factory password not double hashed                                   0.19s  
+  ✓ manual create password not double hashed                             0.17s  
+  ✓ register flow password not double hashed                             0.19s  
+
+   PASS  Tests\Feature\RequestIdTest
+  ✓ a request id is generated when absent                                0.16s  
+  ✓ a safe client supplied id is preserved                               0.16s  
+  ✓ ulid style ids from other systems are preserved                      0.16s  
+  ✓ unsafe client supplied ids are replaced                              0.17s  
+  ✓ the id is returned on error responses                                0.16s  
+  ✓ no service shadows the correlation request id key                    0.19s  
+  ✓ the secret platform login path is not logged at info level           0.16s  
+
+   PASS  Tests\Feature\LegacyClassYearIdScopeTest
+  ✓ a colliding legacy id does not widen the user directory              0.23s  
+  ✓ stage scoped classless users are included by stage not by legacy id  0.23s  
+  ✓ an unresolved scope fails closed                                     0.21s  
+  ✓ legitimate rows keep working for the church admin                    0.22s  
+  ✓ dashboard aggregates are not widened by a colliding legacy id        0.24s  
+  ✓ dashboard aggregates keep the stage boundary                         0.25s  
+  ✓ dashboard fails closed for an unresolved scope                       0.22s  
+  ✓ servant member list is not widened by a colliding legacy id          0.21s  
+  ✓ absent member list is not widened by a colliding legacy id           0.22s  
+  ✓ event access compares the servants stage not the legacy id           0.25s  
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Unit\TestLoggingIsolationTest > logging inside a test never…   
+  A log call inside a test appended to storage/logs/laravel.log: the test environment is writing to the application log.
+Failed asserting that 3410206 is identical to 3410014.
+
+  at tests/Unit/TestLoggingIsolationTest.php:46
+     42▕         clearstatcache(true, $path);
+     43▕         $sizeAfter = file_exists($path) ? (int) filesize($path) : -1;
+     44▕         $mtimeAfter = file_exists($path) ? (int) filemtime($path) : -1;
+     45▕ 
+  ➜  46▕         $this->assertSame(
+     47▕             $sizeBefore,
+     48▕             $sizeAfter,
+     49▕             'A log call inside a test appended to storage/logs/laravel.log: the test environment is writing to the application log.'
+     50▕         );
+
+  1   tests/Unit/TestLoggingIsolationTest.php:46
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\ChurchApplicationApprovalTest > approval creates au…   
+  Failed asserting that a row in the table [audit_logs] matches the attributes {
+    "resource_type": "App\\Models\\Church",
+    "action": "created"
+}.
+
+The table is empty.
+
+  at tests/Feature/ChurchApplicationApprovalTest.php:83
+     79▕             ->postJson("/api/v1/platform/applications/{$this->application->id}/approve", [
+     80▕                 'notes' => 'Approved',
+     81▕             ]);
+     82▕ 
+  ➜  83▕         $this->assertDatabaseHas('audit_logs', [
+     84▕             'resource_type' => 'App\Models\Church',
+     85▕             'action' => 'created',
+     86▕         ]);
+     87▕     }
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventGeneralSecretaryAccessTest > assistant admin c…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventGeneralSecretaryAccessTest.php:41
+     37▕ 
+     38▕         $token = $this->postJson('/api/v1/auth/login', [
+     39▕             'email' => $user->email,
+     40▕             'password' => 'password',
+  ➜  41▕         ])->assertStatus(200)->json('data.token');
+     42▕ 
+     43▕         return ['Authorization' => 'Bearer '.$token];
+     44▕     }
+     45▕
+
+  1   tests/Feature/EventGeneralSecretaryAccessTest.php:130
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventGeneralSecretaryAccessTest > admin cannot dele…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventGeneralSecretaryAccessTest.php:41
+     37▕ 
+     38▕         $token = $this->postJson('/api/v1/auth/login', [
+     39▕             'email' => $user->email,
+     40▕             'password' => 'password',
+  ➜  41▕         ])->assertStatus(200)->json('data.token');
+     42▕ 
+     43▕         return ['Authorization' => 'Bearer '.$token];
+     44▕     }
+     45▕
+
+  1   tests/Feature/EventGeneralSecretaryAccessTest.php:141
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventGeneralSecretaryAccessTest > assistant admin c…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventGeneralSecretaryAccessTest.php:41
+     37▕ 
+     38▕         $token = $this->postJson('/api/v1/auth/login', [
+     39▕             'email' => $user->email,
+     40▕             'password' => 'password',
+  ➜  41▕         ])->assertStatus(200)->json('data.token');
+     42▕ 
+     43▕         return ['Authorization' => 'Bearer '.$token];
+     44▕     }
+     45▕
+
+  1   tests/Feature/EventGeneralSecretaryAccessTest.php:152
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventGeneralSecretaryAccessTest > admin cannot mana…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventGeneralSecretaryAccessTest.php:41
+     37▕ 
+     38▕         $token = $this->postJson('/api/v1/auth/login', [
+     39▕             'email' => $user->email,
+     40▕             'password' => 'password',
+  ➜  41▕         ])->assertStatus(200)->json('data.token');
+     42▕ 
+     43▕         return ['Authorization' => 'Bearer '.$token];
+     44▕     }
+     45▕
+
+  1   tests/Feature/EventGeneralSecretaryAccessTest.php:163
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventGeneralSecretaryAccessTest > assistant admin c…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventGeneralSecretaryAccessTest.php:41
+     37▕ 
+     38▕         $token = $this->postJson('/api/v1/auth/login', [
+     39▕             'email' => $user->email,
+     40▕             'password' => 'password',
+  ➜  41▕         ])->assertStatus(200)->json('data.token');
+     42▕ 
+     43▕         return ['Authorization' => 'Bearer '.$token];
+     44▕     }
+     45▕
+
+  1   tests/Feature/EventGeneralSecretaryAccessTest.php:174
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventGeneralSecretaryAccessTest > admin cannot mana…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventGeneralSecretaryAccessTest.php:41
+     37▕ 
+     38▕         $token = $this->postJson('/api/v1/auth/login', [
+     39▕             'email' => $user->email,
+     40▕             'password' => 'password',
+  ➜  41▕         ])->assertStatus(200)->json('data.token');
+     42▕ 
+     43▕         return ['Authorization' => 'Bearer '.$token];
+     44▕     }
+     45▕
+
+  1   tests/Feature/EventGeneralSecretaryAccessTest.php:185
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventGeneralSecretaryAccessTest > assistant admin c…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventGeneralSecretaryAccessTest.php:41
+     37▕ 
+     38▕         $token = $this->postJson('/api/v1/auth/login', [
+     39▕             'email' => $user->email,
+     40▕             'password' => 'password',
+  ➜  41▕         ])->assertStatus(200)->json('data.token');
+     42▕ 
+     43▕         return ['Authorization' => 'Bearer '.$token];
+     44▕     }
+     45▕
+
+  1   tests/Feature/EventGeneralSecretaryAccessTest.php:196
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventGeneralSecretaryAccessTest > admin cannot mana…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventGeneralSecretaryAccessTest.php:41
+     37▕ 
+     38▕         $token = $this->postJson('/api/v1/auth/login', [
+     39▕             'email' => $user->email,
+     40▕             'password' => 'password',
+  ➜  41▕         ])->assertStatus(200)->json('data.token');
+     42▕ 
+     43▕         return ['Authorization' => 'Bearer '.$token];
+     44▕     }
+     45▕
+
+  1   tests/Feature/EventGeneralSecretaryAccessTest.php:207
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventGeneralSecretaryAccessTest > assistant admin c…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventGeneralSecretaryAccessTest.php:41
+     37▕ 
+     38▕         $token = $this->postJson('/api/v1/auth/login', [
+     39▕             'email' => $user->email,
+     40▕             'password' => 'password',
+  ➜  41▕         ])->assertStatus(200)->json('data.token');
+     42▕ 
+     43▕         return ['Authorization' => 'Bearer '.$token];
+     44▕     }
+     45▕
+
+  1   tests/Feature/EventGeneralSecretaryAccessTest.php:218
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventGeneralSecretaryAccessTest > admin cannot acce…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventGeneralSecretaryAccessTest.php:41
+     37▕ 
+     38▕         $token = $this->postJson('/api/v1/auth/login', [
+     39▕             'email' => $user->email,
+     40▕             'password' => 'password',
+  ➜  41▕         ])->assertStatus(200)->json('data.token');
+     42▕ 
+     43▕         return ['Authorization' => 'Bearer '.$token];
+     44▕     }
+     45▕
+
+  1   tests/Feature/EventGeneralSecretaryAccessTest.php:229
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventGeneralSecretaryAccessTest > assistant admin c…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventGeneralSecretaryAccessTest.php:41
+     37▕ 
+     38▕         $token = $this->postJson('/api/v1/auth/login', [
+     39▕             'email' => $user->email,
+     40▕             'password' => 'password',
+  ➜  41▕         ])->assertStatus(200)->json('data.token');
+     42▕ 
+     43▕         return ['Authorization' => 'Bearer '.$token];
+     44▕     }
+     45▕
+
+  1   tests/Feature/EventGeneralSecretaryAccessTest.php:240
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventGeneralSecretaryAccessTest > admin cannot acce…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventGeneralSecretaryAccessTest.php:41
+     37▕ 
+     38▕         $token = $this->postJson('/api/v1/auth/login', [
+     39▕             'email' => $user->email,
+     40▕             'password' => 'password',
+  ➜  41▕         ])->assertStatus(200)->json('data.token');
+     42▕ 
+     43▕         return ['Authorization' => 'Bearer '.$token];
+     44▕     }
+     45▕
+
+  1   tests/Feature/EventGeneralSecretaryAccessTest.php:249
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventGeneralSecretaryAccessTest > assistant admin c…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventGeneralSecretaryAccessTest.php:41
+     37▕ 
+     38▕         $token = $this->postJson('/api/v1/auth/login', [
+     39▕             'email' => $user->email,
+     40▕             'password' => 'password',
+  ➜  41▕         ])->assertStatus(200)->json('data.token');
+     42▕ 
+     43▕         return ['Authorization' => 'Bearer '.$token];
+     44▕     }
+     45▕
+
+  1   tests/Feature/EventGeneralSecretaryAccessTest.php:259
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventLegacyAssistantAdminAccessTest > legacy assist…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventLegacyAssistantAdminAccessTest.php:73
+     69▕     {
+     70▕         $token = $this->postJson('/api/v1/auth/login', [
+     71▕             'email' => $user->email,
+     72▕             'password' => 'password',
+  ➜  73▕         ])->assertStatus(200)->json('data.token');
+     74▕ 
+     75▕         return ['Authorization' => 'Bearer '.$token];
+     76▕     }
+     77▕
+
+  1   tests/Feature/EventLegacyAssistantAdminAccessTest.php:91
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventLegacyAssistantAdminAccessTest > legacy assist…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventLegacyAssistantAdminAccessTest.php:73
+     69▕     {
+     70▕         $token = $this->postJson('/api/v1/auth/login', [
+     71▕             'email' => $user->email,
+     72▕             'password' => 'password',
+  ➜  73▕         ])->assertStatus(200)->json('data.token');
+     74▕ 
+     75▕         return ['Authorization' => 'Bearer '.$token];
+     76▕     }
+     77▕
+
+  1   tests/Feature/EventLegacyAssistantAdminAccessTest.php:107
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventLegacyAssistantAdminAccessTest > assigned assi…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventLegacyAssistantAdminAccessTest.php:73
+     69▕     {
+     70▕         $token = $this->postJson('/api/v1/auth/login', [
+     71▕             'email' => $user->email,
+     72▕             'password' => 'password',
+  ➜  73▕         ])->assertStatus(200)->json('data.token');
+     74▕ 
+     75▕         return ['Authorization' => 'Bearer '.$token];
+     76▕     }
+     77▕
+
+  1   tests/Feature/EventLegacyAssistantAdminAccessTest.php:163
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventLegacyAssistantAdminAccessTest > stage admin k…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventLegacyAssistantAdminAccessTest.php:73
+     69▕     {
+     70▕         $token = $this->postJson('/api/v1/auth/login', [
+     71▕             'email' => $user->email,
+     72▕             'password' => 'password',
+  ➜  73▕         ])->assertStatus(200)->json('data.token');
+     74▕ 
+     75▕         return ['Authorization' => 'Bearer '.$token];
+     76▕     }
+     77▕
+
+  1   tests/Feature/EventLegacyAssistantAdminAccessTest.php:201
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventStageActorScopeTest > stage admin can create e…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventStageActorScopeTest.php:107
+    103▕     {
+    104▕         $token = $this->postJson('/api/v1/auth/login', [
+    105▕             'email' => $user->email,
+    106▕             'password' => 'password',
+  ➜ 107▕         ])->assertStatus(200)->json('data.token');
+    108▕ 
+    109▕         return ['Authorization' => 'Bearer '.$token];
+    110▕     }
+    111▕
+
+  1   tests/Feature/EventStageActorScopeTest.php:120
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventStageActorScopeTest > stage admin can view own…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventStageActorScopeTest.php:107
+    103▕     {
+    104▕         $token = $this->postJson('/api/v1/auth/login', [
+    105▕             'email' => $user->email,
+    106▕             'password' => 'password',
+  ➜ 107▕         ])->assertStatus(200)->json('data.token');
+    108▕ 
+    109▕         return ['Authorization' => 'Bearer '.$token];
+    110▕     }
+    111▕
+
+  1   tests/Feature/EventStageActorScopeTest.php:140
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventStageActorScopeTest > stage admin can update o…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventStageActorScopeTest.php:107
+    103▕     {
+    104▕         $token = $this->postJson('/api/v1/auth/login', [
+    105▕             'email' => $user->email,
+    106▕             'password' => 'password',
+  ➜ 107▕         ])->assertStatus(200)->json('data.token');
+    108▕ 
+    109▕         return ['Authorization' => 'Bearer '.$token];
+    110▕     }
+    111▕
+
+  1   tests/Feature/EventStageActorScopeTest.php:152
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventStageActorScopeTest > stage admin cannot delet…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventStageActorScopeTest.php:107
+    103▕     {
+    104▕         $token = $this->postJson('/api/v1/auth/login', [
+    105▕             'email' => $user->email,
+    106▕             'password' => 'password',
+  ➜ 107▕         ])->assertStatus(200)->json('data.token');
+    108▕ 
+    109▕         return ['Authorization' => 'Bearer '.$token];
+    110▕     }
+    111▕
+
+  1   tests/Feature/EventStageActorScopeTest.php:165
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventStageActorScopeTest > servant can list stage e…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventStageActorScopeTest.php:107
+    103▕     {
+    104▕         $token = $this->postJson('/api/v1/auth/login', [
+    105▕             'email' => $user->email,
+    106▕             'password' => 'password',
+  ➜ 107▕         ])->assertStatus(200)->json('data.token');
+    108▕ 
+    109▕         return ['Authorization' => 'Bearer '.$token];
+    110▕     }
+    111▕
+
+  1   tests/Feature/EventStageActorScopeTest.php:181
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventStageActorScopeTest > servant can create event…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventStageActorScopeTest.php:107
+    103▕     {
+    104▕         $token = $this->postJson('/api/v1/auth/login', [
+    105▕             'email' => $user->email,
+    106▕             'password' => 'password',
+  ➜ 107▕         ])->assertStatus(200)->json('data.token');
+    108▕ 
+    109▕         return ['Authorization' => 'Bearer '.$token];
+    110▕     }
+    111▕
+
+  1   tests/Feature/EventStageActorScopeTest.php:192
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventStageActorScopeTest > servant can target anoth…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventStageActorScopeTest.php:107
+    103▕     {
+    104▕         $token = $this->postJson('/api/v1/auth/login', [
+    105▕             'email' => $user->email,
+    106▕             'password' => 'password',
+  ➜ 107▕         ])->assertStatus(200)->json('data.token');
+    108▕ 
+    109▕         return ['Authorization' => 'Bearer '.$token];
+    110▕     }
+    111▕
+
+  1   tests/Feature/EventStageActorScopeTest.php:215
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventStageActorScopeTest > servant stage audience t…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventStageActorScopeTest.php:107
+    103▕     {
+    104▕         $token = $this->postJson('/api/v1/auth/login', [
+    105▕             'email' => $user->email,
+    106▕             'password' => 'password',
+  ➜ 107▕         ])->assertStatus(200)->json('data.token');
+    108▕ 
+    109▕         return ['Authorization' => 'Bearer '.$token];
+    110▕     }
+    111▕
+
+  1   tests/Feature/EventStageActorScopeTest.php:242
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventStageActorScopeTest > servant cannot target a…    
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventStageActorScopeTest.php:107
+    103▕     {
+    104▕         $token = $this->postJson('/api/v1/auth/login', [
+    105▕             'email' => $user->email,
+    106▕             'password' => 'password',
+  ➜ 107▕         ])->assertStatus(200)->json('data.token');
+    108▕ 
+    109▕         return ['Authorization' => 'Bearer '.$token];
+    110▕     }
+    111▕
+
+  1   tests/Feature/EventStageActorScopeTest.php:268
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventStageActorScopeTest > servant can switch an ev…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventStageActorScopeTest.php:107
+    103▕     {
+    104▕         $token = $this->postJson('/api/v1/auth/login', [
+    105▕             'email' => $user->email,
+    106▕             'password' => 'password',
+  ➜ 107▕         ])->assertStatus(200)->json('data.token');
+    108▕ 
+    109▕         return ['Authorization' => 'Bearer '.$token];
+    110▕     }
+    111▕
+
+  1   tests/Feature/EventStageActorScopeTest.php:293
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventStageActorScopeTest > servant cannot update fo…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventStageActorScopeTest.php:107
+    103▕     {
+    104▕         $token = $this->postJson('/api/v1/auth/login', [
+    105▕             'email' => $user->email,
+    106▕             'password' => 'password',
+  ➜ 107▕         ])->assertStatus(200)->json('data.token');
+    108▕ 
+    109▕         return ['Authorization' => 'Bearer '.$token];
+    110▕     }
+    111▕
+
+  1   tests/Feature/EventStageActorScopeTest.php:312
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventStageActorScopeTest > member can list events      
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventStageActorScopeTest.php:107
+    103▕     {
+    104▕         $token = $this->postJson('/api/v1/auth/login', [
+    105▕             'email' => $user->email,
+    106▕             'password' => 'password',
+  ➜ 107▕         ])->assertStatus(200)->json('data.token');
+    108▕ 
+    109▕         return ['Authorization' => 'Bearer '.$token];
+    110▕     }
+    111▕
+
+  1   tests/Feature/EventStageActorScopeTest.php:328
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventStageActorScopeTest > member cannot create eve…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventStageActorScopeTest.php:107
+    103▕     {
+    104▕         $token = $this->postJson('/api/v1/auth/login', [
+    105▕             'email' => $user->email,
+    106▕             'password' => 'password',
+  ➜ 107▕         ])->assertStatus(200)->json('data.token');
+    108▕ 
+    109▕         return ['Authorization' => 'Bearer '.$token];
+    110▕     }
+    111▕
+
+  1   tests/Feature/EventStageActorScopeTest.php:337
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventStageActorScopeTest > servant without stage fa…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventStageActorScopeTest.php:107
+    103▕     {
+    104▕         $token = $this->postJson('/api/v1/auth/login', [
+    105▕             'email' => $user->email,
+    106▕             'password' => 'password',
+  ➜ 107▕         ])->assertStatus(200)->json('data.token');
+    108▕ 
+    109▕         return ['Authorization' => 'Bearer '.$token];
+    110▕     }
+    111▕
+
+  1   tests/Feature/EventStageActorScopeTest.php:362
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\EventStageActorScopeTest > stage admin cannot see l…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/EventStageActorScopeTest.php:107
+    103▕     {
+    104▕         $token = $this->postJson('/api/v1/auth/login', [
+    105▕             'email' => $user->email,
+    106▕             'password' => 'password',
+  ➜ 107▕         ])->assertStatus(200)->json('data.token');
+    108▕ 
+    109▕         return ['Authorization' => 'Bearer '.$token];
+    110▕     }
+    111▕
+
+  1   tests/Feature/EventStageActorScopeTest.php:383
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\ExampleTest > health retu…  InvalidArgumentException   
+  Database connection [nonexistent-connection] not configured.
+
+  at vendor/laravel/framework/src/Illuminate/Database/DatabaseManager.php:221
+    217▕ 
+    218▕         $config = $this->dynamicConnectionConfigurations[$name] ?? Arr::get($connections, $name);
+    219▕ 
+    220▕         if (is_null($config)) {
+  ➜ 221▕             throw new InvalidArgumentException("Database connection [{$name}] not configured.");
+    222▕         }
+    223▕ 
+    224▕         return (new ConfigurationUrlParser)
+    225▕             ->parseConfiguration($config);
+
+      [2m+35 vendor frames [22m
+  36  tests/TestCase.php:101
+  37  tests/Feature/ExampleTest.php:24
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\FullServantFlowTest > complete church admin to stag…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/FullServantFlowTest.php:49
+     45▕         $adminLoginResponse = $this->postJson('/api/v1/auth/login', [
+     46▕             'email' => $admin->email,
+     47▕             'password' => 'password',
+     48▕         ]);
+  ➜  49▕         $adminLoginResponse->assertStatus(200);
+     50▕         $adminToken = $adminLoginResponse->json('data.token');
+     51▕         $this->assertNotNull($adminToken);
+     52▕ 
+     53▕         // 4. Church Admin (General Secretary) creates a stage-scoped QR
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\FullServantFlowTest > complete flow with class assi…   
+  Expected response status code [201] but received 401.
+Failed asserting that 401 is identical to 201.
+
+  at tests/Feature/FullServantFlowTest.php:199
+    195▕             ->postJson('/api/v1/qr/invites', [
+    196▕                 'type' => QRInviteType::AdminToServantInvite->value,
+    197▕                 'class_id' => $classe->id,
+    198▕             ]);
+  ➜ 199▕         $inviteResponse->assertStatus(201);
+    200▕         $inviteResponse->assertJsonPath('data.invite.servant_assignment', 'class');
+    201▕         $inviteToken = basename($inviteResponse->json('data.url'));
+    202▕ 
+    203▕         $servantEmail = 'servant2@test.com';
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\GeneralSecretaryServantCreationTest > general secre…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/GeneralSecretaryServantCreationTest.php:80
+     76▕     {
+     77▕         $token = $this->postJson('/api/v1/auth/login', [
+     78▕             'email' => $user->email,
+     79▕             'password' => self::PASSWORD,
+  ➜  80▕         ])->assertStatus(200)->json('data.token');
+     81▕ 
+     82▕         $this->assertIsString($token);
+     83▕ 
+     84▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/GeneralSecretaryServantCreationTest.php:140
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\GeneralSecretaryServantCreationTest > servant can b…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/GeneralSecretaryServantCreationTest.php:80
+     76▕     {
+     77▕         $token = $this->postJson('/api/v1/auth/login', [
+     78▕             'email' => $user->email,
+     79▕             'password' => self::PASSWORD,
+  ➜  80▕         ])->assertStatus(200)->json('data.token');
+     81▕ 
+     82▕         $this->assertIsString($token);
+     83▕ 
+     84▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/GeneralSecretaryServantCreationTest.php:165
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\GeneralSecretaryServantCreationTest > client suppli…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/GeneralSecretaryServantCreationTest.php:80
+     76▕     {
+     77▕         $token = $this->postJson('/api/v1/auth/login', [
+     78▕             'email' => $user->email,
+     79▕             'password' => self::PASSWORD,
+  ➜  80▕         ])->assertStatus(200)->json('data.token');
+     81▕ 
+     82▕         $this->assertIsString($token);
+     83▕ 
+     84▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/GeneralSecretaryServantCreationTest.php:188
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\GeneralSecretaryServantCreationTest > legacy assist…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/GeneralSecretaryServantCreationTest.php:80
+     76▕     {
+     77▕         $token = $this->postJson('/api/v1/auth/login', [
+     78▕             'email' => $user->email,
+     79▕             'password' => self::PASSWORD,
+  ➜  80▕         ])->assertStatus(200)->json('data.token');
+     81▕ 
+     82▕         $this->assertIsString($token);
+     83▕ 
+     84▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/GeneralSecretaryServantCreationTest.php:210
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\GeneralSecretaryServantCreationTest > general secre…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/GeneralSecretaryServantCreationTest.php:80
+     76▕     {
+     77▕         $token = $this->postJson('/api/v1/auth/login', [
+     78▕             'email' => $user->email,
+     79▕             'password' => self::PASSWORD,
+  ➜  80▕         ])->assertStatus(200)->json('data.token');
+     81▕ 
+     82▕         $this->assertIsString($token);
+     83▕ 
+     84▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/GeneralSecretaryServantCreationTest.php:232
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\HttpExceptionResponseShapeTest > 5xx http exception…   
+  Unable to find JSON: 
+
+[{
+    "success": false,
+    "code": "INTERNAL_ERROR"
+}]
+
+within response JSON:
+
+[{
+    "success": false,
+    "message": "Probe failure.",
+    "code": "HttpException",
+    "request_id": null,
+    "file": "/var/www/vendor/laravel/framework/src/Illuminate/Foundation/Application.php",
+    "line": 1440,
+    "trace": [
+        "#0 /var/www/vendor/laravel/framework/src/Illuminate/Foundation/helpers.php(67): Illuminate\\Foundation\\Application->abort(500, 'Probe failure.', Array)",
+        "#1 /var/www/tests/Feature/HttpExceptionResponseShapeTest.php(134): abort(500, 'Probe failure.')",
+        "#2 /var/www/vendor/laravel/framework/src/Illuminate/Routing/CallableDispatcher.php(39): Tests\\Feature\\HttpExceptionResponseShapeTest->Tests\\Feature\\{closure}()",
+        "#3 /var/www/vendor/laravel/framework/src/Illuminate/Routing/Route.php(243): Illuminate\\Routing\\CallableDispatcher->dispatch(Object(Illuminate\\Routing\\Route), Object(Closure))",
+        "#4 /var/www/vendor/laravel/framework/src/Illuminate/Routing/Route.php(214): Illuminate\\Routing\\Route->runCallable()",
+        "#5 /var/www/vendor/laravel/framework/src/Illuminate/Routing/Router.php(822): Illuminate\\Routing\\Route->run()",
+        "#6 /var/www/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(180): Illuminate\\Routing\\Router->Illuminate\\Routing\\{closure}(Object(Illuminate\\Http\\Request))",
+        "#7 /var/www/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(137): Illuminate\\Pipeline\\Pipeline->Illuminate\\Pipeline\\{closure}(Object(Illuminate\\Http\\Request))",
+        "#8 /var/www/vendor/laravel/framework/src/Illuminate/Routing/Router.php(821): Illuminate\\Pipeline\\Pipeline->then(Object(Closure))",
+        "#9 /var/www/vendor/laravel/framework/src/Illuminate/Routing/Router.php(800): Illuminate\\Routing\\Router->runRouteWithinStack(Object(Illuminate\\Routing\\Route), Object(Illuminate\\Http\\Request))",
+        "#10 /var/www/vendor/laravel/framework/src/Illuminate/Routing/Router.php(764): Illuminate\\Routing\\Router->runRoute(Object(Illuminate\\Http\\Request), Object(Illuminate\\Routing\\Route))",
+        "#11 /var/www/vendor/laravel/framework/src/Illuminate/Routing/Router.php(753): Illuminate\\Routing\\Router->dispatchToRoute(Object(Illuminate\\Http\\Request))",
+        "#12 /var/www/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(200): Illuminate\\Routing\\Router->dispatch(Object(Illuminate\\Http\\Request))",
+        "#13 /var/www/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(180): Illuminate\\Foundation\\Http\\Kernel->Illuminate\\Foundation\\Http\\{closure}(Object(Illuminate\\Http\\Request))",
+        "#14 /var/www/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php(21): Illuminate\\Pipeline\\Pipeline->Illuminate\\Pipeline\\{closure}(Object(Illuminate\\Http\\Request))",
+        "#15 /var/www/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/ConvertEmptyStringsToNull.php(31): Illuminate\\Foundation\\Http\\Middleware\\TransformsRequest->handle(Object(Illuminate\\Http\\Request), Object(Closure))",
+        "#16 /var/www/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\\Foundation\\Http\\Middleware\\ConvertEmptyStringsToNull->handle(Object(Illuminate\\Http\\Request), Object(Closure))",
+        "#17 /var/www/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php(21): Illuminate\\Pipeline\\Pipeline->Illuminate\\Pipeline\\{closure}(Object(Illuminate\\Http\\Request))",
+        "#18 /var/www/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TrimStrings.php(51): Illuminate\\Foundation\\Http\\Middleware\\TransformsRequest->handle(Object(Illuminate\\Http\\Request), Object(Closure))",
+        "#19 /var/www/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\\Foundation\\Http\\Middleware\\TrimStrings->handle(Object(Illuminate\\Http\\Request), Object(Closure))",
+        "#20 /var/www/vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePostSize.php(27): Illuminate\\Pipeline\\Pipeline->Illuminate\\Pipeline\\{closure}(Object(Illuminate\\Http\\Request))",
+        "#21 /var/www/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\\Http\\Middleware\\ValidatePostSize->handle(Object(Illuminate\\Http\\Request), Object(Closure))",
+        "#22 /var/www/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/PreventRequestsDuringMaintenance.php(109): Illuminate\\Pipeline\\Pipeline->Illuminate\\Pipeline\\{closure}(Object(Illuminate\\Http\\Request))",
+        "#23 /var/www/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\\Foundation\\Http\\Middleware\\PreventRequestsDuringMaintenance->handle(Object(Illuminate\\Http\\Request), Object(Closure))",
+        "#24 /var/www/vendor/laravel/framework/src/Illuminate/Http/Middleware/HandleCors.php(74): Illuminate\\Pipeline\\Pipeline->Illuminate\\Pipeline\\{closure}(Object(Illuminate\\Http\\Request))",
+        "#25 /var/www/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\\Http\\Middleware\\HandleCors->handle(Object(Illuminate\\Http\\Request), Object(Closure))",
+        "#26 /var/www/vendor/laravel/framework/src/Illuminate/Http/Middleware/TrustProxies.php(58): Illuminate\\Pipeline\\Pipeline->Illuminate\\Pipeline\\{closure}(Object(Illuminate\\Http\\Request))",
+        "#27 /var/www/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\\Http\\Middleware\\TrustProxies->handle(Object(Illuminate\\Http\\Request), Object(Closure))",
+        "#28 /var/www/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/InvokeDeferredCallbacks.php(22): Illuminate\\Pipeline\\Pipeline->Illuminate\\Pipeline\\{closure}(Object(Illuminate\\Http\\Request))",
+        "#29 /var/www/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\\Foundation\\Http\\Middleware\\InvokeDeferredCallbacks->handle(Object(Illuminate\\Http\\Request), Object(Closure))",
+        "#30 /var/www/vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePathEncoding.php(26): Illuminate\\Pipeline\\Pipeline->Illuminate\\Pipeline\\{closure}(Object(Illuminate\\Http\\Request))",
+        "#31 /var/www/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\\Http\\Middleware\\ValidatePathEncoding->handle(Object(Illuminate\\Http\\Request), Object(Closure))",
+        "#32 /var/www/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(137): Illuminate\\Pipeline\\Pipeline->Illuminate\\Pipeline\\{closure}(Object(Illuminate\\Http\\Request))",
+        "#33 /var/www/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(175): Illuminate\\Pipeline\\Pipeline->then(Object(Closure))",
+        "#34 /var/www/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(144): Illuminate\\Foundation\\Http\\Kernel->sendRequestThroughRouter(Object(Illuminate\\Http\\Request))",
+        "#35 /var/www/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/MakesHttpRequests.php(607): Illuminate\\Foundation\\Http\\Kernel->handle(Object(Illuminate\\Http\\Request))",
+        "#36 /var/www/tests/TestCase.php(101): Illuminate\\Foundation\\Testing\\TestCase->call('GET', '/api/_probe/abo...', Array, Array, Array, Array, '[]')",
+        "#37 /var/www/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/MakesHttpRequests.php(573): Tests\\TestCase->call('GET', '/api/_probe/abo...', Array, Array, Array, Array, '[]')",
+        "#38 /var/www/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/MakesHttpRequests.php(381): Illuminate\\Foundation\\Testing\\TestCase->json('GET', '/api/_probe/abo...', Array, Array, 0)",
+        "#39 /var/www/tests/Feature/HttpExceptionResponseShapeTest.php(136): Illuminate\\Foundation\\Testing\\TestCase->getJson('/api/_probe/abo...')",
+        "#40 /var/www/vendor/phpunit/phpunit/src/Framework/TestCase.php(1667): Tests\\Feature\\HttpExceptionResponseShapeTest->test_5xx_http_exceptions_still_reach_the_catch_all()",
+        "#41 /var/www/vendor/phpunit/phpunit/src/Framework/TestCase.php(519): PHPUnit\\Framework\\TestCase->runTest()",
+        "#42 /var/www/vendor/phpunit/phpunit/src/Framework/TestRunner/TestRunner.php(87): PHPUnit\\Framework\\TestCase->runBare()",
+        "#43 /var/www/vendor/phpunit/phpunit/src/Framework/TestCase.php(365): PHPUnit\\Framework\\TestRunner->run(Object(Tests\\Feature\\HttpExceptionResponseShapeTest))",
+        "#44 /var/www/vendor/phpunit/phpunit/src/Framework/TestSuite.php(369): PHPUnit\\Framework\\TestCase->run()",
+        "#45 /var/www/vendor/phpunit/phpunit/src/Framework/TestSuite.php(369): PHPUnit\\Framework\\TestSuite->run()",
+        "#46 /var/www/vendor/phpunit/phpunit/src/Framework/TestSuite.php(369): PHPUnit\\Framework\\TestSuite->run()",
+        "#47 /var/www/vendor/phpunit/phpunit/src/TextUI/TestRunner.php(64): PHPUnit\\Framework\\TestSuite->run()",
+        "#48 /var/www/vendor/phpunit/phpunit/src/TextUI/Application.php(211): PHPUnit\\TextUI\\TestRunner->run(Object(PHPUnit\\TextUI\\Configuration\\Configuration), Object(PHPUnit\\Runner\\ResultCache\\DefaultResultCache), Object(PHPUnit\\Framework\\TestSuite))",
+        "#49 /var/www/vendor/phpunit/phpunit/phpunit(104): PHPUnit\\TextUI\\Application->run(Array)",
+        "#50 {main}"
+    ]
+}].
+
+
+Failed asserting that an array has the subset Array &0 [
+    'success' => false,
+    'code' => 'INTERNAL_ERROR',
+].
+   array (
+     'success' => false,
+     'message' => 'Probe failure.',
+  -  'code' => 'INTERNAL_ERROR',
+  +  'code' => 'HttpException',
+     'request_id' => NULL,
+     'file' => '/var/www/vendor/laravel/framework/src/Illuminate/Foundation/Application.php',
+     'line' => 1440,
+  
+
+  at tests/Feature/HttpExceptionResponseShapeTest.php:139
+    135▕ 
+    136▕         $response = $this->getJson('/api/_probe/abort-500');
+    137▕ 
+    138▕         $response->assertStatus(500);
+  ➜ 139▕         $response->assertJson([
+    140▕             'success' => false,
+    141▕             'code' => 'INTERNAL_ERROR',
+    142▕         ]);
+    143▕     }
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\LoginTimingParityTest > platform login wrong passwo…   
+  Expected response status code [401] but received 429.
+Failed asserting that 429 is identical to 401.
+
+  at tests/Feature/LoginTimingParityTest.php:190
+    186▕ 
+    187▕         $this->postJson($this->platformLoginPath(), [
+    188▕             'email' => 'platform-admin@test.com',
+    189▕             'password' => self::WRONG_PASSWORD,
+  ➜ 190▕         ])->assertStatus(401);
+    191▕ 
+    192▕         // Same one verification as the unknown-account path above.
+    193▕         $this->assertSame(1, $counter->checks);
+    194▕         $this->assertSame(0, $counter->makes);
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\LoginTimingParityTest > platform login accepts vali…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/LoginTimingParityTest.php:207
+    203▕ 
+    204▕         $this->postJson($this->platformLoginPath(), [
+    205▕             'email' => 'platform-admin@test.com',
+    206▕             'password' => self::PASSWORD,
+  ➜ 207▕         ])->assertStatus(200)->assertJsonStructure(['data' => ['user', 'token', 'token_type']]);
+    208▕     }
+    209▕ 
+    210▕     public function test_church_admin_cannot_authenticate_as_platform_admin(): void
+    211▕     {
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\LoginTimingParityTest > church admin cannot authent…   
+  Expected response status code [401] but received 429.
+Failed asserting that 429 is identical to 401.
+
+  at tests/Feature/LoginTimingParityTest.php:220
+    216▕ 
+    217▕         $this->postJson($this->platformLoginPath(), [
+    218▕             'email' => 'church-admin@test.com',
+    219▕             'password' => self::PASSWORD,
+  ➜ 220▕         ])->assertStatus(401);
+    221▕     }
+    222▕ }
+    223▕
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\MemberStageClassRegistrationTest > registration suc…   
+  Expected response status code [201] but received 429.
+Failed asserting that 429 is identical to 201.
+
+  at tests/Feature/MemberStageClassRegistrationTest.php:95
+     91▕             'birthday' => '1995-05-15',
+     92▕             'phone' => '01012345678',
+     93▕             'address' => '12 Nile Street, Cairo',
+     94▕             'invite_token' => $invite->token,
+  ➜  95▕         ])->assertStatus(201);
+     96▕ 
+     97▕         $this->assertDatabaseHas('users', [
+     98▕             'email' => 'undecided.member@example.org',
+     99▕             'role' => UserRole::Member->value,
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\MemberStageClassRegistrationTest > registration wit…   
+  Expected response status code [201] but received 429.
+Failed asserting that 429 is identical to 201.
+
+  at tests/Feature/MemberStageClassRegistrationTest.php:123
+    119▕             'phone' => '01012345678',
+    120▕             'address' => '12 Nile Street, Cairo',
+    121▕             'invite_token' => $invite->token,
+    122▕             'stage_id' => $stage->id,
+  ➜ 123▕         ])->assertStatus(201);
+    124▕ 
+    125▕         $this->assertDatabaseHas('users', [
+    126▕             'email' => 'stage.only@example.org',
+    127▕             'stage_id' => $stage->id,
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\MemberStageClassRegistrationTest > stage is derived…   
+  Expected response status code [201] but received 429.
+Failed asserting that 429 is identical to 201.
+
+  at tests/Feature/MemberStageClassRegistrationTest.php:150
+    146▕             'phone' => '01012345678',
+    147▕             'address' => '12 Nile Street, Cairo',
+    148▕             'invite_token' => $invite->token,
+    149▕             'class_id' => $classe->id,
+  ➜ 150▕         ])->assertStatus(201);
+    151▕ 
+    152▕         $this->assertDatabaseHas('users', [
+    153▕             'email' => 'class.only@example.org',
+    154▕             'stage_id' => $stage->id,
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\MemberStageClassRegistrationTest > stage from anoth…   
+  Expected response status code [422] but received 429.
+Failed asserting that 429 is identical to 422.
+
+  at tests/Feature/MemberStageClassRegistrationTest.php:177
+    173▕             'phone' => '01012345678',
+    174▕             'address' => '12 Nile Street, Cairo',
+    175▕             'invite_token' => $invite->token,
+    176▕             'stage_id' => $foreignStage->id,
+  ➜ 177▕         ])->assertStatus(422)
+    178▕             ->assertJsonValidationErrors('stage_id');
+    179▕ 
+    180▕         $this->assertDatabaseMissing('users', ['email' => 'foreign.stage@example.org']);
+    181▕     }
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\MemberStageClassRegistrationTest > class from anoth…   
+  Expected response status code [422] but received 429.
+Failed asserting that 429 is identical to 422.
+
+  at tests/Feature/MemberStageClassRegistrationTest.php:205
+    201▕             'phone' => '01012345678',
+    202▕             'address' => '12 Nile Street, Cairo',
+    203▕             'invite_token' => $invite->token,
+    204▕             'class_id' => $foreignClass->id,
+  ➜ 205▕         ])->assertStatus(422)
+    206▕             ->assertJsonValidationErrors('class_id');
+    207▕ 
+    208▕         $this->assertDatabaseMissing('users', ['email' => 'foreign.class@example.org']);
+    209▕     }
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\MemberStageClassRegistrationTest > class must belon…   
+  Expected response status code [422] but received 429.
+Failed asserting that 429 is identical to 422.
+
+  at tests/Feature/MemberStageClassRegistrationTest.php:231
+    227▕             'address' => '12 Nile Street, Cairo',
+    228▕             'invite_token' => $invite->token,
+    229▕             'stage_id' => $stageA->id,
+    230▕             'class_id' => $classInStageB->id,
+  ➜ 231▕         ])->assertStatus(422)
+    232▕             ->assertJsonValidationErrors('class_id');
+    233▕ 
+    234▕         $this->assertDatabaseMissing('users', ['email' => 'mismatched.stage@example.org']);
+    235▕     }
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\MemberStageClassRegistrationTest > nonexistent stag…   
+  Expected response status code [422] but received 429.
+Failed asserting that 429 is identical to 422.
+
+  at tests/Feature/MemberStageClassRegistrationTest.php:254
+    250▕             'address' => '12 Nile Street, Cairo',
+    251▕             'invite_token' => $invite->token,
+    252▕             'stage_id' => 999999,
+    253▕             'class_id' => 999999,
+  ➜ 254▕         ])->assertStatus(422)
+    255▕             ->assertJsonValidationErrors(['stage_id', 'class_id']);
+    256▕ 
+    257▕         $this->assertDatabaseMissing('users', ['email' => 'unknown.stage@example.org']);
+    258▕     }
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\MemberStageClassRegistrationTest > pinned stage can…   
+  Expected response status code [201] but received 429.
+Failed asserting that 429 is identical to 201.
+
+  at tests/Feature/MemberStageClassRegistrationTest.php:281
+    277▕             'address' => '12 Nile Street, Cairo',
+    278▕             'invite_token' => $invite->token,
+    279▕             'stage_id' => $otherStage->id,
+    280▕             'class_id' => $pinnedClass->id,
+  ➜ 281▕         ])->assertStatus(201);
+    282▕ 
+    283▕         // The invite's stage wins; the client's stage was ignored.
+    284▕         $this->assertDatabaseHas('users', [
+    285▕             'email' => 'pinned.stage@example.org',
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\MemberStageClassRegistrationTest > pinned class and…   
+  Expected response status code [201] but received 429.
+Failed asserting that 429 is identical to 201.
+
+  at tests/Feature/MemberStageClassRegistrationTest.php:338
+    334▕             'address' => '12 Nile Street, Cairo',
+    335▕             'invite_token' => $invite->token,
+    336▕             'stage_id' => $otherStage->id,
+    337▕             'class_id' => $otherClass->id,
+  ➜ 338▕         ])->assertStatus(201);
+    339▕ 
+    340▕         $this->assertDatabaseHas('users', [
+    341▕             'email' => 'pinned.class@example.org',
+    342▕             'church_id' => $church->id,
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\ProductionFlowTest > complete production flow          
+  Expected response status code [201] but received 429.
+Failed asserting that 429 is identical to 201.
+
+  at tests/Feature/ProductionFlowTest.php:57
+     53▕             'password' => 'Test@1234',
+     54▕             'password_confirmation' => 'Test@1234',
+     55▕         ]), ['Accept' => 'application/json']);
+     56▕ 
+  ➜  57▕         $submitResponse->assertStatus(201);
+     58▕         // The endpoint returns the application as a ChurchApplicationResource
+     59▕         // directly under `data` (not nested under `data.application`).
+     60▕         $applicationId = $submitResponse->json('data.id');
+     61▕         $this->assertNotNull($applicationId);
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\QRInviteServantClassTest > registration derives the…   
+  Expected response status code [201] but received 429.
+Failed asserting that 429 is identical to 201.
+
+  at tests/Feature/QRInviteServantClassTest.php:192
+    188▕             'phone' => '01012345678',
+    189▕             'address' => '12 Nile Street, Cairo',
+    190▕             'invite_token' => $invite->token,
+    191▕             'class_id' => $attackerClass->id,
+  ➜ 192▕         ])->assertCreated();
+    193▕ 
+    194▕         $user = User::where('email', 'bound-servant@test.com')->firstOrFail();
+    195▕         $this->assertSame($t['classe']->id, $user->class_id);
+    196▕         $this->assertSame($t['stage']->id, $user->stage_id);
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\QRInviteServantClassTest > legacy classless servant…   
+  Expected response status code [422] but received 429.
+Failed asserting that 429 is identical to 422.
+
+  at tests/Feature/QRInviteServantClassTest.php:225
+    221▕             'phone' => '01012345678',
+    222▕             'address' => '12 Nile Street, Cairo',
+    223▕             'invite_token' => $invite->token,
+    224▕         ])
+  ➜ 225▕             ->assertStatus(422)
+    226▕             ->assertJsonValidationErrors('invite_token');
+    227▕ 
+    228▕         $this->assertDatabaseMissing('users', ['email' => 'no-class@test.com']);
+    229▕         $this->assertSame(0, $invite->fresh()->use_count);
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\QRInviteServantClassTest > invite bound to a class…    
+  Expected response status code [422] but received 429.
+Failed asserting that 429 is identical to 422.
+
+  at tests/Feature/QRInviteServantClassTest.php:269
+    265▕             'birthday' => '1995-05-15',
+    266▕             'phone' => '01012345678',
+    267▕             'address' => '12 Nile Street, Cairo',
+    268▕             'invite_token' => $invite->token,
+  ➜ 269▕         ])->assertStatus(422);
+    270▕ 
+    271▕         $this->assertDatabaseMissing('users', ['email' => 'foreign-stage@test.com']);
+    272▕     }
+    273▕
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\QRInviteServantClassTest > single use servant invit…   
+  Expected response status code [201] but received 429.
+Failed asserting that 429 is identical to 201.
+
+  at tests/Feature/QRInviteServantClassTest.php:291
+    287▕             'birthday' => '1995-05-15',
+    288▕             'phone' => '01012345678',
+    289▕             'address' => '12 Nile Street, Cairo',
+    290▕             'invite_token' => $invite->token,
+  ➜ 291▕         ])->assertCreated();
+    292▕ 
+    293▕         $this->postJson('/api/v1/auth/register', [
+    294▕             'name' => 'Replay Servant',
+    295▕             'email' => 'replay-servant@test.com',
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantIsolationMatrixTest > church admin cannot cre…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantIsolationMatrixTest.php:107
+    103▕     {
+    104▕         $token = $this->postJson('/api/v1/auth/login', [
+    105▕             'email' => $user->email,
+    106▕             'password' => self::PASSWORD,
+  ➜ 107▕         ])->assertStatus(200)->json('data.token');
+    108▕ 
+    109▕         $this->assertIsString($token);
+    110▕ 
+    111▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantIsolationMatrixTest.php:232
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantIsolationMatrixTest > church admin cannot mov…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantIsolationMatrixTest.php:107
+    103▕     {
+    104▕         $token = $this->postJson('/api/v1/auth/login', [
+    105▕             'email' => $user->email,
+    106▕             'password' => self::PASSWORD,
+  ➜ 107▕         ])->assertStatus(200)->json('data.token');
+    108▕ 
+    109▕         $this->assertIsString($token);
+    110▕ 
+    111▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantIsolationMatrixTest.php:251
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantIsolationMatrixTest > stage admin cannot crea…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantIsolationMatrixTest.php:107
+    103▕     {
+    104▕         $token = $this->postJson('/api/v1/auth/login', [
+    105▕             'email' => $user->email,
+    106▕             'password' => self::PASSWORD,
+  ➜ 107▕         ])->assertStatus(200)->json('data.token');
+    108▕ 
+    109▕         $this->assertIsString($token);
+    110▕ 
+    111▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantIsolationMatrixTest.php:275
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantIsolationMatrixTest > mixed target class ids…    
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantIsolationMatrixTest.php:107
+    103▕     {
+    104▕         $token = $this->postJson('/api/v1/auth/login', [
+    105▕             'email' => $user->email,
+    106▕             'password' => self::PASSWORD,
+  ➜ 107▕         ])->assertStatus(200)->json('data.token');
+    108▕ 
+    109▕         $this->assertIsString($token);
+    110▕ 
+    111▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantIsolationMatrixTest.php:296
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantIsolationMatrixTest > stage admin cannot crea…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantIsolationMatrixTest.php:107
+    103▕     {
+    104▕         $token = $this->postJson('/api/v1/auth/login', [
+    105▕             'email' => $user->email,
+    106▕             'password' => self::PASSWORD,
+  ➜ 107▕         ])->assertStatus(200)->json('data.token');
+    108▕ 
+    109▕         $this->assertIsString($token);
+    110▕ 
+    111▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantIsolationMatrixTest.php:324
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantIsolationMatrixTest > stage admin cannot crea…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantIsolationMatrixTest.php:107
+    103▕     {
+    104▕         $token = $this->postJson('/api/v1/auth/login', [
+    105▕             'email' => $user->email,
+    106▕             'password' => self::PASSWORD,
+  ➜ 107▕         ])->assertStatus(200)->json('data.token');
+    108▕ 
+    109▕         $this->assertIsString($token);
+    110▕ 
+    111▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantIsolationMatrixTest.php:338
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantIsolationMatrixTest > stage admin can still c…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantIsolationMatrixTest.php:107
+    103▕     {
+    104▕         $token = $this->postJson('/api/v1/auth/login', [
+    105▕             'email' => $user->email,
+    106▕             'password' => self::PASSWORD,
+  ➜ 107▕         ])->assertStatus(200)->json('data.token');
+    108▕ 
+    109▕         $this->assertIsString($token);
+    110▕ 
+    111▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantIsolationMatrixTest.php:349
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantIsolationMatrixTest > church admin cannot rea…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantIsolationMatrixTest.php:107
+    103▕     {
+    104▕         $token = $this->postJson('/api/v1/auth/login', [
+    105▕             'email' => $user->email,
+    106▕             'password' => self::PASSWORD,
+  ➜ 107▕         ])->assertStatus(200)->json('data.token');
+    108▕ 
+    109▕         $this->assertIsString($token);
+    110▕ 
+    111▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantIsolationMatrixTest.php:371
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantIsolationMatrixTest > church admin cannot rea…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantIsolationMatrixTest.php:107
+    103▕     {
+    104▕         $token = $this->postJson('/api/v1/auth/login', [
+    105▕             'email' => $user->email,
+    106▕             'password' => self::PASSWORD,
+  ➜ 107▕         ])->assertStatus(200)->json('data.token');
+    108▕ 
+    109▕         $this->assertIsString($token);
+    110▕ 
+    111▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantIsolationMatrixTest.php:395
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantIsolationMatrixTest > stage admin cannot reta…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantIsolationMatrixTest.php:107
+    103▕     {
+    104▕         $token = $this->postJson('/api/v1/auth/login', [
+    105▕             'email' => $user->email,
+    106▕             'password' => self::PASSWORD,
+  ➜ 107▕         ])->assertStatus(200)->json('data.token');
+    108▕ 
+    109▕         $this->assertIsString($token);
+    110▕ 
+    111▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantIsolationMatrixTest.php:420
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantIsolationMatrixTest > stage admin cannot touc…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantIsolationMatrixTest.php:107
+    103▕     {
+    104▕         $token = $this->postJson('/api/v1/auth/login', [
+    105▕             'email' => $user->email,
+    106▕             'password' => self::PASSWORD,
+  ➜ 107▕         ])->assertStatus(200)->json('data.token');
+    108▕ 
+    109▕         $this->assertIsString($token);
+    110▕ 
+    111▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantIsolationMatrixTest.php:439
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantIsolationMatrixTest > client supplied church…    
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantIsolationMatrixTest.php:107
+    103▕     {
+    104▕         $token = $this->postJson('/api/v1/auth/login', [
+    105▕             'email' => $user->email,
+    106▕             'password' => self::PASSWORD,
+  ➜ 107▕         ])->assertStatus(200)->json('data.token');
+    108▕ 
+    109▕         $this->assertIsString($token);
+    110▕ 
+    111▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantIsolationMatrixTest.php:458
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantIsolationMatrixTest > tampered stored scope g…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantIsolationMatrixTest.php:107
+    103▕     {
+    104▕         $token = $this->postJson('/api/v1/auth/login', [
+    105▕             'email' => $user->email,
+    106▕             'password' => self::PASSWORD,
+  ➜ 107▕         ])->assertStatus(200)->json('data.token');
+    108▕ 
+    109▕         $this->assertIsString($token);
+    110▕ 
+    111▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantIsolationMatrixTest.php:477
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantOwnershipBoundaryTest > a church admin can cr…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantOwnershipBoundaryTest.php:99
+     95▕     {
+     96▕         $token = $this->postJson('/api/v1/auth/login', [
+     97▕             'email' => $user->email,
+     98▕             'password' => self::PASSWORD,
+  ➜  99▕         ])->assertStatus(200)->json('data.token');
+    100▕ 
+    101▕         $this->assertIsString($token);
+    102▕ 
+    103▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantOwnershipBoundaryTest.php:155
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantOwnershipBoundaryTest > b church admin cannot…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantOwnershipBoundaryTest.php:99
+     95▕     {
+     96▕         $token = $this->postJson('/api/v1/auth/login', [
+     97▕             'email' => $user->email,
+     98▕             'password' => self::PASSWORD,
+  ➜  99▕         ])->assertStatus(200)->json('data.token');
+    100▕ 
+    101▕         $this->assertIsString($token);
+    102▕ 
+    103▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantOwnershipBoundaryTest.php:179
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantOwnershipBoundaryTest > c church admin can cr…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantOwnershipBoundaryTest.php:99
+     95▕     {
+     96▕         $token = $this->postJson('/api/v1/auth/login', [
+     97▕             'email' => $user->email,
+     98▕             'password' => self::PASSWORD,
+  ➜  99▕         ])->assertStatus(200)->json('data.token');
+    100▕ 
+    101▕         $this->assertIsString($token);
+    102▕ 
+    103▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantOwnershipBoundaryTest.php:211
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantOwnershipBoundaryTest > d church admin cannot…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantOwnershipBoundaryTest.php:99
+     95▕     {
+     96▕         $token = $this->postJson('/api/v1/auth/login', [
+     97▕             'email' => $user->email,
+     98▕             'password' => self::PASSWORD,
+  ➜  99▕         ])->assertStatus(200)->json('data.token');
+    100▕ 
+    101▕         $this->assertIsString($token);
+    102▕ 
+    103▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantOwnershipBoundaryTest.php:235
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantOwnershipBoundaryTest > e stage admin can cre…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantOwnershipBoundaryTest.php:99
+     95▕     {
+     96▕         $token = $this->postJson('/api/v1/auth/login', [
+     97▕             'email' => $user->email,
+     98▕             'password' => self::PASSWORD,
+  ➜  99▕         ])->assertStatus(200)->json('data.token');
+    100▕ 
+    101▕         $this->assertIsString($token);
+    102▕ 
+    103▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantOwnershipBoundaryTest.php:265
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantOwnershipBoundaryTest > f stage admin cannot…    
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantOwnershipBoundaryTest.php:99
+     95▕     {
+     96▕         $token = $this->postJson('/api/v1/auth/login', [
+     97▕             'email' => $user->email,
+     98▕             'password' => self::PASSWORD,
+  ➜  99▕         ])->assertStatus(200)->json('data.token');
+    100▕ 
+    101▕         $this->assertIsString($token);
+    102▕ 
+    103▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantOwnershipBoundaryTest.php:285
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantOwnershipBoundaryTest > f stage admin can sti…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantOwnershipBoundaryTest.php:99
+     95▕     {
+     96▕         $token = $this->postJson('/api/v1/auth/login', [
+     97▕             'email' => $user->email,
+     98▕             'password' => self::PASSWORD,
+  ➜  99▕         ])->assertStatus(200)->json('data.token');
+    100▕ 
+    101▕         $this->assertIsString($token);
+    102▕ 
+    103▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantOwnershipBoundaryTest.php:300
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantOwnershipBoundaryTest > f stage admin cannot…    
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantOwnershipBoundaryTest.php:99
+     95▕     {
+     96▕         $token = $this->postJson('/api/v1/auth/login', [
+     97▕             'email' => $user->email,
+     98▕             'password' => self::PASSWORD,
+  ➜  99▕         ])->assertStatus(200)->json('data.token');
+    100▕ 
+    101▕         $this->assertIsString($token);
+    102▕ 
+    103▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantOwnershipBoundaryTest.php:318
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantOwnershipBoundaryTest > g client supplied chu…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantOwnershipBoundaryTest.php:99
+     95▕     {
+     96▕         $token = $this->postJson('/api/v1/auth/login', [
+     97▕             'email' => $user->email,
+     98▕             'password' => self::PASSWORD,
+  ➜  99▕         ])->assertStatus(200)->json('data.token');
+    100▕ 
+    101▕         $this->assertIsString($token);
+    102▕ 
+    103▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantOwnershipBoundaryTest.php:340
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantOwnershipBoundaryTest > g class and church id…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantOwnershipBoundaryTest.php:99
+     95▕     {
+     96▕         $token = $this->postJson('/api/v1/auth/login', [
+     97▕             'email' => $user->email,
+     98▕             'password' => self::PASSWORD,
+  ➜  99▕         ])->assertStatus(200)->json('data.token');
+    100▕ 
+    101▕         $this->assertIsString($token);
+    102▕ 
+    103▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantOwnershipBoundaryTest.php:362
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantOwnershipBoundaryTest > h tampered stored sco…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantOwnershipBoundaryTest.php:99
+     95▕     {
+     96▕         $token = $this->postJson('/api/v1/auth/login', [
+     97▕             'email' => $user->email,
+     98▕             'password' => self::PASSWORD,
+  ➜  99▕         ])->assertStatus(200)->json('data.token');
+    100▕ 
+    101▕         $this->assertIsString($token);
+    102▕ 
+    103▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantOwnershipBoundaryTest.php:407
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantOwnershipBoundaryTest > h tampered member sco…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantOwnershipBoundaryTest.php:99
+     95▕     {
+     96▕         $token = $this->postJson('/api/v1/auth/login', [
+     97▕             'email' => $user->email,
+     98▕             'password' => self::PASSWORD,
+  ➜  99▕         ])->assertStatus(200)->json('data.token');
+    100▕ 
+    101▕         $this->assertIsString($token);
+    102▕ 
+    103▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantOwnershipBoundaryTest.php:437
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantOwnershipBoundaryTest > i nonexistent stage i…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantOwnershipBoundaryTest.php:99
+     95▕     {
+     96▕         $token = $this->postJson('/api/v1/auth/login', [
+     97▕             'email' => $user->email,
+     98▕             'password' => self::PASSWORD,
+  ➜  99▕         ])->assertStatus(200)->json('data.token');
+    100▕ 
+    101▕         $this->assertIsString($token);
+    102▕ 
+    103▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantOwnershipBoundaryTest.php:455
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantOwnershipBoundaryTest > j nonexistent class i…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantOwnershipBoundaryTest.php:99
+     95▕     {
+     96▕         $token = $this->postJson('/api/v1/auth/login', [
+     97▕             'email' => $user->email,
+     98▕             'password' => self::PASSWORD,
+  ➜  99▕         ])->assertStatus(200)->json('data.token');
+    100▕ 
+    101▕         $this->assertIsString($token);
+    102▕ 
+    103▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantOwnershipBoundaryTest.php:469
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantOwnershipBoundaryTest > stage admin cannot cr…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantOwnershipBoundaryTest.php:99
+     95▕     {
+     96▕         $token = $this->postJson('/api/v1/auth/login', [
+     97▕             'email' => $user->email,
+     98▕             'password' => self::PASSWORD,
+  ➜  99▕         ])->assertStatus(200)->json('data.token');
+    100▕ 
+    101▕         $this->assertIsString($token);
+    102▕ 
+    103▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantOwnershipBoundaryTest.php:490
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantOwnershipBoundaryTest > stage admin cannot cr…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantOwnershipBoundaryTest.php:99
+     95▕     {
+     96▕         $token = $this->postJson('/api/v1/auth/login', [
+     97▕             'email' => $user->email,
+     98▕             'password' => self::PASSWORD,
+  ➜  99▕         ])->assertStatus(200)->json('data.token');
+    100▕ 
+    101▕         $this->assertIsString($token);
+    102▕ 
+    103▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantOwnershipBoundaryTest.php:511
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantOwnershipBoundaryTest > stage admin cannot re…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantOwnershipBoundaryTest.php:99
+     95▕     {
+     96▕         $token = $this->postJson('/api/v1/auth/login', [
+     97▕             'email' => $user->email,
+     98▕             'password' => self::PASSWORD,
+  ➜  99▕         ])->assertStatus(200)->json('data.token');
+    100▕ 
+    101▕         $this->assertIsString($token);
+    102▕ 
+    103▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantOwnershipBoundaryTest.php:534
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantOwnershipBoundaryTest > stage admin can creat…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantOwnershipBoundaryTest.php:99
+     95▕     {
+     96▕         $token = $this->postJson('/api/v1/auth/login', [
+     97▕             'email' => $user->email,
+     98▕             'password' => self::PASSWORD,
+  ➜  99▕         ])->assertStatus(200)->json('data.token');
+    100▕ 
+    101▕         $this->assertIsString($token);
+    102▕ 
+    103▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantOwnershipBoundaryTest.php:561
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\TenantOwnershipBoundaryTest > stage admin cannot cr…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/TenantOwnershipBoundaryTest.php:99
+     95▕     {
+     96▕         $token = $this->postJson('/api/v1/auth/login', [
+     97▕             'email' => $user->email,
+     98▕             'password' => self::PASSWORD,
+  ➜  99▕         ])->assertStatus(200)->json('data.token');
+    100▕ 
+    101▕         $this->assertIsString($token);
+    102▕ 
+    103▕         return ['Authorization' => 'Bearer '.$token];
+
+  1   tests/Feature/TenantOwnershipBoundaryTest.php:584
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\ChurchScopeLoginTest > church scope does not block…    
+  Login should succeed: {"success":false,"message":"Too many requests. Please try again later.","retry_after":33,"code":"RATE_LIMITED"}
+Failed asserting that 429 matches expected 200.
+
+  at tests/Feature/ChurchScopeLoginTest.php:44
+     40▕             'email' => 'servant-login@test.com',
+     41▕             'password' => 'Test@1234',
+     42▕         ]);
+     43▕ 
+  ➜  44▕         $this->assertEquals(200, $response->status(), 'Login should succeed: '.json_encode($response->json()));
+     45▕         $this->assertEquals('servant', $response->json('data.user.role'));
+     46▕     }
+     47▕ 
+     48▕     /**
+
+  1   tests/Feature/ChurchScopeLoginTest.php:44
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\ChurchScopeLoginTest > church scope does not block…    
+  Login should succeed: {"success":false,"message":"Too many requests. Please try again later.","retry_after":32,"code":"RATE_LIMITED"}
+Failed asserting that 429 matches expected 200.
+
+  at tests/Feature/ChurchScopeLoginTest.php:91
+     87▕             'email' => 'test-scope@test.com',
+     88▕             'password' => 'Test@1234',
+     89▕         ]);
+     90▕ 
+  ➜  91▕         $this->assertEquals(200, $response->status(), 'Login should succeed: '.json_encode($response->json()));
+     92▕         $this->assertEquals('servant', $response->json('data.user.role'));
+     93▕     }
+     94▕ }
+     95▕
+
+  1   tests/Feature/ChurchScopeLoginTest.php:91
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\ChurchApplicationAccessTest > rejected application…    
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/ChurchApplicationAccessTest.php:218
+    214▕         ]);
+    215▕         Sanctum::actingAs($this->owner);
+    216▕ 
+    217▕         $this->postJson('/api/v1/church-applications', $this->updatePayload())
+  ➜ 218▕             ->assertOk();
+    219▕ 
+    220▕         $this->assertDatabaseHas('church_applications', [
+    221▕             'id' => $this->application->id,
+    222▕             'status' => 'pending',
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\ChurchDeletionTest > platform admin can soft delete…   
+  Failed asserting that a row in the table [audit_logs] matches the attributes {
+    "action": "church_soft_deleted",
+    "resource_id": 321
+}.
+
+The table is empty.
+
+  at tests/Feature/ChurchDeletionTest.php:284
+    280▕         $this->assertSame(0, User::where('church_id', $church->id)->where('is_active', true)->count());
+    281▕         $this->assertSame(0, DB::table('personal_access_tokens')->where('tokenable_id', $member->id)->count());
+    282▕ 
+    283▕         // Audit row
+  ➜ 284▕         $this->assertDatabaseHas('audit_logs', [
+    285▕             'action' => 'church_soft_deleted',
+    286▕             'resource_id' => $church->id,
+    287▕         ]);
+    288▕     }
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\InviteRegistrationFlowTest > complete invite regist…   
+  Expected response status code [201] but received 429.
+Failed asserting that 429 is identical to 201.
+
+  at tests/Feature/InviteRegistrationFlowTest.php:69
+     65▕             'address' => '12 Nile Street, Cairo',
+     66▕             'invite_token' => $invite->token,
+     67▕         ]);
+     68▕ 
+  ➜  69▕         $registerResponse->assertStatus(201)
+     70▕             ->assertJsonStructure([
+     71▕                 'data' => ['user' => ['id', 'name', 'email', 'role']],
+     72▕                 'message',
+     73▕             ])
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\InviteRegistrationFlowTest > wrong password after v…   
+  Expected response status code [201] but received 429.
+Failed asserting that 429 is identical to 201.
+
+  at tests/Feature/InviteRegistrationFlowTest.php:281
+    277▕             'birthday' => '1995-05-15',
+    278▕             'phone' => '01012345678',
+    279▕             'address' => '12 Nile Street, Cairo',
+    280▕             'invite_token' => $invite->token,
+  ➜ 281▕         ])->assertStatus(201);
+    282▕ 
+    283▕         $user = User::where('email', 'wrongpass@test.com')->first();
+    284▕         $this->assertNotNull($user->email_verified_at);
+    285▕
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\InviteRegistrationFlowTest > invite register servan…   
+  Expected response status code [201] but received 429.
+Failed asserting that 429 is identical to 201.
+
+  at tests/Feature/InviteRegistrationFlowTest.php:332
+    328▕             'birthday' => '1995-05-15',
+    329▕             'phone' => '01012345678',
+    330▕             'address' => '12 Nile Street, Cairo',
+    331▕             'invite_token' => $invite->token,
+  ➜ 332▕         ])->assertStatus(201);
+    333▕ 
+    334▕         $user = User::where('email', 'servant@test.com')->first();
+    335▕         $this->assertEquals(UserRole::Servant->value, $user->role->value);
+    336▕         $this->assertNotNull($user->email_verified_at);
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\InviteRegistrationFlowTest > resend verification is…   
+  Expected response status code [201] but received 429.
+Failed asserting that 429 is identical to 201.
+
+  at tests/Feature/InviteRegistrationFlowTest.php:385
+    381▕             'birthday' => '1995-05-15',
+    382▕             'phone' => '01012345678',
+    383▕             'address' => '12 Nile Street, Cairo',
+    384▕             'invite_token' => $invite->token,
+  ➜ 385▕         ])->assertStatus(201);
+    386▕ 
+    387▕         $user = User::where('email', 'resend@test.com')->first();
+    388▕         $verifiedAt = $user->email_verified_at;
+    389▕
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\InviteRegistrationFlowTest > registration requires…    
+  Expected response status code [422] but received 429.
+Failed asserting that 429 is identical to 422.
+
+  at tests/Feature/InviteRegistrationFlowTest.php:449
+    445▕             $payload = $base;
+    446▕             unset($payload[$field]);
+    447▕ 
+    448▕             $this->postJson('/api/v1/auth/register', $payload)
+  ➜ 449▕                 ->assertStatus(422)
+    450▕                 ->assertJsonValidationErrors($field);
+    451▕         }
+    452▕ 
+    453▕         $this->assertDatabaseMissing('users', ['email' => $base['email']]);
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\InviteRegistrationFlowTest > invite registration pe…   
+  Expected response status code [201] but received 429.
+Failed asserting that 429 is identical to 201.
+
+  at tests/Feature/InviteRegistrationFlowTest.php:494
+    490▕             'phone' => '01012345678',
+    491▕             'address' => '12 Nile Street, Cairo',
+    492▕             'invite_token' => $invite->token,
+    493▕             'avatar' => $avatar,
+  ➜ 494▕         ], ['Accept' => 'application/json'])->assertStatus(201);
+    495▕ 
+    496▕         $user = User::where('email', 'photo.member@login.test')->firstOrFail();
+    497▕ 
+    498▕         $this->assertNotNull($user->avatar);
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\InviteRegistrationFlowTest > avatar upload failure…    
+  Expected response status code [422] but received 429.
+Failed asserting that 429 is identical to 422.
+
+  at tests/Feature/InviteRegistrationFlowTest.php:545
+    541▕             'invite_token' => $invite->token,
+    542▕             'avatar' => $this->pngUpload(),
+    543▕         ], ['Accept' => 'application/json']);
+    544▕ 
+  ➜ 545▕         $response->assertStatus(422)
+    546▕             ->assertJsonValidationErrors(['avatar']);
+    547▕ 
+    548▕         $this->assertSame(__('auth.avatar_upload_failed'), $response->json('errors.avatar.0'));
+    549▕         $this->assertDatabaseMissing('users', ['email' => 'broken.upload@login.test']);
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\InviteRegistrationFlowTest > failed registration re…   
+  Expected response status code [422] but received 429.
+Failed asserting that 429 is identical to 422.
+
+  at tests/Feature/InviteRegistrationFlowTest.php:586
+    582▕             'address' => '12 Nile Street, Cairo',
+    583▕             'invite_token' => $invite->token,
+    584▕             'avatar' => $this->pngUpload(),
+    585▕         ], ['Accept' => 'application/json'])
+  ➜ 586▕             ->assertStatus(422)
+    587▕             ->assertJsonValidationErrors(['email']);
+    588▕ 
+    589▕         $this->assertSame([], Storage::disk('public')->allFiles('profiles'));
+    590▕         // The registration was rejected: only the pre-existing account remains.
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\ServantLoginLifecycleTest > stage admin creates cla…   
+  Expected response status code [201] but received 429.
+Failed asserting that 429 is identical to 201.
+
+  at tests/Feature/ServantLoginLifecycleTest.php:134
+    130▕             'phone' => '01012345678',
+    131▕             'address' => '12 Nile Street, Cairo',
+    132▕             'invite_token' => $inviteToken,
+    133▕         ]);
+  ➜ 134▕         $registerResponse->assertStatus(201)
+    135▕             ->assertJsonPath('data.user.role', 'servant');
+    136▕ 
+    137▕         $servant = User::where('email', 'accepted-servant@test.com')->firstOrFail();
+    138▕
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\ServantLoginLifecycleTest > invitation acceptance e…   
+  Expected response status code [201] but received 429.
+Failed asserting that 429 is identical to 201.
+
+  at tests/Feature/ServantLoginLifecycleTest.php:180
+    176▕             'birthday' => '1995-05-15',
+    177▕             'phone' => '01012345678',
+    178▕             'address' => '12 Nile Street, Cairo',
+    179▕             'invite_token' => $inviteToken,
+  ➜ 180▕         ])->assertStatus(201);
+    181▕ 
+    182▕         $servant = User::where('email', 'verified-by-invite@test.com')->firstOrFail();
+    183▕ 
+    184▕         $this->assertNotNull($servant->email_verified_at, 'Invitation acceptance is the email-ownership proof.');
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\ServantLoginLifecycleTest > verify email with valid…   
+  Expected response status code [200] but received 429.
+Failed asserting that 429 is identical to 200.
+
+  at tests/Feature/ServantLoginLifecycleTest.php:331
+    327▕ 
+    328▕         $this->postJson('/api/v1/auth/verify-email', [
+    329▕             'email' => 'verify-ok@test.com',
+    330▕             'token' => $rawToken,
+  ➜ 331▕         ])->assertStatus(200);
+    332▕ 
+    333▕         $user->refresh();
+    334▕         $this->assertNotNull($user->email_verified_at);
+    335▕         $this->assertNull($user->email_verification_token);
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\ServantLoginLifecycleTest > verify email with expir…   
+  Expected response status code [400] but received 429.
+Failed asserting that 429 is identical to 400.
+
+  at tests/Feature/ServantLoginLifecycleTest.php:353
+    349▕ 
+    350▕         $this->postJson('/api/v1/auth/verify-email', [
+    351▕             'email' => 'verify-expired-2@test.com',
+    352▕             'token' => $rawToken,
+  ➜ 353▕         ])->assertStatus(400);
+    354▕ 
+    355▕         $this->assertNull($user->fresh()->email_verified_at);
+    356▕     }
+    357▕
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\ServantLoginLifecycleTest > verify email on an alre…   
+  Expected response status code [400] but received 429.
+Failed asserting that 429 is identical to 400.
+
+  at tests/Feature/ServantLoginLifecycleTest.php:375
+    371▕         // EmailVerificationTokenSecurityTest for the pinned contract.
+    372▕         $this->postJson('/api/v1/auth/verify-email', [
+    373▕             'email' => 'verify-twice@test.com',
+    374▕             'token' => str_repeat('a', 64),
+  ➜ 375▕         ])->assertStatus(400)
+    376▕             ->assertJsonPath('success', false)
+    377▕             ->assertJsonPath('code', 'VERIFICATION_FAILED');
+    378▕ 
+    379▕         $this->assertNotNull($user->fresh()->email_verified_at);
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\ServantLoginLifecycleTest > verify email rejects an…   
+  Expected response status code [400] but received 429.
+Failed asserting that 429 is identical to 400.
+
+  at tests/Feature/ServantLoginLifecycleTest.php:395
+    391▕ 
+    392▕         $this->postJson('/api/v1/auth/verify-email', [
+    393▕             'email' => 'verify-bad@test.com',
+    394▕             'token' => str_repeat('b', 64),
+  ➜ 395▕         ])->assertStatus(400);
+    396▕ 
+    397▕         $this->assertNull($user->fresh()->email_verified_at);
+    398▕     }
+    399▕
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\ServantLoginLifecycleTest > expired qr invitation c…   
+  Expected response status code [422] but received 429.
+Failed asserting that 429 is identical to 422.
+
+  at tests/Feature/ServantLoginLifecycleTest.php:430
+    426▕             'birthday' => '1995-05-15',
+    427▕             'phone' => '01012345678',
+    428▕             'address' => '12 Nile Street, Cairo',
+    429▕             'invite_token' => $invite->token,
+  ➜ 430▕         ])->assertStatus(422);
+    431▕ 
+    432▕         $this->assertDatabaseMissing('users', ['email' => 'too-late@test.com']);
+    433▕     }
+    434▕
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\ServantLoginLifecycleTest > qr invitation cannot be…   
+  Expected response status code [201] but received 429.
+Failed asserting that 429 is identical to 201.
+
+  at tests/Feature/ServantLoginLifecycleTest.php:461
+    457▕             'birthday' => '1995-05-15',
+    458▕             'phone' => '01012345678',
+    459▕             'address' => '12 Nile Street, Cairo',
+    460▕             'invite_token' => $invite->token,
+  ➜ 461▕         ])->assertStatus(201);
+    462▕ 
+    463▕         // Second use of the same token must fail and create nothing.
+    464▕         $this->postJson('/api/v1/auth/register', [
+    465▕             'name' => 'Second Accept',
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\ServantLoginLifecycleTest > registration ignores a…    
+  Expected response status code [201] but received 429.
+Failed asserting that 429 is identical to 201.
+
+  at tests/Feature/ServantLoginLifecycleTest.php:515
+    511▕             'phone' => '01012345678',
+    512▕             'address' => '12 Nile Street, Cairo',
+    513▕             'invite_token' => $invite->token,
+    514▕             'class_id' => $classB->id,
+  ➜ 515▕         ])->assertStatus(201);
+    516▕ 
+    517▕         $user = User::where('email', 'cross-church@test.com')->firstOrFail();
+    518▕         $this->assertSame($churchA->id, $user->church_id, 'church_id must come from the invite.');
+    519▕         $this->assertSame($classeA->id, $user->class_id, 'class_id must come from the invite, not the client.');
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\ServantLoginLifecycleTest > registration ignores a…    
+  Expected response status code [201] but received 429.
+Failed asserting that 429 is identical to 201.
+
+  at tests/Feature/ServantLoginLifecycleTest.php:552
+    548▕             'phone' => '01012345678',
+    549▕             'address' => '12 Nile Street, Cairo',
+    550▕             'invite_token' => $invite->token,
+    551▕             'church_id' => $churchB->id,
+  ➜ 552▕         ])->assertStatus(201);
+    553▕ 
+    554▕         $user = User::where('email', 'smuggler@test.com')->firstOrFail();
+    555▕         $this->assertSame($churchA->id, $user->church_id, 'church_id must come from the invite, not the client.');
+    556▕     }
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\PasswordResetRequestTest > admin ap…  ErrorException   
+  Attempt to read property "id" on null
+
+  at tests/Feature/PasswordResetRequestTest.php:240
+    236▕         $this->postJson('/api/v1/password-reset-requests', ['email' => 'member-approve@example.com']);
+    237▕         $request = PasswordResetRequest::first();
+    238▕ 
+    239▕         $response = $this->actingAsUser($admin)
+  ➜ 240▕             ->postJson("/api/v1/password-reset-requests/{$request->id}/approve");
+    241▕ 
+    242▕         $response->assertStatus(200);
+    243▕ 
+    244▕         $fresh = $request->fresh();
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\PasswordResetRequestTest > admin re…  ErrorException   
+  Attempt to read property "id" on null
+
+  at tests/Feature/PasswordResetRequestTest.php:273
+    269▕         $this->postJson('/api/v1/password-reset-requests', ['email' => 'member-reject@example.com']);
+    270▕         $request = PasswordResetRequest::first();
+    271▕ 
+    272▕         $response = $this->actingAsUser($admin)
+  ➜ 273▕             ->postJson("/api/v1/password-reset-requests/{$request->id}/reject", [
+    274▕                 'reason' => 'Please contact the church office directly.',
+    275▕             ]);
+    276▕ 
+    277▕         $response->assertStatus(200);
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\PasswordResetRequestTest > member c…  ErrorException   
+  Attempt to read property "id" on null
+
+  at tests/Feature/PasswordResetRequestTest.php:298
+    294▕         $this->postJson('/api/v1/password-reset-requests', ['email' => 'member-self@example.com']);
+    295▕         $request = PasswordResetRequest::first();
+    296▕ 
+    297▕         $this->actingAsUser($member)
+  ➜ 298▕             ->postJson("/api/v1/password-reset-requests/{$request->id}/approve")
+    299▕             ->assertStatus(403);
+    300▕ 
+    301▕         $this->actingAsUser($member)
+    302▕             ->postJson("/api/v1/password-reset-requests/{$request->id}/reject", ['reason' => 'no'])
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\PasswordResetRequestTest > servant…   ErrorException   
+  Attempt to read property "id" on null
+
+  at tests/Feature/PasswordResetRequestTest.php:335
+    331▕         $this->postJson('/api/v1/password-reset-requests', ['email' => 'member-servant@example.com']);
+    332▕         $request = PasswordResetRequest::first();
+    333▕ 
+    334▕         $this->actingAsUser(User::where('email', 'servant-approve@example.com')->first())
+  ➜ 335▕             ->postJson("/api/v1/password-reset-requests/{$request->id}/approve")
+    336▕             ->assertStatus(403);
+    337▕ 
+    338▕         $this->assertEquals(PasswordResetRequestStatus::Pending, $request->fresh()->status);
+    339▕     }
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\PasswordResetRequestTest > church a…  ErrorException   
+  Attempt to read property "id" on null
+
+  at tests/Feature/PasswordResetRequestTest.php:363
+    359▕ 
+    360▕         $adminBToken = $adminB->createToken('test')->plainTextToken;
+    361▕ 
+    362▕         $this->withHeader('Authorization', 'Bearer '.$adminBToken)
+  ➜ 363▕             ->postJson("/api/v1/password-reset-requests/{$request->id}/approve")
+    364▕             ->assertStatus(404);
+    365▕ 
+    366▕         // Cross-church lookups are not revealed: findById() is church-scoped → 404.
+    367▕         $this->withHeader('Authorization', 'Bearer '.$adminBToken)
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\PasswordResetRequestTest > admin re…  ErrorException   
+  Attempt to read property "id" on null
+
+  at tests/Feature/PasswordResetRequestTest.php:451
+    447▕         $request = PasswordResetRequest::first();
+    448▕ 
+    449▕         // Reset before approval must be refused.
+    450▕         $this->actingAsUser($admin)
+  ➜ 451▕             ->postJson("/api/v1/password-reset-requests/{$request->id}/reset-password", [
+    452▕                 'password' => 'NewPass456!',
+    453▕                 'password_confirmation' => 'NewPass456!',
+    454▕             ])
+    455▕             ->assertStatus(403);
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\PasswordResetRequestTest > complete…  ErrorException   
+  Attempt to read property "id" on null
+
+  at tests/Feature/PasswordResetRequestTest.php:490
+    486▕ 
+    487▕         $this->postJson('/api/v1/password-reset-requests', ['email' => 'member-once@example.com']);
+    488▕         $request = PasswordResetRequest::first();
+    489▕ 
+  ➜ 490▕         $this->actingAsUser($admin)->postJson("/api/v1/password-reset-requests/{$request->id}/approve")->assertStatus(200);
+    491▕         $this->actingAsUser($admin)
+    492▕             ->postJson("/api/v1/password-reset-requests/{$request->id}/reset-password", [
+    493▕                 'password' => 'FirstPass456!',
+    494▕                 'password_confirmation' => 'FirstPass456!',
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\PasswordResetRequestTest > approve…   ErrorException   
+  Attempt to read property "id" on null
+
+  at tests/Feature/PasswordResetRequestTest.php:526
+    522▕ 
+    523▕         $this->postJson('/api/v1/password-reset-requests', ['email' => 'member-lock@example.com']);
+    524▕         $request = PasswordResetRequest::first();
+    525▕ 
+  ➜ 526▕         $this->actingAsUser($admin)->postJson("/api/v1/password-reset-requests/{$request->id}/approve")->assertStatus(200);
+    527▕ 
+    528▕         // Second approve is rejected by the policy (request no longer pending).
+    529▕         $this->actingAsUser($admin)->postJson("/api/v1/password-reset-requests/{$request->id}/approve")->assertStatus(403);
+    530▕
+
+
+  Tests:    122 failed, 1009 passed (4162 assertions)
+  Duration: 332.87s
+

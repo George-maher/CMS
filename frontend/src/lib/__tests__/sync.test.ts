@@ -23,8 +23,16 @@ vi.mock('axios', () => ({
 
 const { addToSyncQueue, getPendingSyncItems, getSyncQueueLength } = await import('@/lib/db')
 const { trySyncAll, backoffDelayFor } = await import('@/lib/sync')
+const { setAuthSession, clearAuthSession } = await import('@/lib/authStore')
 
 const TOKEN = 'tenant-a-token'
+
+function signIn(token = TOKEN) {
+  setAuthSession(
+    { id: 1, name: 'User 1', email: 'u1@test.com', role: 'admin', church_id: 1 } as never,
+    { token, refreshToken: 'refresh-1', sessionId: 1 },
+  )
+}
 
 async function seed(retries = 0): Promise<number> {
   return addToSyncQueue({
@@ -32,7 +40,6 @@ async function seed(retries = 0): Promise<number> {
     endpoint: '/attendances/record',
     method: 'POST',
     body: { member_id: 7 },
-    token: TOKEN,
     status: retries > 0 ? 'failed' : 'pending',
     retries,
   })
@@ -41,6 +48,7 @@ async function seed(retries = 0): Promise<number> {
 describe('trySyncAll', () => {
   beforeEach(() => {
     request.mockReset()
+    signIn()
   })
 
   /*
@@ -76,9 +84,13 @@ describe('trySyncAll', () => {
     expect(await getSyncQueueLength()).toBe(0)
   })
 
-  it('replays with the token captured when the write was queued', async () => {
+  it('replays with the live in-memory access token, never a persisted token', async () => {
     request.mockResolvedValue({ status: 200 })
     await seed()
+
+    const [queued] = await getPendingSyncItems()
+    expect(queued).toBeDefined()
+    expect('token' in (queued as object)).toBe(false)
 
     await trySyncAll()
 
@@ -86,6 +98,18 @@ describe('trySyncAll', () => {
     const [config] = request.mock.calls[0] as [{ method: string; headers: Record<string, string> }]
     expect(config.method).toBe('POST')
     expect(config.headers.Authorization).toBe(`Bearer ${TOKEN}`)
+  })
+
+  it('leaves queued items untouched when there is no live in-memory session', async () => {
+    request.mockResolvedValue({ status: 200 })
+    await seed()
+    clearAuthSession()
+
+    const result = await trySyncAll()
+
+    expect(result).toEqual({ synced: 0, failed: 0 })
+    expect(request).not.toHaveBeenCalled()
+    expect(await getPendingSyncItems()).toHaveLength(1)
   })
 
   it('keeps a failed item queued so a later run retries it', async () => {

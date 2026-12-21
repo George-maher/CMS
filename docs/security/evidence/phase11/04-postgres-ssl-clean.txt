@@ -1,0 +1,37 @@
+﻿=== PostgreSQL server SSL settings (dev church_postgres) ===
+on|ssl/server.crt|ssl/server.key|TLSv1.2
+total 8
+-rw-r--r--    1 postgres postgres      1164 Dec 19 07:57 server.crt
+-rw-------    1 postgres postgres      1704 Dec 19 07:57 server.key
+=== psql as church_app: sslmode=require ===
+church_app|t|TLSv1.3|TLS_AES_256_GCM_SHA384
+=== psql as church_app: sslmode=verify-full with root cert (host=postgres, SAN matches) ===
+church_app|t|TLSv1.3|TLS_AES_256_GCM_SHA384
+=== psql as church_app: sslmode=verify-full with root cert + hostname mismatch (wronghost) [expect fail] ===
+docker : psql: error: connection to server at "127.0.0.1", port 5432 failed: server certificate for "postgres" (and 2 
+other names) does not match host name "wronghost"
+At line:19 char:9
++ $ev += (docker exec -e PGPASSWORD church_postgres psql 'host=wronghos ...
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (psql: error: co...ame "wronghost":String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+=== psql as church_app: sslmode=verify-full WITHOUT root cert [expect fail] ===
+docker : psql: error: connection to server at "postgres" (172.18.0.2), port 5432 failed: root certificate file 
+"/root/.postgresql/root.crt" does not exist
+At line:21 char:9
++ $ev += (docker exec -e PGPASSWORD church_postgres psql 'host=postgres ...
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (psql: error: co... does not exist:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+Either provide the file or change sslmode to disable server certificate verification.
+=== psql as church_app: database church_management_test denied ===
+docker : psql: error: connection to server at "postgres" (172.18.0.2), port 5432 failed: FATAL:  permission denied for 
+database "church_management_test"
+At line:23 char:9
++ $ev += (docker exec -e PGPASSWORD church_postgres psql 'host=postgres ...
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (psql: error: co...anagement_test":String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+DETAIL:  User does not have CONNECT privilege.

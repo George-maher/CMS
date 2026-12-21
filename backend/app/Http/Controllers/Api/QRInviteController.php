@@ -144,13 +144,7 @@ class QRInviteController extends Controller
             creatorId: $creatorId,
         );
 
-        return response()->json([
-            'message' => 'QR invite created successfully.',
-            'data' => [
-                'invite' => new QRInviteResource($result['invite']),
-                'url' => $result['url'],
-            ],
-        ], 201);
+        return $this->created(['invite' => new QRInviteResource($result['invite']), 'url' => $result['url']], 'QR invite created successfully.');
     }
 
     public function validateToken(string $token): JsonResponse
@@ -270,9 +264,7 @@ class QRInviteController extends Controller
             $data['creator_class_name'] = $invite->creator?->classe?->name;
         }
 
-        return response()->json([
-            'data' => $data,
-        ]);
+        return $this->success($data);
     }
 
     public function details(string $token): JsonResponse
@@ -283,44 +275,7 @@ class QRInviteController extends Controller
         /** @var QRInvite $invite */
         $invite = $result['invite'];
 
-        return response()->json([
-            'data' => [
-                'valid' => $result['valid'],
-                'type' => $result['type']->value,
-                'type_label' => $result['type_label'],
-                'purpose' => $result['purpose'] ?? null,
-                'role' => $result['role']?->value,
-                'role_label' => $result['role_label'] ?? null,
-                'creator_name' => $result['creator_name'] ?? null,
-                'creator_class_id' => $result['creator_class_id'] ?? null,
-                'creator_class_name' => $result['creator_class_name'] ?? null,
-                'church_id' => $result['church_id'] ?? null,
-                'church_name' => $result['church_name'] ?? null,
-                'class_id' => $result['class_id'] ?? null,
-                'class_name' => $result['class_name'] ?? null,
-                'error_code' => $result['error_code'] ?? null,
-                'error_message' => $result['error_message'] ?? null,
-                'stage_id' => $result['stage_id'],
-                'stage_name' => $result['stage_name'],
-                'classes' => $result['classes'] ?? [],
-                'stages' => $result['stages'] ?? [],
-                'expires_at' => $result['expires_at'] ?? null,
-                'is_expired' => $result['is_expired'] ?? false,
-                'is_used' => $result['is_used'] ?? false,
-                'is_revoked' => $result['is_revoked'] ?? false,
-                'use_count' => $invite->use_count,
-                'max_uses' => $invite->max_uses,
-                'remaining_uses' => $invite->max_uses !== null
-                    ? max(0, $invite->max_uses - $invite->use_count)
-                    : null,
-                'usage_label' => $invite->max_uses
-                    ? ($invite->use_count.' / '.$invite->max_uses)
-                    : null,
-                // used_by_users (names/phones roster) is intentionally omitted:
-                // this endpoint is public and token-bound only. Authenticated
-                // management lists get the roster via QRInviteResource.
-            ],
-        ]);
+        return $this->success(['valid' => $result['valid'], 'type' => $result['type']->value, 'type_label' => $result['type_label'], 'purpose' => $result['purpose'] ?? null, 'role' => $result['role']?->value, 'role_label' => $result['role_label'] ?? null, 'creator_name' => $result['creator_name'] ?? null, 'creator_class_id' => $result['creator_class_id'] ?? null, 'creator_class_name' => $result['creator_class_name'] ?? null, 'church_id' => $result['church_id'] ?? null, 'church_name' => $result['church_name'] ?? null, 'class_id' => $result['class_id'] ?? null, 'class_name' => $result['class_name'] ?? null, 'error_code' => $result['error_code'] ?? null, 'error_message' => $result['error_message'] ?? null, 'stage_id' => $result['stage_id'], 'stage_name' => $result['stage_name'], 'classes' => $result['classes'] ?? [], 'stages' => $result['stages'] ?? [], 'expires_at' => $result['expires_at'] ?? null, 'is_expired' => $result['is_expired'] ?? false, 'is_used' => $result['is_used'] ?? false, 'is_revoked' => $result['is_revoked'] ?? false, 'use_count' => $invite->use_count, 'max_uses' => $invite->max_uses, 'remaining_uses' => $invite->max_uses !== null ? max(0, $invite->max_uses - $invite->use_count) : null, 'usage_label' => $invite->max_uses ? $invite->use_count.' / '.$invite->max_uses : null]);
     }
 
     public function accept(Request $request, string $token): JsonResponse
@@ -335,14 +290,7 @@ class QRInviteController extends Controller
             userId: $userId,
         );
 
-        return response()->json([
-            'message' => $result['message'] ?? 'Invite accepted successfully. Please log in again with your new role.',
-            'data' => [
-                'user' => new UserResource($result['user']),
-                'role' => $result['role']?->value,
-                'requires_relogin' => true,
-            ],
-        ]);
+        return $this->success(['user' => new UserResource($result['user']), 'role' => $result['role']?->value, 'requires_relogin' => true], $result['message'] ?? 'Invite accepted successfully. Please log in again with your new role.', 200);
     }
 
     public function revoke(Request $request, int $id): JsonResponse
@@ -350,7 +298,7 @@ class QRInviteController extends Controller
         $invite = $this->qrInviteService->findById($id);
 
         if (! $invite) {
-            return response()->json(['message' => 'QR invite not found.'], 404);
+            return $this->notFound('QR invite not found.');
         }
 
         /** @var User $user */
@@ -358,53 +306,45 @@ class QRInviteController extends Controller
         /** @var int $uid */
         $uid = $user->id;
         if ($user->role === UserRole::Servant && $invite->created_by !== $uid) {
-            return response()->json(['message' => 'Forbidden.'], 403);
+            return $this->forbidden('Forbidden.');
         }
         if ($user->isStageAdmin()) {
             $stageId = $this->scopeResolver->userStageId($user);
             if ($stageId === null || $invite->stage_id === null || (int) $invite->stage_id !== $stageId) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+                return $this->forbidden('Forbidden.');
             }
         }
 
         $this->qrInviteService->revokeInvite($id);
 
-        return response()->json([
-            'message' => 'QR invite revoked successfully.',
-        ]);
+        return $this->success(null, 'QR invite revoked successfully.');
     }
 
     public function rotate(Request $request, int $id): JsonResponse
     {
         $invite = $this->qrInviteService->findById($id);
         if (! $invite) {
-            return response()->json(['message' => 'QR invite not found.'], 404);
+            return $this->notFound('QR invite not found.');
         }
 
         /** @var User $user */
         $user = $request->user();
         if ($user->isServant() && $invite->created_by !== $user->id) {
-            return response()->json(['message' => 'Forbidden.'], 403);
+            return $this->forbidden('Forbidden.');
         }
         if ($user->isStageAdmin()) {
             $stageId = $this->scopeResolver->userStageId($user);
             if ($stageId === null || $invite->stage_id === null || (int) $invite->stage_id !== $stageId) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+                return $this->forbidden('Forbidden.');
             }
         }
         if (! $user->isPlatformAdmin() && $invite->church_id !== $user->church_id) {
-            return response()->json(['message' => 'Forbidden.'], 403);
+            return $this->forbidden('Forbidden.');
         }
 
         $rotated = $this->qrInviteService->rotateInvite($id);
 
-        return response()->json([
-            'message' => 'QR invite token rotated successfully.',
-            'data' => [
-                'invite' => new QRInviteResource($rotated),
-                'url' => $this->qrInviteService->getInviteUrl($rotated->token),
-            ],
-        ]);
+        return $this->success(['invite' => new QRInviteResource($rotated), 'url' => $this->qrInviteService->getInviteUrl($rotated->token)], 'QR invite token rotated successfully.', 200);
     }
 
     public function index(Request $request): JsonResponse
@@ -441,10 +381,7 @@ class QRInviteController extends Controller
 
         QRInviteResource::loadUsedByUsersBatch($result['data']);
 
-        return response()->json([
-            'data' => QRInviteResource::collection($result['data']),
-            'meta' => $result['meta'],
-        ]);
+        return $this->success(QRInviteResource::collection($result['data']), 'Success.', 200, $result['meta']);
     }
 
     /**

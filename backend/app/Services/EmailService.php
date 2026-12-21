@@ -4,7 +4,10 @@ namespace App\Services;
 
 use App\Contracts\EmailServiceInterface;
 use App\Jobs\SendEmailJob;
+use App\Models\Notification;
 use App\Models\User;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
 
 class EmailService implements EmailServiceInterface
 {
@@ -109,6 +112,75 @@ class EmailService implements EmailServiceInterface
                 'dashboardUrl' => $dashboardUrl,
             ],
         ));
+    }
+
+    /**
+     * Send an in-app notification + queued email to the General Secretary(s)
+     * of the given church so they can review a pending request.
+     *
+     * The caller already has the church_id and the requester's email/name;
+     * this method resolves the active GS and dispatches the queued job that
+     * renders and sends the actual message. If no GS exists the job is skipped
+     * with a warning and no exception is thrown.
+     */
+    public function sendApprovalRequestSubmitted(int $churchId, string $requesterEmail, string $requesterName): void
+    {
+        /** @var string $frontendUrl */
+        $frontendUrl = config('app.frontend_url');
+
+        /** @var Collection<int, User> $admins */
+        $admins = collect(User::whereIn('role', ['admin', 'assistant_admin'])
+            ->where('church_id', $churchId)
+            ->where('is_active', true)
+            ->get());
+
+        if ($admins->count() === 0) {
+            Log::warning('No active GS found to receive approval request', [
+                'church_id' => $churchId,
+                'requester_email' => $requesterEmail,
+                'requester_name' => $requesterName,
+            ]);
+
+            return;
+        }
+
+        foreach ($admins as $admin) {
+            try {
+                Notification::create([
+                    'user_id' => $admin->id,
+                    'church_id' => $churchId,
+                    'title' => __('profile_update_requests.approval_request_submitted_title'),
+                    'body' => __('profile_update_requests.approval_request_submitted_body', [
+                        'name' => $requesterName,
+                        'email' => $requesterEmail,
+                    ]),
+                    'type' => 'approval_request',
+                ]);
+
+                $dashboardUrl = $frontendUrl.'/admin';
+
+                dispatch(new SendEmailJob(
+                    user: $admin,
+                    subjectText: $admin->preferredLocale() === 'ar'
+                        ? 'طلب موافقة جديد'
+                        : 'New Approval Request Submitted',
+                    viewName: 'emails.approval-request',
+                    viewData: [
+                        'requesterName' => $requesterName,
+                        'requesterEmail' => $requesterEmail,
+                        'churchId' => $churchId,
+                        'dashboardUrl' => $dashboardUrl,
+                    ],
+                ));
+            } catch (\Exception $e) {
+                Log::warning('Failed to create approval request notification or email for admin', [
+                    'admin_id' => $admin->id,
+                    'church_id' => $churchId,
+                    'requester_email' => $requesterEmail,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
     }
 
     public function sendApplicationRejected(User $user, string $reason): void

@@ -54,6 +54,8 @@
             <exclude>tests/Feature/PasswordHashTest.php</exclude>
             <exclude>tests/Feature/RequestIdTest.php</exclude>
             <exclude>tests/Feature/LegacyClassYearIdScopeTest.php</exclude>
+            <exclude>tests/Feature/CorsOriginValidationTest.php</exclude>
+            <exclude>tests/Feature/AuthTokenLifecycleTest.php</exclude>
         </testsuite>
         <!--
         Security testsuite: the tenant-isolation and authorization gate.
@@ -99,6 +101,8 @@
             <file>tests/Feature/PasswordHashTest.php</file>
             <file>tests/Feature/RequestIdTest.php</file>
             <file>tests/Feature/LegacyClassYearIdScopeTest.php</file>
+            <file>tests/Feature/CorsOriginValidationTest.php</file>
+            <file>tests/Feature/AuthTokenLifecycleTest.php</file>
         </testsuite>
     </testsuites>
     <source>
@@ -107,18 +111,53 @@
         </include>
     </source>
     <php>
-        <env name="APP_ENV" value="testing"/>
-        <env name="APP_MAINTENANCE_DRIVER" value="file"/>
+        <env name="APP_ENV" value="testing" force="true"/>
+        <env name="APP_MAINTENANCE_DRIVER" value="file" force="true"/>
         <env name="APP_KEY" value="base64:4v7Xs9zKv2d4mNp3qRt6uWxY8bEnMcLgO5jHk1Ao0sQ="/>
-        <env name="BCRYPT_ROUNDS" value="4"/>
-        <env name="BROADCAST_CONNECTION" value="null"/>
-        <env name="CACHE_STORE" value="array"/>
-        <env name="DB_CONNECTION" value="sqlite"/>
-        <env name="DB_DATABASE" value=":memory:"/>
-        <env name="DB_URL" value=""/>
-        <env name="MAIL_MAILER" value="array"/>
-        <env name="QUEUE_CONNECTION" value="sync"/>
-        <env name="SESSION_DRIVER" value="array"/>
+        <env name="BCRYPT_ROUNDS" value="4" force="true"/>
+        <env name="BROADCAST_CONNECTION" value="null" force="true"/>
+        <!--
+        `force="true"` is load-bearing on every entry below: PHPUnit only writes
+        an <env> value when `force` is set OR the variable is absent
+        (PhpHandler::handleEnvVariables). Without it, any value already exported
+        into the process — e.g. the app container's `DB_DATABASE=church_management`
+        — would silently win over this file. Tests\TestCase's destructive-test
+        guard additionally refuses any connected database whose name does not
+        end in `_test`, but the forced name keeps the suite on a disposable DB
+        even when the developer's `.env` points at the real one. CI's PostgreSQL
+        job provisions the same database name (`church_management_test`).
+
+        APP_ENV, LOG_CHANNEL, SESSION_DRIVER, QUEUE_CONNECTION, MAIL_MAILER,
+        BROADCAST_CONNECTION, BCRYPT_ROUNDS, DB_CONNECTION and the debug/telemetry
+        flags are forced too: the dev container exports APP_ENV=local,
+        LOG_CHANNEL=stack and database-backed session/queue drivers, which
+        previously leaked into the suite (122 failures, laravel.log growth).
+        -->
+        <env name="CACHE_STORE" value="array" force="true"/>
+        <env name="DB_CONNECTION" value="pgsql" force="true"/>
+        <env name="DB_DATABASE" value="church_management_test" force="true"/>
+        <env name="DB_URL" value="" force="true"/>
+        <!--
+        Test environment isolation: neither the developer's .env nor the shell
+        may decide the TLS mode of the test suite. phpunit.postgres.xml pins the
+        same value. The local/CI test PostgreSQL is plaintext or self-signed, so
+        verify-full belongs to production only (enforced by the production
+        entrypoint). Mirrored into $_SERVER below because PHPUnit's <env> does
+        not touch $_SERVER and Laravel's immutable Dotenv repository reads the
+        server adapter first.
+        -->
+        <env name="DB_SSLMODE" value="prefer" force="true"/>
+        <!--
+        The pgsql connection reads `url` from DATABASE_URL (not DB_URL). A URL
+        is merged into the connection config by DatabaseManager when the
+        connection is resolved, so it can point at a different database than
+        DB_DATABASE claims. Forcing it empty removes that redirect; the runtime
+        guard refuses the run if one appears anyway.
+        -->
+        <env name="DATABASE_URL" value="" force="true"/>
+        <env name="MAIL_MAILER" value="array" force="true"/>
+        <env name="QUEUE_CONNECTION" value="sync" force="true"/>
+        <env name="SESSION_DRIVER" value="array" force="true"/>
         <!--
         Test-only logging configuration.
 
@@ -138,9 +177,34 @@
         logger — which writes to storage/logs/laravel.log anyway. That was
         verified by running the suite: the log file kept growing.
         -->
-        <env name="LOG_CHANNEL" value="stderr"/>
-        <env name="PULSE_ENABLED" value="false"/>
-        <env name="TELESCOPE_ENABLED" value="false"/>
-        <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="LOG_CHANNEL" value="stderr" force="true"/>
+        <env name="PULSE_ENABLED" value="false" force="true"/>
+        <env name="TELESCOPE_ENABLED" value="false" force="true"/>
+        <env name="NIGHTWATCH_ENABLED" value="false" force="true"/>
+        <!--
+        PHPUnit's <env> handler only updates putenv() and $_ENV; it does not
+        touch $_SERVER. Laravel's immutable Dotenv repository reads the
+        server adapter first, so values inherited from Docker (APP_ENV=local,
+        LOG_CHANNEL=stack, CACHE_STORE=file, SESSION_DRIVER=database,
+        QUEUE_CONNECTION=database) still won at runtime even with
+        force="true". The same test-critical values are mirrored into
+        $_SERVER so the suite is isolated regardless of container env.
+        -->
+        <server name="APP_ENV" value="testing"/>
+        <server name="APP_MAINTENANCE_DRIVER" value="file"/>
+        <server name="BCRYPT_ROUNDS" value="4"/>
+        <server name="BROADCAST_CONNECTION" value="null"/>
+        <server name="CACHE_STORE" value="array"/>
+        <server name="DB_CONNECTION" value="pgsql"/>
+        <server name="DB_URL" value=""/>
+        <server name="DB_SSLMODE" value="prefer"/>
+        <server name="DATABASE_URL" value=""/>
+        <server name="MAIL_MAILER" value="array"/>
+        <server name="QUEUE_CONNECTION" value="sync"/>
+        <server name="SESSION_DRIVER" value="array"/>
+        <server name="LOG_CHANNEL" value="stderr"/>
+        <server name="PULSE_ENABLED" value="false"/>
+        <server name="TELESCOPE_ENABLED" value="false"/>
+        <server name="NIGHTWATCH_ENABLED" value="false"/>
     </php>
 </phpunit>

@@ -3,12 +3,15 @@
 namespace App\Http\Middleware;
 
 use App\Models\User;
+use App\Traits\ApiResponseTrait;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 class EnsureApproval
 {
+    use ApiResponseTrait;
+
     /**
      * Endpoints a pending/rejected applicant may reach with their authenticated
      * token. Everything else is strictly forbidden until the application is
@@ -19,6 +22,8 @@ class EnsureApproval
     private const RESTRICTED_ACCESS_WHITELIST = [
         'api/v1/auth/me',
         'api/v1/auth/logout',
+        'api/v1/auth/sessions',
+        'api/v1/auth/sessions/*',
         'api/v1/application/status',
         'api/v1/pending/status',
         'api/v1/profile-update-requests',
@@ -29,7 +34,7 @@ class EnsureApproval
         $user = $request->user();
 
         if (! $user) {
-            return response()->json(['message' => 'Unauthenticated.'], 401);
+            return $this->unauthorized();
         }
 
         /** @var User $user */
@@ -49,9 +54,9 @@ class EnsureApproval
             }
         }
 
-        return response()->json([
-            'message' => 'Your account is pending approval. You cannot access this resource until your application is approved.',
-            'code' => 'APPLICATION_PENDING',
-        ], 403);
+        return $this->forbidden(
+            'Your account is pending approval. You cannot access this resource until your application is approved.',
+            'APPLICATION_PENDING',
+        );
     }
 }

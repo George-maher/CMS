@@ -1,0 +1,573 @@
+﻿;
+; Archive created at 2026-12-19 07:47:29 UTC
+;     dbname: church_management
+;     TOC Entries: 562
+;     Compression: 9
+;     Dump Version: 1.14-0
+;     Format: CUSTOM
+;     Integer: 4 bytes
+;     Offset: 8 bytes
+;     Dumped from database version: 15.20
+;     Dumped by pg_dump version: 15.20
+;
+;
+; Selected TOC Entries:
+;
+3; 3079 16396 EXTENSION - pgcrypto 
+4284; 0 0 COMMENT - EXTENSION pgcrypto 
+2; 3079 16385 EXTENSION - uuid-ossp 
+4285; 0 0 COMMENT - EXTENSION "uuid-ossp" 
+347; 1255 110882 FUNCTION public assistant_assignments_validate_roles() postgres
+348; 1255 110884 FUNCTION public users_guard_active_assignments() postgres
+300; 1259 110746 TABLE public assistant_assignments postgres
+299; 1259 110745 SEQUENCE public assistant_assignments_id_seq postgres
+4286; 0 0 SEQUENCE OWNED BY public assistant_assignments_id_seq postgres
+249; 1259 18015 TABLE public attendance_contexts postgres
+248; 1259 18014 SEQUENCE public attendance_contexts_id_seq postgres
+4287; 0 0 SEQUENCE OWNED BY public attendance_contexts_id_seq postgres
+237; 1259 17858 TABLE public attendances postgres
+236; 1259 17857 SEQUENCE public attendances_id_seq postgres
+4288; 0 0 SEQUENCE OWNED BY public attendances_id_seq postgres
+243; 1259 17926 TABLE public audit_logs postgres
+242; 1259 17925 SEQUENCE public audit_logs_id_seq postgres
+4289; 0 0 SEQUENCE OWNED BY public audit_logs_id_seq postgres
+223; 1259 17756 TABLE public cache postgres
+224; 1259 17764 TABLE public cache_locks postgres
+253; 1259 18052 TABLE public church_applications postgres
+252; 1259 18051 SEQUENCE public church_applications_id_seq postgres
+4290; 0 0 SEQUENCE OWNED BY public church_applications_id_seq postgres
+251; 1259 18039 TABLE public churches postgres
+4291; 0 0 COMMENT public COLUMN churches.deletion_type postgres
+250; 1259 18038 SEQUENCE public churches_id_seq postgres
+4292; 0 0 SEQUENCE OWNED BY public churches_id_seq postgres
+270; 1259 18356 TABLE public class_servant postgres
+233; 1259 17814 TABLE public class_years postgres
+232; 1259 17813 SEQUENCE public class_years_id_seq postgres
+4293; 0 0 SEQUENCE OWNED BY public class_years_id_seq postgres
+269; 1259 18334 TABLE public classes postgres
+268; 1259 18333 SEQUENCE public classes_id_seq postgres
+4294; 0 0 SEQUENCE OWNED BY public classes_id_seq postgres
+296; 1259 18723 TABLE public daily_spiritual_records postgres
+295; 1259 18722 SEQUENCE public daily_spiritual_records_id_seq postgres
+4295; 0 0 SEQUENCE OWNED BY public daily_spiritual_records_id_seq postgres
+247; 1259 17999 TABLE public daily_verses postgres
+246; 1259 17998 SEQUENCE public daily_verses_id_seq postgres
+4296; 0 0 SEQUENCE OWNED BY public daily_verses_id_seq postgres
+290; 1259 18640 TABLE public event_accommodations postgres
+289; 1259 18639 SEQUENCE public event_accommodations_id_seq postgres
+4297; 0 0 SEQUENCE OWNED BY public event_accommodations_id_seq postgres
+292; 1259 18662 TABLE public event_bus_sheets postgres
+291; 1259 18661 SEQUENCE public event_bus_sheets_id_seq postgres
+4298; 0 0 SEQUENCE OWNED BY public event_bus_sheets_id_seq postgres
+280; 1259 18520 TABLE public event_buses postgres
+279; 1259 18519 SEQUENCE public event_buses_id_seq postgres
+4299; 0 0 SEQUENCE OWNED BY public event_buses_id_seq postgres
+284; 1259 18579 TABLE public event_payments postgres
+283; 1259 18578 SEQUENCE public event_payments_id_seq postgres
+4300; 0 0 SEQUENCE OWNED BY public event_payments_id_seq postgres
+298; 1259 18823 TABLE public event_reactions postgres
+297; 1259 18822 SEQUENCE public event_reactions_id_seq postgres
+4301; 0 0 SEQUENCE OWNED BY public event_reactions_id_seq postgres
+282; 1259 18535 TABLE public event_registrations postgres
+281; 1259 18534 SEQUENCE public event_registrations_id_seq postgres
+4302; 0 0 SEQUENCE OWNED BY public event_registrations_id_seq postgres
+288; 1259 18623 TABLE public event_room_cells postgres
+287; 1259 18622 SEQUENCE public event_room_cells_id_seq postgres
+4303; 0 0 SEQUENCE OWNED BY public event_room_cells_id_seq postgres
+286; 1259 18607 TABLE public event_rooms postgres
+285; 1259 18606 SEQUENCE public event_rooms_id_seq postgres
+4304; 0 0 SEQUENCE OWNED BY public event_rooms_id_seq postgres
+276; 1259 18489 TABLE public event_sessions postgres
+275; 1259 18488 SEQUENCE public event_sessions_id_seq postgres
+4305; 0 0 SEQUENCE OWNED BY public event_sessions_id_seq postgres
+278; 1259 18505 TABLE public event_speakers postgres
+277; 1259 18504 SEQUENCE public event_speakers_id_seq postgres
+4306; 0 0 SEQUENCE OWNED BY public event_speakers_id_seq postgres
+272; 1259 18377 TABLE public event_targets postgres
+271; 1259 18376 SEQUENCE public event_targets_id_seq postgres
+4307; 0 0 SEQUENCE OWNED BY public event_targets_id_seq postgres
+257; 1259 18187 TABLE public event_views postgres
+256; 1259 18186 SEQUENCE public event_views_id_seq postgres
+4308; 0 0 SEQUENCE OWNED BY public event_views_id_seq postgres
+241; 1259 17905 TABLE public events postgres
+240; 1259 17904 SEQUENCE public events_id_seq postgres
+4309; 0 0 SEQUENCE OWNED BY public events_id_seq postgres
+229; 1259 17790 TABLE public failed_jobs postgres
+228; 1259 17789 SEQUENCE public failed_jobs_id_seq postgres
+4310; 0 0 SEQUENCE OWNED BY public failed_jobs_id_seq postgres
+245; 1259 17965 TABLE public feedback postgres
+244; 1259 17964 SEQUENCE public feedback_id_seq postgres
+4311; 0 0 SEQUENCE OWNED BY public feedback_id_seq postgres
+259; 1259 18209 TABLE public feedback_replies postgres
+258; 1259 18208 SEQUENCE public feedback_replies_id_seq postgres
+4312; 0 0 SEQUENCE OWNED BY public feedback_replies_id_seq postgres
+227; 1259 17782 TABLE public job_batches postgres
+226; 1259 17773 TABLE public jobs postgres
+225; 1259 17772 SEQUENCE public jobs_id_seq postgres
+4313; 0 0 SEQUENCE OWNED BY public jobs_id_seq postgres
+255; 1259 18133 TABLE public membership_requests postgres
+254; 1259 18132 SEQUENCE public membership_requests_id_seq postgres
+4314; 0 0 SEQUENCE OWNED BY public membership_requests_id_seq postgres
+218; 1259 17723 TABLE public migrations postgres
+217; 1259 17722 SEQUENCE public migrations_id_seq postgres
+4315; 0 0 SEQUENCE OWNED BY public migrations_id_seq postgres
+265; 1259 18281 TABLE public notifications postgres
+264; 1259 18280 SEQUENCE public notifications_id_seq postgres
+4316; 0 0 SEQUENCE OWNED BY public notifications_id_seq postgres
+274; 1259 18452 TABLE public password_reset_requests postgres
+273; 1259 18451 SEQUENCE public password_reset_requests_id_seq postgres
+4317; 0 0 SEQUENCE OWNED BY public password_reset_requests_id_seq postgres
+221; 1259 17740 TABLE public password_reset_tokens postgres
+261; 1259 18228 TABLE public permissions postgres
+260; 1259 18227 SEQUENCE public permissions_id_seq postgres
+4318; 0 0 SEQUENCE OWNED BY public permissions_id_seq postgres
+231; 1259 17802 TABLE public personal_access_tokens postgres
+230; 1259 17801 SEQUENCE public personal_access_tokens_id_seq postgres
+4319; 0 0 SEQUENCE OWNED BY public personal_access_tokens_id_seq postgres
+239; 1259 17883 TABLE public points postgres
+238; 1259 17882 SEQUENCE public points_id_seq postgres
+4320; 0 0 SEQUENCE OWNED BY public points_id_seq postgres
+294; 1259 18695 TABLE public profile_update_requests postgres
+293; 1259 18694 SEQUENCE public profile_update_requests_id_seq postgres
+4321; 0 0 SEQUENCE OWNED BY public profile_update_requests_id_seq postgres
+235; 1259 17836 TABLE public qr_invites postgres
+234; 1259 17835 SEQUENCE public qr_invites_id_seq postgres
+4322; 0 0 SEQUENCE OWNED BY public qr_invites_id_seq postgres
+263; 1259 18239 TABLE public role_permission postgres
+262; 1259 18238 SEQUENCE public role_permission_id_seq postgres
+4323; 0 0 SEQUENCE OWNED BY public role_permission_id_seq postgres
+222; 1259 17747 TABLE public sessions postgres
+267; 1259 18320 TABLE public stages postgres
+266; 1259 18319 SEQUENCE public stages_id_seq postgres
+4324; 0 0 SEQUENCE OWNED BY public stages_id_seq postgres
+220; 1259 17730 TABLE public users postgres
+219; 1259 17729 SEQUENCE public users_id_seq postgres
+4325; 0 0 SEQUENCE OWNED BY public users_id_seq postgres
+216; 1259 16978 SEQUENCE public users_member_id_seq postgres
+3648; 2604 110749 DEFAULT public assistant_assignments id postgres
+3595; 2604 18018 DEFAULT public attendance_contexts id postgres
+3578; 2604 17861 DEFAULT public attendances id postgres
+3588; 2604 17929 DEFAULT public audit_logs id postgres
+3601; 2604 18055 DEFAULT public church_applications id postgres
+3598; 2604 18042 DEFAULT public churches id postgres
+3572; 2604 17817 DEFAULT public class_years id postgres
+3616; 2604 18337 DEFAULT public classes id postgres
+3642; 2604 18726 DEFAULT public daily_spiritual_records id postgres
+3593; 2604 18002 DEFAULT public daily_verses id postgres
+3638; 2604 18643 DEFAULT public event_accommodations id postgres
+3639; 2604 18665 DEFAULT public event_bus_sheets id postgres
+3625; 2604 18523 DEFAULT public event_buses id postgres
+3631; 2604 18582 DEFAULT public event_payments id postgres
+3646; 2604 18826 DEFAULT public event_reactions id postgres
+3626; 2604 18538 DEFAULT public event_registrations id postgres
+3636; 2604 18626 DEFAULT public event_room_cells id postgres
+3634; 2604 18610 DEFAULT public event_rooms id postgres
+3622; 2604 18492 DEFAULT public event_sessions id postgres
+3624; 2604 18508 DEFAULT public event_speakers id postgres
+3618; 2604 18380 DEFAULT public event_targets id postgres
+3606; 2604 18190 DEFAULT public event_views id postgres
+3582; 2604 17908 DEFAULT public events id postgres
+3569; 2604 17793 DEFAULT public failed_jobs id postgres
+3589; 2604 17968 DEFAULT public feedback id postgres
+3608; 2604 18212 DEFAULT public feedback_replies id postgres
+3568; 2604 17776 DEFAULT public jobs id postgres
+3603; 2604 18136 DEFAULT public membership_requests id postgres
+3562; 2604 17726 DEFAULT public migrations id postgres
+3611; 2604 18284 DEFAULT public notifications id postgres
+3620; 2604 18455 DEFAULT public password_reset_requests id postgres
+3609; 2604 18231 DEFAULT public permissions id postgres
+3571; 2604 17805 DEFAULT public personal_access_tokens id postgres
+3581; 2604 17886 DEFAULT public points id postgres
+3640; 2604 18698 DEFAULT public profile_update_requests id postgres
+3574; 2604 17839 DEFAULT public qr_invites id postgres
+3610; 2604 18242 DEFAULT public role_permission id postgres
+3614; 2604 18323 DEFAULT public stages id postgres
+3563; 2604 17733 DEFAULT public users id postgres
+4277; 0 110746 TABLE DATA public assistant_assignments postgres
+4226; 0 18015 TABLE DATA public attendance_contexts postgres
+4214; 0 17858 TABLE DATA public attendances postgres
+4220; 0 17926 TABLE DATA public audit_logs postgres
+4200; 0 17756 TABLE DATA public cache postgres
+4201; 0 17764 TABLE DATA public cache_locks postgres
+4230; 0 18052 TABLE DATA public church_applications postgres
+4228; 0 18039 TABLE DATA public churches postgres
+4247; 0 18356 TABLE DATA public class_servant postgres
+4210; 0 17814 TABLE DATA public class_years postgres
+4246; 0 18334 TABLE DATA public classes postgres
+4273; 0 18723 TABLE DATA public daily_spiritual_records postgres
+4224; 0 17999 TABLE DATA public daily_verses postgres
+4267; 0 18640 TABLE DATA public event_accommodations postgres
+4269; 0 18662 TABLE DATA public event_bus_sheets postgres
+4257; 0 18520 TABLE DATA public event_buses postgres
+4261; 0 18579 TABLE DATA public event_payments postgres
+4275; 0 18823 TABLE DATA public event_reactions postgres
+4259; 0 18535 TABLE DATA public event_registrations postgres
+4265; 0 18623 TABLE DATA public event_room_cells postgres
+4263; 0 18607 TABLE DATA public event_rooms postgres
+4253; 0 18489 TABLE DATA public event_sessions postgres
+4255; 0 18505 TABLE DATA public event_speakers postgres
+4249; 0 18377 TABLE DATA public event_targets postgres
+4234; 0 18187 TABLE DATA public event_views postgres
+4218; 0 17905 TABLE DATA public events postgres
+4206; 0 17790 TABLE DATA public failed_jobs postgres
+4222; 0 17965 TABLE DATA public feedback postgres
+4236; 0 18209 TABLE DATA public feedback_replies postgres
+4204; 0 17782 TABLE DATA public job_batches postgres
+4203; 0 17773 TABLE DATA public jobs postgres
+4232; 0 18133 TABLE DATA public membership_requests postgres
+4195; 0 17723 TABLE DATA public migrations postgres
+4242; 0 18281 TABLE DATA public notifications postgres
+4251; 0 18452 TABLE DATA public password_reset_requests postgres
+4198; 0 17740 TABLE DATA public password_reset_tokens postgres
+4238; 0 18228 TABLE DATA public permissions postgres
+4208; 0 17802 TABLE DATA public personal_access_tokens postgres
+4216; 0 17883 TABLE DATA public points postgres
+4271; 0 18695 TABLE DATA public profile_update_requests postgres
+4212; 0 17836 TABLE DATA public qr_invites postgres
+4240; 0 18239 TABLE DATA public role_permission postgres
+4199; 0 17747 TABLE DATA public sessions postgres
+4244; 0 18320 TABLE DATA public stages postgres
+4197; 0 17730 TABLE DATA public users postgres
+4326; 0 0 SEQUENCE SET public assistant_assignments_id_seq postgres
+4327; 0 0 SEQUENCE SET public attendance_contexts_id_seq postgres
+4328; 0 0 SEQUENCE SET public attendances_id_seq postgres
+4329; 0 0 SEQUENCE SET public audit_logs_id_seq postgres
+4330; 0 0 SEQUENCE SET public church_applications_id_seq postgres
+4331; 0 0 SEQUENCE SET public churches_id_seq postgres
+4332; 0 0 SEQUENCE SET public class_years_id_seq postgres
+4333; 0 0 SEQUENCE SET public classes_id_seq postgres
+4334; 0 0 SEQUENCE SET public daily_spiritual_records_id_seq postgres
+4335; 0 0 SEQUENCE SET public daily_verses_id_seq postgres
+4336; 0 0 SEQUENCE SET public event_accommodations_id_seq postgres
+4337; 0 0 SEQUENCE SET public event_bus_sheets_id_seq postgres
+4338; 0 0 SEQUENCE SET public event_buses_id_seq postgres
+4339; 0 0 SEQUENCE SET public event_payments_id_seq postgres
+4340; 0 0 SEQUENCE SET public event_reactions_id_seq postgres
+4341; 0 0 SEQUENCE SET public event_registrations_id_seq postgres
+4342; 0 0 SEQUENCE SET public event_room_cells_id_seq postgres
+4343; 0 0 SEQUENCE SET public event_rooms_id_seq postgres
+4344; 0 0 SEQUENCE SET public event_sessions_id_seq postgres
+4345; 0 0 SEQUENCE SET public event_speakers_id_seq postgres
+4346; 0 0 SEQUENCE SET public event_targets_id_seq postgres
+4347; 0 0 SEQUENCE SET public event_views_id_seq postgres
+4348; 0 0 SEQUENCE SET public events_id_seq postgres
+4349; 0 0 SEQUENCE SET public failed_jobs_id_seq postgres
+4350; 0 0 SEQUENCE SET public feedback_id_seq postgres
+4351; 0 0 SEQUENCE SET public feedback_replies_id_seq postgres
+4352; 0 0 SEQUENCE SET public jobs_id_seq postgres
+4353; 0 0 SEQUENCE SET public membership_requests_id_seq postgres
+4354; 0 0 SEQUENCE SET public migrations_id_seq postgres
+4355; 0 0 SEQUENCE SET public notifications_id_seq postgres
+4356; 0 0 SEQUENCE SET public password_reset_requests_id_seq postgres
+4357; 0 0 SEQUENCE SET public permissions_id_seq postgres
+4358; 0 0 SEQUENCE SET public personal_access_tokens_id_seq postgres
+4359; 0 0 SEQUENCE SET public points_id_seq postgres
+4360; 0 0 SEQUENCE SET public profile_update_requests_id_seq postgres
+4361; 0 0 SEQUENCE SET public qr_invites_id_seq postgres
+4362; 0 0 SEQUENCE SET public role_permission_id_seq postgres
+4363; 0 0 SEQUENCE SET public stages_id_seq postgres
+4364; 0 0 SEQUENCE SET public users_id_seq postgres
+4365; 0 0 SEQUENCE SET public users_member_id_seq postgres
+3932; 2606 110757 CONSTRAINT public assistant_assignments assistant_assignments_pkey postgres
+3796; 2606 18164 CONSTRAINT public attendance_contexts attendance_contexts_church_id_slug_unique postgres
+3798; 2606 18024 CONSTRAINT public attendance_contexts attendance_contexts_pkey postgres
+3749; 2606 17864 CONSTRAINT public attendances attendances_pkey postgres
+3780; 2606 17933 CONSTRAINT public audit_logs audit_logs_pkey postgres
+3711; 2606 17770 CONSTRAINT public cache_locks cache_locks_pkey postgres
+3708; 2606 17762 CONSTRAINT public cache cache_pkey postgres
+3804; 2606 18060 CONSTRAINT public church_applications church_applications_pkey postgres
+3800; 2606 18048 CONSTRAINT public churches churches_pkey postgres
+3802; 2606 18050 CONSTRAINT public churches churches_slug_unique postgres
+3852; 2606 18370 CONSTRAINT public class_servant class_servant_pkey postgres
+3729; 2606 17822 CONSTRAINT public class_years class_years_pkey postgres
+3844; 2606 18768 CONSTRAINT public classes classes_church_id_id_unique postgres
+3847; 2606 18355 CONSTRAINT public classes classes_church_id_stage_id_name_unique postgres
+3850; 2606 18342 CONSTRAINT public classes classes_pkey postgres
+3919; 2606 18731 CONSTRAINT public daily_spiritual_records daily_spiritual_records_pkey postgres
+3922; 2606 18743 CONSTRAINT public daily_spiritual_records daily_spiritual_unique_per_church_user_date postgres
+3793; 2606 18007 CONSTRAINT public daily_verses daily_verses_pkey postgres
+3900; 2606 18659 CONSTRAINT public event_accommodations event_accommodations_cell_id_unique postgres
+3903; 2606 18645 CONSTRAINT public event_accommodations event_accommodations_pkey postgres
+3906; 2606 18657 CONSTRAINT public event_accommodations event_accommodations_registration_id_unique postgres
+3910; 2606 18667 CONSTRAINT public event_bus_sheets event_bus_sheets_pkey postgres
+3912; 2606 18679 CONSTRAINT public event_bus_sheets event_bus_sheets_registration_id_unique postgres
+3873; 2606 18527 CONSTRAINT public event_buses event_buses_pkey postgres
+3885; 2606 18588 CONSTRAINT public event_payments event_payments_pkey postgres
+3926; 2606 18846 CONSTRAINT public event_reactions event_reactions_event_id_user_id_unique postgres
+3928; 2606 18829 CONSTRAINT public event_reactions event_reactions_pkey postgres
+3877; 2606 18573 CONSTRAINT public event_registrations event_registrations_event_id_user_id_unique postgres
+3879; 2606 18546 CONSTRAINT public event_registrations event_registrations_pkey postgres
+3881; 2606 18577 CONSTRAINT public event_registrations event_registrations_qr_token_unique postgres
+3895; 2606 18630 CONSTRAINT public event_room_cells event_room_cells_pkey postgres
+3897; 2606 18637 CONSTRAINT public event_room_cells event_room_cells_room_id_cell_number_unique postgres
+3890; 2606 18620 CONSTRAINT public event_rooms event_rooms_event_id_room_number_unique postgres
+3892; 2606 18613 CONSTRAINT public event_rooms event_rooms_pkey postgres
+3865; 2606 18497 CONSTRAINT public event_sessions event_sessions_pkey postgres
+3869; 2606 18512 CONSTRAINT public event_speakers event_speakers_pkey postgres
+3857; 2606 18383 CONSTRAINT public event_targets event_targets_pkey postgres
+3814; 2606 18205 CONSTRAINT public event_views event_views_event_id_user_id_unique postgres
+3816; 2606 18193 CONSTRAINT public event_views event_views_pkey postgres
+3772; 2606 17913 CONSTRAINT public events events_pkey postgres
+3718; 2606 17798 CONSTRAINT public failed_jobs failed_jobs_pkey postgres
+3720; 2606 17800 CONSTRAINT public failed_jobs failed_jobs_uuid_unique postgres
+3786; 2606 17973 CONSTRAINT public feedback feedback_pkey postgres
+3819; 2606 18216 CONSTRAINT public feedback_replies feedback_replies_pkey postgres
+3716; 2606 17788 CONSTRAINT public job_batches job_batches_pkey postgres
+3713; 2606 17780 CONSTRAINT public jobs jobs_pkey postgres
+3810; 2606 18761 CONSTRAINT public membership_requests membership_requests_church_id_email_unique postgres
+3812; 2606 18142 CONSTRAINT public membership_requests membership_requests_pkey postgres
+3677; 2606 17728 CONSTRAINT public migrations migrations_pkey postgres
+3832; 2606 18290 CONSTRAINT public notifications notifications_pkey postgres
+3859; 2606 18460 CONSTRAINT public password_reset_requests password_reset_requests_pkey postgres
+3701; 2606 17746 CONSTRAINT public password_reset_tokens password_reset_tokens_pkey postgres
+3821; 2606 18237 CONSTRAINT public permissions permissions_key_unique postgres
+3823; 2606 18235 CONSTRAINT public permissions permissions_pkey postgres
+3722; 2606 17809 CONSTRAINT public personal_access_tokens personal_access_tokens_pkey postgres
+3724; 2606 17812 CONSTRAINT public personal_access_tokens personal_access_tokens_token_unique postgres
+3758; 2606 17890 CONSTRAINT public points points_pkey postgres
+3915; 2606 18703 CONSTRAINT public profile_update_requests profile_update_requests_pkey postgres
+3735; 2606 18484 CONSTRAINT public qr_invites qr_invites_creator_request_unique postgres
+3738; 2606 17844 CONSTRAINT public qr_invites qr_invites_pkey postgres
+3741; 2606 17856 CONSTRAINT public qr_invites qr_invites_token_unique postgres
+3825; 2606 18244 CONSTRAINT public role_permission role_permission_pkey postgres
+3828; 2606 18246 CONSTRAINT public role_permission role_permission_role_name_permission_key_unique postgres
+3704; 2606 17753 CONSTRAINT public sessions sessions_pkey postgres
+3837; 2606 18766 CONSTRAINT public stages stages_church_id_id_unique postgres
+3839; 2606 18753 CONSTRAINT public stages stages_church_id_name_unique postgres
+3841; 2606 18326 CONSTRAINT public stages stages_pkey postgres
+3680; 2606 17897 CONSTRAINT public users users_attendance_qr_token_unique postgres
+3687; 2606 17739 CONSTRAINT public users users_email_unique postgres
+3689; 2606 18162 CONSTRAINT public users users_email_verification_token_unique postgres
+3693; 2606 18266 CONSTRAINT public users users_member_id_unique postgres
+3695; 2606 17737 CONSTRAINT public users users_pkey postgres
+3929; 1259 110790 INDEX public assistant_assignments_assistant_user_id_assistant_type_index postgres
+3930; 1259 110841 INDEX public assistant_assignments_one_active_per_type postgres
+3794; 1259 18127 INDEX public attendance_contexts_church_id_idx postgres
+3743; 1259 18171 INDEX public attendances_attendance_context_id_idx postgres
+3744; 1259 18037 INDEX public attendances_attendance_context_id_index postgres
+3745; 1259 18172 INDEX public attendances_church_attended_idx postgres
+3746; 1259 18117 INDEX public attendances_church_id_idx postgres
+3747; 1259 17989 INDEX public attendances_class_year_attended_idx postgres
+3750; 1259 18173 INDEX public attendances_recorded_attended_idx postgres
+3751; 1259 17990 INDEX public attendances_recorded_by_idx postgres
+3752; 1259 18480 INDEX public attendances_user_context_date_unique postgres
+3753; 1259 18482 INDEX public attendances_user_date_plain_unique postgres
+3754; 1259 18481 INDEX public attendances_user_event_date_unique postgres
+3755; 1259 18118 INDEX public attendances_user_id_idx postgres
+3776; 1259 17940 INDEX public audit_logs_action_index postgres
+3777; 1259 18170 INDEX public audit_logs_church_created_idx postgres
+3778; 1259 17941 INDEX public audit_logs_created_at_index postgres
+3781; 1259 17939 INDEX public audit_logs_resource_type_resource_id_index postgres
+3706; 1259 17763 INDEX public cache_expiration_index postgres
+3709; 1259 17771 INDEX public cache_locks_expiration_index postgres
+3853; 1259 18764 INDEX public class_servant_user_id_index postgres
+3726; 1259 18182 INDEX public class_years_active_church_idx postgres
+3727; 1259 18120 INDEX public class_years_church_id_idx postgres
+3845; 1259 18353 INDEX public classes_church_id_stage_id_display_order_index postgres
+3848; 1259 18809 INDEX public classes_class_secretary_id_idx postgres
+3920; 1259 18744 INDEX public daily_spiritual_records_user_id_activity_date_index postgres
+3789; 1259 18180 INDEX public daily_verses_active_church_idx postgres
+3790; 1259 18126 INDEX public daily_verses_church_id_idx postgres
+3791; 1259 18013 INDEX public daily_verses_is_active_index postgres
+3901; 1259 18941 INDEX public event_accommodations_church_id_index postgres
+3904; 1259 18660 INDEX public event_accommodations_registration_id_index postgres
+3907; 1259 18680 INDEX public event_bus_sheets_bus_id_index postgres
+3908; 1259 18947 INDEX public event_bus_sheets_church_id_index postgres
+3870; 1259 18911 INDEX public event_buses_church_id_index postgres
+3871; 1259 18533 INDEX public event_buses_event_id_index postgres
+3883; 1259 18929 INDEX public event_payments_church_id_index postgres
+3886; 1259 18599 INDEX public event_payments_registration_id_index postgres
+3923; 1259 18847 INDEX public event_reactions_church_id_event_id_index postgres
+3924; 1259 18848 INDEX public event_reactions_event_id_reaction_type_index postgres
+3874; 1259 18917 INDEX public event_registrations_church_id_index postgres
+3875; 1259 18574 INDEX public event_registrations_event_id_status_index postgres
+3882; 1259 18575 INDEX public event_registrations_user_id_index postgres
+3893; 1259 18935 INDEX public event_room_cells_church_id_index postgres
+3898; 1259 18638 INDEX public event_room_cells_room_id_index postgres
+3887; 1259 18923 INDEX public event_rooms_church_id_index postgres
+3888; 1259 18621 INDEX public event_rooms_event_id_index postgres
+3862; 1259 18899 INDEX public event_sessions_church_id_index postgres
+3863; 1259 18503 INDEX public event_sessions_event_id_display_order_index postgres
+3866; 1259 18905 INDEX public event_speakers_church_id_index postgres
+3867; 1259 18518 INDEX public event_speakers_event_id_index postgres
+3854; 1259 18400 INDEX public event_targets_church_id_index postgres
+3855; 1259 18399 INDEX public event_targets_event_id_class_id_index postgres
+3817; 1259 18206 INDEX public event_views_viewed_at_index postgres
+3765; 1259 18174 INDEX public events_church_date_idx postgres
+3766; 1259 18119 INDEX public events_church_id_idx postgres
+3767; 1259 17992 INDEX public events_class_year_active_idx postgres
+3768; 1259 17952 INDEX public events_class_year_id_index postgres
+3769; 1259 17986 INDEX public events_event_date_index postgres
+3770; 1259 18402 INDEX public events_is_all_classes_index postgres
+3773; 1259 18605 INDEX public events_responsible_servant_id_index postgres
+3774; 1259 18815 INDEX public events_stage_id_idx postgres
+3775; 1259 18487 INDEX public events_status_index postgres
+3782; 1259 17974 INDEX public feedback_category_index postgres
+3783; 1259 18124 INDEX public feedback_church_id_idx postgres
+3784; 1259 18125 INDEX public feedback_class_year_id_idx postgres
+3787; 1259 18179 INDEX public feedback_user_created_idx postgres
+3788; 1259 17985 INDEX public feedback_user_id_index postgres
+3714; 1259 17781 INDEX public jobs_queue_index postgres
+3805; 1259 18181 INDEX public membership_req_church_created_idx postgres
+3806; 1259 18158 INDEX public membership_req_church_status_idx postgres
+3807; 1259 18160 INDEX public membership_req_created_at_idx postgres
+3808; 1259 18159 INDEX public membership_req_email_idx postgres
+3829; 1259 18307 INDEX public notifications_church_id_user_id_index postgres
+3830; 1259 18308 INDEX public notifications_created_at_index postgres
+3833; 1259 18681 INDEX public notifications_user_id_created_at_index postgres
+3834; 1259 18306 INDEX public notifications_user_id_is_read_index postgres
+3860; 1259 18471 INDEX public password_reset_requests_status_index postgres
+3861; 1259 18472 INDEX public password_reset_requests_user_id_status_index postgres
+3725; 1259 17810 INDEX public personal_access_tokens_tokenable_type_tokenable_id_index postgres
+3756; 1259 18121 INDEX public points_church_id_idx postgres
+3759; 1259 17900 INDEX public points_reference_type_reference_id_index postgres
+3760; 1259 18183 INDEX public points_reference_unique postgres
+3761; 1259 18157 INDEX public points_user_church_date_idx postgres
+3762; 1259 18176 INDEX public points_user_church_idx postgres
+3763; 1259 17991 INDEX public points_user_id_created_idx postgres
+3764; 1259 17899 INDEX public points_user_id_type_index postgres
+3913; 1259 18721 INDEX public profile_update_requests_church_id_status_index postgres
+3916; 1259 18719 INDEX public profile_update_requests_status_index postgres
+3917; 1259 18720 INDEX public profile_update_requests_user_id_status_index postgres
+3730; 1259 18175 INDEX public qr_invites_church_expires_idx postgres
+3731; 1259 18122 INDEX public qr_invites_church_id_idx postgres
+3732; 1259 18410 INDEX public qr_invites_class_id_index postgres
+3733; 1259 18123 INDEX public qr_invites_created_by_idx postgres
+3736; 1259 17902 INDEX public qr_invites_expires_at_index postgres
+3739; 1259 18759 INDEX public qr_invites_stage_id_idx postgres
+3742; 1259 17901 INDEX public qr_invites_type_index postgres
+3826; 1259 18247 INDEX public role_permission_role_name_index postgres
+3702; 1259 17755 INDEX public sessions_last_activity_index postgres
+3705; 1259 17754 INDEX public sessions_user_id_index postgres
+3835; 1259 18332 INDEX public stages_church_id_display_order_index postgres
+3842; 1259 18821 INDEX public stages_stage_secretary_id_idx postgres
+3678; 1259 18131 INDEX public users_attendance_qr_token_idx postgres
+3681; 1259 18178 INDEX public users_church_active_idx postgres
+3682; 1259 18128 INDEX public users_church_id_idx postgres
+3683; 1259 110785 INDEX public users_church_role_idx postgres
+3684; 1259 18762 INDEX public users_class_id_index postgres
+3685; 1259 18129 INDEX public users_class_year_id_idx postgres
+3690; 1259 110846 INDEX public users_id_church_id_unique postgres
+3691; 1259 18264 INDEX public users_member_id_index postgres
+3696; 1259 110784 INDEX public users_role_index postgres
+3697; 1259 18746 INDEX public users_scope_index postgres
+3698; 1259 18130 INDEX public users_servant_id_idx postgres
+3699; 1259 18763 INDEX public users_stage_id_index postgres
+4050; 2620 110883 TRIGGER public assistant_assignments assistant_assignments_validate_roles_trg postgres
+4049; 2620 110885 TRIGGER public users users_guard_active_assignments_trg postgres
+4042; 2606 110852 FK CONSTRAINT public assistant_assignments assistant_assignments_assistant_church_fk postgres
+4043; 2606 110862 FK CONSTRAINT public assistant_assignments assistant_assignments_assistant_user_id_foreign postgres
+4044; 2606 110872 FK CONSTRAINT public assistant_assignments assistant_assignments_church_id_foreign postgres
+4045; 2606 110847 FK CONSTRAINT public assistant_assignments assistant_assignments_principal_church_fk postgres
+4046; 2606 110867 FK CONSTRAINT public assistant_assignments assistant_assignments_principal_user_id_foreign postgres
+4047; 2606 110857 FK CONSTRAINT public assistant_assignments assistant_assignments_stage_church_fk postgres
+4048; 2606 110877 FK CONSTRAINT public assistant_assignments assistant_assignments_stage_id_foreign postgres
+3976; 2606 18111 FK CONSTRAINT public attendance_contexts attendance_contexts_church_id_foreign postgres
+3977; 2606 18025 FK CONSTRAINT public attendance_contexts attendance_contexts_created_by_foreign postgres
+3978; 2606 18249 FK CONSTRAINT public attendance_contexts attendance_contexts_updated_by_foreign postgres
+3953; 2606 18032 FK CONSTRAINT public attendances attendances_attendance_context_id_foreign postgres
+3954; 2606 18086 FK CONSTRAINT public attendances attendances_church_id_foreign postgres
+3955; 2606 18431 FK CONSTRAINT public attendances attendances_class_year_id_foreign postgres
+3956; 2606 17959 FK CONSTRAINT public attendances attendances_event_id_foreign postgres
+3957; 2606 17875 FK CONSTRAINT public attendances attendances_qr_invite_id_foreign postgres
+3958; 2606 17870 FK CONSTRAINT public attendances attendances_recorded_by_foreign postgres
+3959; 2606 17865 FK CONSTRAINT public attendances attendances_user_id_foreign postgres
+3969; 2606 18165 FK CONSTRAINT public audit_logs audit_logs_church_id_foreign postgres
+3970; 2606 17934 FK CONSTRAINT public audit_logs audit_logs_user_id_foreign postgres
+3980; 2606 18061 FK CONSTRAINT public church_applications church_applications_reviewed_by_foreign postgres
+3979; 2606 18475 FK CONSTRAINT public churches churches_deleted_by_foreign postgres
+3999; 2606 18359 FK CONSTRAINT public class_servant class_servant_class_id_foreign postgres
+4000; 2606 18364 FK CONSTRAINT public class_servant class_servant_user_id_foreign postgres
+3943; 2606 18081 FK CONSTRAINT public class_years class_years_church_id_foreign postgres
+3995; 2606 18343 FK CONSTRAINT public classes classes_church_id_foreign postgres
+3996; 2606 18769 FK CONSTRAINT public classes classes_church_stage_fk postgres
+3997; 2606 18804 FK CONSTRAINT public classes classes_class_secretary_id_foreign postgres
+3998; 2606 18348 FK CONSTRAINT public classes classes_stage_id_foreign postgres
+4037; 2606 18737 FK CONSTRAINT public daily_spiritual_records daily_spiritual_records_church_id_foreign postgres
+4038; 2606 18732 FK CONSTRAINT public daily_spiritual_records daily_spiritual_records_user_id_foreign postgres
+3974; 2606 18106 FK CONSTRAINT public daily_verses daily_verses_church_id_foreign postgres
+3975; 2606 18008 FK CONSTRAINT public daily_verses daily_verses_created_by_foreign postgres
+4028; 2606 18651 FK CONSTRAINT public event_accommodations event_accommodations_cell_id_foreign postgres
+4029; 2606 18936 FK CONSTRAINT public event_accommodations event_accommodations_church_id_foreign postgres
+4030; 2606 18646 FK CONSTRAINT public event_accommodations event_accommodations_registration_id_foreign postgres
+4031; 2606 18673 FK CONSTRAINT public event_bus_sheets event_bus_sheets_bus_id_foreign postgres
+4032; 2606 18942 FK CONSTRAINT public event_bus_sheets event_bus_sheets_church_id_foreign postgres
+4033; 2606 18668 FK CONSTRAINT public event_bus_sheets event_bus_sheets_registration_id_foreign postgres
+4011; 2606 18906 FK CONSTRAINT public event_buses event_buses_church_id_foreign postgres
+4012; 2606 18528 FK CONSTRAINT public event_buses event_buses_event_id_foreign postgres
+4021; 2606 18924 FK CONSTRAINT public event_payments event_payments_church_id_foreign postgres
+4022; 2606 18594 FK CONSTRAINT public event_payments event_payments_recorded_by_foreign postgres
+4023; 2606 18589 FK CONSTRAINT public event_payments event_payments_registration_id_foreign postgres
+4039; 2606 18830 FK CONSTRAINT public event_reactions event_reactions_church_id_foreign postgres
+4040; 2606 18835 FK CONSTRAINT public event_reactions event_reactions_event_id_foreign postgres
+4041; 2606 18840 FK CONSTRAINT public event_reactions event_reactions_user_id_foreign postgres
+4013; 2606 18682 FK CONSTRAINT public event_registrations event_registrations_approved_by_foreign postgres
+4014; 2606 18562 FK CONSTRAINT public event_registrations event_registrations_bus_id_foreign postgres
+4015; 2606 18567 FK CONSTRAINT public event_registrations event_registrations_checked_in_by_foreign postgres
+4016; 2606 18912 FK CONSTRAINT public event_registrations event_registrations_church_id_foreign postgres
+4017; 2606 18547 FK CONSTRAINT public event_registrations event_registrations_event_id_foreign postgres
+4018; 2606 18557 FK CONSTRAINT public event_registrations event_registrations_registered_by_foreign postgres
+4019; 2606 18687 FK CONSTRAINT public event_registrations event_registrations_rejected_by_foreign postgres
+4020; 2606 18552 FK CONSTRAINT public event_registrations event_registrations_user_id_foreign postgres
+4026; 2606 18930 FK CONSTRAINT public event_room_cells event_room_cells_church_id_foreign postgres
+4027; 2606 18631 FK CONSTRAINT public event_room_cells event_room_cells_room_id_foreign postgres
+4024; 2606 18918 FK CONSTRAINT public event_rooms event_rooms_church_id_foreign postgres
+4025; 2606 18614 FK CONSTRAINT public event_rooms event_rooms_event_id_foreign postgres
+4007; 2606 18894 FK CONSTRAINT public event_sessions event_sessions_church_id_foreign postgres
+4008; 2606 18498 FK CONSTRAINT public event_sessions event_sessions_event_id_foreign postgres
+4009; 2606 18900 FK CONSTRAINT public event_speakers event_speakers_church_id_foreign postgres
+4010; 2606 18513 FK CONSTRAINT public event_speakers event_speakers_event_id_foreign postgres
+4001; 2606 18789 FK CONSTRAINT public event_targets event_targets_church_class_fk postgres
+4002; 2606 18394 FK CONSTRAINT public event_targets event_targets_church_id_foreign postgres
+4003; 2606 18389 FK CONSTRAINT public event_targets event_targets_class_id_foreign postgres
+4004; 2606 18384 FK CONSTRAINT public event_targets event_targets_event_id_foreign postgres
+3983; 2606 18259 FK CONSTRAINT public event_views event_views_church_id_foreign postgres
+3984; 2606 18194 FK CONSTRAINT public event_views event_views_event_id_foreign postgres
+3985; 2606 18199 FK CONSTRAINT public event_views event_views_user_id_foreign postgres
+3963; 2606 18784 FK CONSTRAINT public events events_church_class_fk postgres
+3964; 2606 18076 FK CONSTRAINT public events events_church_id_foreign postgres
+3965; 2606 18436 FK CONSTRAINT public events events_class_year_id_foreign postgres
+3966; 2606 17914 FK CONSTRAINT public events events_created_by_foreign postgres
+3967; 2606 18600 FK CONSTRAINT public events events_responsible_servant_id_foreign postgres
+3968; 2606 18810 FK CONSTRAINT public events events_stage_id_foreign postgres
+3971; 2606 18101 FK CONSTRAINT public feedback feedback_church_id_foreign postgres
+3972; 2606 18446 FK CONSTRAINT public feedback feedback_class_year_id_foreign postgres
+3986; 2606 18217 FK CONSTRAINT public feedback_replies feedback_replies_feedback_id_foreign postgres
+3987; 2606 18222 FK CONSTRAINT public feedback_replies feedback_replies_user_id_foreign postgres
+3973; 2606 17980 FK CONSTRAINT public feedback feedback_user_id_foreign postgres
+3981; 2606 18143 FK CONSTRAINT public membership_requests membership_requests_church_id_foreign postgres
+3982; 2606 18148 FK CONSTRAINT public membership_requests membership_requests_reviewed_by_foreign postgres
+3988; 2606 18291 FK CONSTRAINT public notifications notifications_church_id_foreign postgres
+3989; 2606 18301 FK CONSTRAINT public notifications notifications_event_id_foreign postgres
+3990; 2606 18309 FK CONSTRAINT public notifications notifications_feedback_id_foreign postgres
+3991; 2606 18314 FK CONSTRAINT public notifications notifications_points_id_foreign postgres
+3992; 2606 18296 FK CONSTRAINT public notifications notifications_user_id_foreign postgres
+4005; 2606 18466 FK CONSTRAINT public password_reset_requests password_reset_requests_reviewed_by_foreign postgres
+4006; 2606 18461 FK CONSTRAINT public password_reset_requests password_reset_requests_user_id_foreign postgres
+3960; 2606 18275 FK CONSTRAINT public points points_added_by_foreign postgres
+3961; 2606 18091 FK CONSTRAINT public points points_church_id_foreign postgres
+3962; 2606 17891 FK CONSTRAINT public points points_user_id_foreign postgres
+4034; 2606 18709 FK CONSTRAINT public profile_update_requests profile_update_requests_church_id_foreign postgres
+4035; 2606 18714 FK CONSTRAINT public profile_update_requests profile_update_requests_reviewer_id_foreign postgres
+4036; 2606 18704 FK CONSTRAINT public profile_update_requests profile_update_requests_user_id_foreign postgres
+3944; 2606 18270 FK CONSTRAINT public qr_invites qr_invites_attendance_context_id_foreign postgres
+3945; 2606 18799 FK CONSTRAINT public qr_invites qr_invites_church_class_fk postgres
+3946; 2606 18096 FK CONSTRAINT public qr_invites qr_invites_church_id_foreign postgres
+3947; 2606 18794 FK CONSTRAINT public qr_invites qr_invites_church_stage_fk postgres
+3948; 2606 18405 FK CONSTRAINT public qr_invites qr_invites_class_id_foreign postgres
+3949; 2606 18441 FK CONSTRAINT public qr_invites qr_invites_class_year_id_foreign postgres
+3950; 2606 17845 FK CONSTRAINT public qr_invites qr_invites_created_by_foreign postgres
+3951; 2606 18754 FK CONSTRAINT public qr_invites qr_invites_stage_id_foreign postgres
+3952; 2606 17850 FK CONSTRAINT public qr_invites qr_invites_used_by_foreign postgres
+3993; 2606 18327 FK CONSTRAINT public stages stages_church_id_foreign postgres
+3994; 2606 18816 FK CONSTRAINT public stages stages_stage_secretary_id_foreign postgres
+3933; 2606 18071 FK CONSTRAINT public users users_church_application_id_foreign postgres
+3934; 2606 18779 FK CONSTRAINT public users users_church_class_fk postgres
+3935; 2606 18066 FK CONSTRAINT public users users_church_id_foreign postgres
+3936; 2606 18774 FK CONSTRAINT public users users_church_stage_fk postgres
+3937; 2606 18371 FK CONSTRAINT public users users_class_id_foreign postgres
+3938; 2606 17824 FK CONSTRAINT public users users_class_year_id_foreign postgres
+3939; 2606 17830 FK CONSTRAINT public users users_created_by_foreign postgres
+3940; 2606 17942 FK CONSTRAINT public users users_invite_id_foreign postgres
+3941; 2606 17920 FK CONSTRAINT public users users_servant_id_foreign postgres
+3942; 2606 18747 FK CONSTRAINT public users users_stage_id_foreign postgres

@@ -96,6 +96,11 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'require'),
+            // CA certificate for sslmode=verify-full (PostgreSQL libpq
+            // `sslrootcert` DSN parameter). Passed only when PGSSLROOTCERT is
+            // non-empty so development/testing DSNs stay unchanged; production
+            // enforces verify-full and the mounted Supabase CA in the entrypoint.
+            'sslrootcert' => env('PGSSLROOTCERT') ?: null,
             // Supabase pooler compatibility: set sslmode=require + DATABASE_URL for transaction pooler
             'options' => extension_loaded('pdo_pgsql') ? array_filter([
                 PDO::PGSQL_ATTR_DISABLE_PREPARES => true,

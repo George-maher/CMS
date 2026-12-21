@@ -226,50 +226,88 @@ class LoginTimingParityTest extends TestCase
 
     public function test_options_preflight_for_platform_admin_login(): void
     {
-        $this->optionsJson('/api/v1/auth/platform-secure-admin-login')
-            ->assertStatus(200)
-            ->assertHeader('Access-Control-Allow-Origin', config('cors.allowed_origins', ['*'])[0] ?? '*')
-            ->assertHeader('Access-Control-Allow-Methods', 'POST, OPTIONS, GET, PUT, PATCH, DELETE')
-            ->assertHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Requested-With, Accept, Origin, X-CSRF-TOKEN')
-            ->assertHeader('Vary', 'Origin');
+        $allowed = config('cors.allowed_origins', ['http://localhost:3000'])[0];
+
+        $this->withHeaders([
+            'Origin' => $allowed,
+            'Access-Control-Request-Method' => 'POST',
+            'Access-Control-Request-Headers' => 'authorization,content-type',
+        ])
+            ->optionsJson('/api/v1/auth/platform-secure-admin-login')
+            ->assertStatus(204)
+            ->assertHeader('Access-Control-Allow-Origin', $allowed)
+            ->assertHeader('Access-Control-Allow-Credentials', 'true');
     }
 
     public function test_options_preflight_with_allowed_origin(): void
     {
-        $this->withHeaders(['Origin' => config('cors.allowed_origins', ['*'])[0] ?? 'http://localhost:3000'])
+        $allowed = config('cors.allowed_origins', ['http://localhost:3000'])[0];
+
+        $response = $this->withHeaders([
+            'Origin' => $allowed,
+            'Access-Control-Request-Method' => 'POST',
+            'Access-Control-Request-Headers' => 'authorization,content-type',
+        ])
             ->optionsJson('/api/v1/auth/platform-secure-admin-login')
-            ->assertStatus(200)
-            ->assertSee()
-            // The response should include the specific allowed origin
-            // rather than a wildcard when credentials are supported
-            ->headerContains('Access-Control-Allow-Origin', config('cors.allowed_origins', ['*'])[0] ?? 'http://localhost:3000')
-            ->headerContains('Access-Control-Allow-Credentials', 'true');
+            ->assertStatus(204)
+            // The response must echo the specific allowed origin rather than
+            // a wildcard when credentials are supported.
+            ->assertHeader('Access-Control-Allow-Origin', $allowed)
+            ->assertHeader('Access-Control-Allow-Credentials', 'true');
+
+        $this->assertStringContainsString('POST', (string) $response->headers->get('Access-Control-Allow-Methods'));
+        // Laravel HandleCors answers preflights before the app middleware and
+        // varies on the requested method/headers; the app middleware adds
+        // Vary: Origin when it handles non-framework OPTIONS requests.
+        $vary = (string) $response->headers->get('Vary');
+        $this->assertTrue(
+            str_contains($vary, 'Origin') || str_contains($vary, 'Access-Control-Request-Method'),
+            "Unexpected Vary header: {$vary}",
+        );
     }
 
     public function test_options_preflight_rejected_untrusted_origin(): void
     {
-        $this->withHeaders(['Origin' => 'https://evil.example.com'])
-            ->optionsJson('/api/v1/auth/platform-secure-admin-login')
-            // An untrusted origin must NOT be granted access; the browser
-            // blocks the request when the origin does not match the allowed list.
-            ->assertStatus(405) // Method Not Allowed — no CORS grant for untrusted origin
-            ->assertHeaderMissing('Access-Control-Allow-Origin', 'https://evil.example.com');
+        $evil = 'https://evil.example.com';
+
+        $response = $this->withHeaders([
+            'Origin' => $evil,
+            'Access-Control-Request-Method' => 'POST',
+        ])->optionsJson('/api/v1/auth/platform-secure-admin-login');
+
+        // The server must never echo the untrusted origin back. With a single
+        // configured origin, Laravel's HandleCors may emit that allowed origin
+        // statically, which still fails the browser's origin check because it
+        // does not equal the requesting origin.
+        $granted = $response->headers->get('Access-Control-Allow-Origin');
+        $this->assertNotSame($evil, $granted);
+        if ($granted !== null) {
+            $this->assertContains($granted, config('cors.allowed_origins', []));
+        }
     }
 
     public function test_options_preflight_required_headers(): void
     {
-        $this->optionsJson('/api/v1/auth/platform-secure-admin-login', [], [
-            'Origin' => config('cors.allowed_origins', ['*'])[0] ?? 'http://localhost:3000',
-        ])->assertStatus(200);
+        $allowed = config('cors.allowed_origins', ['http://localhost:3000'])[0];
 
-        // The preflight request must include the required headers;
-        // the server echoes them back in the response.
-        $this->optionsJson('/api/v1/auth/platform-secure-admin-login')
-            ->assertStatus(200)
-            ->assertHeaderExists('Access-Control-Allow-Origin')
-            ->assertHeaderExists('Access-Control-Allow-Methods')
-            ->assertHeaderExists('Access-Control-Allow-Headers')
-            ->assertHeaderExists('Access-Control-Allow-Credentials');
+        // The preflight request must include the required headers; the server
+        // echoes them back for an allowed origin.
+        $response = $this->withHeaders([
+            'Origin' => $allowed,
+            'Access-Control-Request-Method' => 'POST',
+            'Access-Control-Request-Headers' => 'authorization,content-type',
+        ])
+            ->optionsJson('/api/v1/auth/platform-secure-admin-login')
+            ->assertStatus(204);
+
+        foreach ([
+            'Access-Control-Allow-Origin',
+            'Access-Control-Allow-Methods',
+            'Access-Control-Allow-Headers',
+            'Access-Control-Allow-Credentials',
+        ] as $header) {
+            $this->assertTrue($response->headers->has($header), "Missing {$header} header");
+        }
     }
 
     public function test_successful_platform_admin_login_via_post(): void
@@ -290,12 +328,17 @@ class LoginTimingParityTest extends TestCase
 
     public function test_no_authentication_bypass_through_options(): void
     {
-        // An OPTIONS preflight request must not authenticate the user or
-        // create a session. It must return a preflight-only response.
-        $this->optionsJson('/api/v1/auth/platform-secure-admin-login')
-            ->assertStatus(200)
-            ->assertDontSeeInDatabase('users')
-            // Ensure no user session was created by the preflight
-            ->assertSessionHasNoUser();
+        $allowed = config('cors.allowed_origins', ['http://localhost:3000'])[0];
+
+        // An OPTIONS preflight request must not authenticate the user, create
+        // an account or start a session. It must be a preflight-only response.
+        $this->withHeaders([
+            'Origin' => $allowed,
+            'Access-Control-Request-Method' => 'POST',
+        ])->optionsJson('/api/v1/auth/platform-secure-admin-login')
+            ->assertStatus(204);
+
+        $this->assertDatabaseCount('users', 0);
+        $this->assertGuest('sanctum');
     }
 }

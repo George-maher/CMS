@@ -1,0 +1,22 @@
+
+> church-manager-frontend@1.0.0 check:i18n
+> node scripts/check-i18n.mjs
+
+EN keys: 1495 | AR keys: 1495
+[PASS] en/ar key parity exact
+
+Static keys used in code: 1164 | dynamic templates: 17
+[PASS] every used static key exists in both en and ar
+
+[INFO] dynamic t(...) templates present — these are audited manually in CI PRs:
+  D:/xampp/htdocs/CHproject/frontend/src/components/events/EventOverviewTab.tsx
+  D:/xampp/htdocs/CHproject/frontend/src/components/events/EventPaymentsTab.tsx
+  D:/xampp/htdocs/CHproject/frontend/src/pages/admin/EventDetail.tsx
+  D:/xampp/htdocs/CHproject/frontend/src/pages/admin/Events.tsx
+  D:/xampp/htdocs/CHproject/frontend/src/pages/admin/PasswordResetRequests.tsx
+  D:/xampp/htdocs/CHproject/frontend/src/pages/admin/QRManagement.tsx
+  D:/xampp/htdocs/CHproject/frontend/src/pages/Landing.tsx
+  D:/xampp/htdocs/CHproject/frontend/src/pages/servant/MyAssignedEvents.tsx
+  D:/xampp/htdocs/CHproject/frontend/src/pages/servant/QRInvites.tsx
+
+check-i18n: PASS

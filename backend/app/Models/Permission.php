@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\PermissionKey;
 use App\Enums\UserRole;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -60,29 +61,100 @@ class Permission extends Model
 
     public static function userHasPermission(User $user, string $permissionKey): bool
     {
-        $roleName = $user->role->value;
+        return in_array($permissionKey, self::permissionsForUser($user), true);
+    }
+
+    /**
+     * The permission set a user actually holds.
+     *
+     * Role mapping alone is only valid for non-assistant roles. Assistant
+     * authority is `delegable ceiling ∩ principal permissions ∩ delegated
+     * permissions`; a legacy `assistant_admin` — or any assistant without an
+     * active assignment — resolves to the empty set.
+     *
+     * @return array<int, string>
+     */
+    public static function permissionsForUser(User $user): array
+    {
+        if ($user->role->isAssistant()) {
+            return self::permissionsForAssistant($user);
+        }
+
+        return self::permissionsForRole($user->role->value);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private static function permissionsForRole(string $roleName): array
+    {
         /** @var array<int, string>|null $defaults */
         $defaults = self::defaultRolePermissions()[$roleName] ?? null;
 
         if (! self::rolePermissionsSeeded()) {
-            return $defaults !== null && in_array($permissionKey, $defaults, true);
+            return $defaults ?? [];
         }
 
         /** @var array<int, string> $mapped */
         $mapped = self::getPermissionsForRole($roleName);
 
         // Defensive fallback: a partially seeded database, a corrupt
-        // role_permission→permissions join, or a stale empty cache would
+        // role_permission->permissions join, or a stale empty cache would
         // otherwise lock every user of this role out of all permission-gated
         // routes. When the DB mapping resolves empty but the role has built-in
         // defaults, prefer the defaults — the next seed/boot repairs the DB.
         if ($mapped === [] && $defaults !== null) {
             self::clearCache();
 
-            return in_array($permissionKey, $defaults, true);
+            return $defaults;
         }
 
-        return in_array($permissionKey, $mapped, true);
+        return $mapped;
+    }
+
+    /**
+     * Effective delegated permissions for an assistant user.
+     *
+     * @return array<int, string>
+     */
+    private static function permissionsForAssistant(User $user): array
+    {
+        $assignment = $user->freshAssistantAssignment();
+
+        if ($assignment === null) {
+            return [];
+        }
+
+        // The assignment type must agree with the user's role; a legacy
+        // `assistant_admin` value can never impersonate a new assistant type.
+        if ($assignment->assistant_type !== $user->role->value) {
+            return [];
+        }
+
+        $delegated = $assignment->delegated_permissions;
+        if (! is_array($delegated) || $delegated === []) {
+            return [];
+        }
+
+        $delegatedKeys = array_values(array_filter($delegated, 'is_string'));
+
+        $ceiling = self::delegablePermissionKeys(
+            $assignment->assistant_type === UserRole::AssistantGeneralSecretary->value
+                ? UserRole::AssistantGeneralSecretary
+                : UserRole::AssistantStageAdmin,
+        );
+
+        $effective = array_values(array_intersect($delegatedKeys, $ceiling));
+
+        // An assistant can never exceed the principal that appointed them.
+        $principal = $assignment->principal;
+        if (! $principal instanceof User) {
+            return [];
+        }
+
+        $principalPermissions = self::permissionsForRole($principal->role->value);
+
+        return array_values(array_intersect($effective, $principalPermissions));
     }
 
     public static function clearCache(): void
@@ -92,39 +164,23 @@ class Permission extends Model
         }
     }
 
-    /** @return array<int, array{key: string, name: string, group: string|null}> */
+    /**
+     * Derived from `PermissionKey`, so the enum is the only place a key is
+     * written as a literal. `RouteAuthorizationCoverageTest` asserts the two
+     * cannot drift.
+     *
+     * @return array<int, array{key: string, name: string, group: string|null}>
+     */
     public static function defaultPermissions(): array
     {
-        return [
-            ['key' => 'manage_members', 'name' => 'Manage Members', 'group' => 'users'],
-            ['key' => 'manage_servants', 'name' => 'Manage Servants', 'group' => 'users'],
-            ['key' => 'manage_users', 'name' => 'Manage All Users', 'group' => 'users'],
-            ['key' => 'view_users', 'name' => 'View Users', 'group' => 'users'],
-            ['key' => 'manage_events', 'name' => 'Manage Events', 'group' => 'events'],
-            ['key' => 'view_events', 'name' => 'View Events', 'group' => 'events'],
-            ['key' => 'manage_event_registrations', 'name' => 'Manage Event Registrations', 'group' => 'events'],
-            ['key' => 'manage_event_payments', 'name' => 'Manage Event Payments', 'group' => 'events'],
-            ['key' => 'view_event_reports', 'name' => 'View Event Reports', 'group' => 'events'],
-            ['key' => 'manage_class_years', 'name' => 'Manage Class Years', 'group' => 'classes'],
-            ['key' => 'view_class_years', 'name' => 'View Class Years', 'group' => 'classes'],
-            ['key' => 'manage_attendance', 'name' => 'Manage Attendance', 'group' => 'attendance'],
-            ['key' => 'record_attendance', 'name' => 'Record Attendance', 'group' => 'attendance'],
-            ['key' => 'view_attendance', 'name' => 'View Attendance', 'group' => 'attendance'],
-            ['key' => 'manage_invites', 'name' => 'Manage Invites', 'group' => 'invites'],
-            ['key' => 'view_invites', 'name' => 'View Invites', 'group' => 'invites'],
-            ['key' => 'manage_feedback', 'name' => 'Manage Feedback', 'group' => 'feedback'],
-            ['key' => 'view_feedback', 'name' => 'View Feedback', 'group' => 'feedback'],
-            ['key' => 'manage_verses', 'name' => 'Manage Daily Verses', 'group' => 'verses'],
-            ['key' => 'view_verses', 'name' => 'View Daily Verses', 'group' => 'verses'],
-            ['key' => 'manage_attendance_contexts', 'name' => 'Manage Attendance Contexts', 'group' => 'attendance'],
-            ['key' => 'view_analytics', 'name' => 'View Analytics', 'group' => 'analytics'],
-            ['key' => 'manage_church_settings', 'name' => 'Manage Church Settings', 'group' => 'settings'],
-            ['key' => 'manage_points', 'name' => 'Manage Points', 'group' => 'points'],
-            ['key' => 'view_points', 'name' => 'View Points', 'group' => 'points'],
-            ['key' => 'manage_membership_requests', 'name' => 'Manage Membership Requests', 'group' => 'users'],
-            ['key' => 'view_membership_requests', 'name' => 'View Membership Requests', 'group' => 'users'],
-            ['key' => 'submit_feedback', 'name' => 'Submit Feedback', 'group' => 'feedback'],
-        ];
+        return array_map(
+            static fn (PermissionKey $permission): array => [
+                'key' => $permission->value,
+                'name' => $permission->label(),
+                'group' => $permission->group(),
+            ],
+            PermissionKey::cases(),
+        );
     }
 
     /** @return array<string, array<int, string>> */
@@ -135,36 +191,63 @@ class Permission extends Model
             // never hold church-level permissions (manage_users, etc.). They
             // deliberately have NO entry here.
             UserRole::Admin->value => self::adminPermissionKeys(),
-            UserRole::AssistantAdmin->value => self::adminPermissionKeys(),
+            // Assistant roles are deliberately absent: their authority comes
+            // only from an active `assistant_assignments` row
+            // (`Permission::permissionsForUser()`), never from the role value.
+            // `AssistantAdmin` is retained as a data value only and therefore
+            // maps to the empty set.
             UserRole::StageAdmin->value => array_values(array_diff(
                 self::adminPermissionKeys(),
-                ['manage_church_settings', 'manage_attendance_contexts'],
+                self::keys(PermissionKey::ManageChurchSettings, PermissionKey::ManageAttendanceContexts),
             )),
             UserRole::StageSecretary->value => array_values(array_diff(
                 self::adminPermissionKeys(),
-                ['manage_church_settings', 'manage_attendance_contexts'],
+                self::keys(PermissionKey::ManageChurchSettings, PermissionKey::ManageAttendanceContexts),
             )),
-            UserRole::Servant->value => [
-                'view_users',
-                'view_events', 'manage_events',
-                'manage_event_registrations', 'view_event_reports',
-                'view_class_years',
-                'record_attendance', 'view_attendance',
-                'manage_invites', 'view_invites',
-                'view_feedback',
-                'view_verses', 'manage_verses',
-                'manage_attendance_contexts',
-                'view_points',
-            ],
-            UserRole::Member->value => [
-                'view_events',
-                'view_class_years',
-                'view_attendance',
-                'view_verses',
-                'view_points',
-                'submit_feedback',
-            ],
+            UserRole::Servant->value => self::keys(
+                PermissionKey::ViewUsers,
+                PermissionKey::ViewEvents,
+                PermissionKey::ManageEvents,
+                PermissionKey::ManageEventRegistrations,
+                PermissionKey::ViewEventReports,
+                PermissionKey::ViewClassYears,
+                PermissionKey::RecordAttendance,
+                PermissionKey::ViewAttendance,
+                PermissionKey::ManageInvites,
+                PermissionKey::ViewInvites,
+                PermissionKey::ViewFeedback,
+                PermissionKey::ViewVerses,
+                PermissionKey::ManageVerses,
+                PermissionKey::ManageAttendanceContexts,
+                PermissionKey::ViewPoints,
+            ),
+            UserRole::Member->value => self::keys(
+                PermissionKey::ViewEvents,
+                PermissionKey::ViewClassYears,
+                PermissionKey::ViewAttendance,
+                PermissionKey::ViewVerses,
+                PermissionKey::ViewPoints,
+                PermissionKey::SubmitFeedback,
+            ),
         ];
+    }
+
+    /**
+     * The ceiling of permissions a principal may delegate to an assistant type.
+     *
+     * The effective set is this ceiling ∩ the principal's own permissions ∩
+     * the explicit `delegated_permissions` stored on the assignment.
+     *
+     * @return array<int, string>
+     */
+    public static function delegablePermissionKeys(UserRole $assistantRole): array
+    {
+        return $assistantRole === UserRole::AssistantGeneralSecretary
+            ? self::adminPermissionKeys()
+            : array_values(array_diff(
+                self::adminPermissionKeys(),
+                self::keys(PermissionKey::ManageChurchSettings, PermissionKey::ManageAttendanceContexts),
+            ));
     }
 
     /**
@@ -172,20 +255,48 @@ class Permission extends Model
      */
     private static function adminPermissionKeys(): array
     {
-        return [
-            'manage_members', 'manage_servants', 'manage_users', 'view_users',
-            'manage_events', 'view_events',
-            'manage_event_registrations', 'manage_event_payments', 'view_event_reports',
-            'manage_class_years', 'view_class_years',
-            'manage_attendance', 'record_attendance', 'view_attendance',
-            'manage_invites', 'view_invites',
-            'manage_feedback', 'view_feedback',
-            'manage_verses', 'view_verses',
-            'manage_attendance_contexts',
-            'view_analytics',
-            'manage_church_settings',
-            'manage_points', 'view_points',
-            'manage_membership_requests', 'view_membership_requests',
-        ];
+        return self::keys(
+            PermissionKey::ManageMembers,
+            PermissionKey::ManageServants,
+            PermissionKey::ManageUsers,
+            PermissionKey::ViewUsers,
+            PermissionKey::ManageEvents,
+            PermissionKey::ViewEvents,
+            PermissionKey::ManageEventRegistrations,
+            PermissionKey::ManageEventPayments,
+            PermissionKey::ViewEventReports,
+            PermissionKey::ManageClassYears,
+            PermissionKey::ViewClassYears,
+            PermissionKey::ManageAttendance,
+            PermissionKey::RecordAttendance,
+            PermissionKey::ViewAttendance,
+            PermissionKey::ManageInvites,
+            PermissionKey::ViewInvites,
+            PermissionKey::ManageFeedback,
+            PermissionKey::ViewFeedback,
+            PermissionKey::ManageVerses,
+            PermissionKey::ViewVerses,
+            PermissionKey::ManageAttendanceContexts,
+            PermissionKey::ViewAnalytics,
+            PermissionKey::ManageChurchSettings,
+            PermissionKey::ManagePoints,
+            PermissionKey::ViewPoints,
+            PermissionKey::ManageMembershipRequests,
+            PermissionKey::ViewMembershipRequests,
+        );
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private static function keys(PermissionKey ...$permissions): array
+    {
+        $keys = [];
+
+        foreach ($permissions as $permission) {
+            $keys[] = $permission->value;
+        }
+
+        return $keys;
     }
 }

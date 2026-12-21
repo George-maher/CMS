@@ -5,7 +5,7 @@ namespace App\Services;
 use App\Contracts\EmailVerificationServiceInterface;
 use App\Contracts\MailConfigurationValidatorInterface;
 use App\Enums\EmailVerificationOutcome;
-use App\Models\Scopes\ChurchScope;
+use App\Models\Scopes\UserTenantScope;
 use App\Models\User;
 use App\Notifications\VerifyEmailNotification;
 use Illuminate\Support\Carbon;
@@ -85,7 +85,7 @@ class EmailVerificationService implements EmailVerificationServiceInterface
         // Public endpoint: the account is looked up by an untrusted address, so
         // the tenant scope must be bypassed explicitly. The response to the
         // caller is uniform regardless of what happens here.
-        $user = User::withoutGlobalScope(ChurchScope::class)
+        $user = User::withoutGlobalScope(UserTenantScope::class)
             ->where('email', $email)
             ->first();
 
@@ -113,7 +113,7 @@ class EmailVerificationService implements EmailVerificationServiceInterface
 
     public function verify(string $email, string $rawToken): EmailVerificationOutcome
     {
-        $user = User::withoutGlobalScope(ChurchScope::class)
+        $user = User::withoutGlobalScope(UserTenantScope::class)
             ->where('email', $email)
             ->first();
 
@@ -179,7 +179,7 @@ class EmailVerificationService implements EmailVerificationServiceInterface
 
         // Single use: consuming the token nulls the stored hash, so a replay of
         // the same link cannot succeed a second time.
-        $consumed = User::withoutGlobalScope(ChurchScope::class)
+        $consumed = User::withoutGlobalScope(UserTenantScope::class)
             ->whereKey($user->getKey())
             ->where('email_verified_at', null)
             ->where('email_verification_token', $storedHash)

@@ -21,49 +21,14 @@ class ChurchDeletionController extends Controller
     {
         $churches = $this->churchDeletionService->getDeletedChurches($request);
 
-        return response()->json([
-            'data' => $churches->items(),
-            'meta' => [
-                'current_page' => $churches->currentPage(),
-                'last_page' => $churches->lastPage(),
-                'per_page' => $churches->perPage(),
-                'total' => $churches->total(),
-            ],
-        ]);
+        return $this->success($churches->items(), 'Success.', 200, ['current_page' => $churches->currentPage(), 'last_page' => $churches->lastPage(), 'per_page' => $churches->perPage(), 'total' => $churches->total()]);
     }
 
     public function deletedDetail(int $id): JsonResponse
     {
         $church = $this->churchDeletionService->getDeletedChurchDetail($id);
 
-        return response()->json([
-            'data' => [
-                'id' => $church->id,
-                'name' => $church->name,
-                'slug' => $church->slug,
-                'service_name' => $church->service_name,
-                'priest_name' => $church->priest_name,
-                'main_servant_name' => $church->main_servant_name,
-                'priest_phone' => $church->priest_phone,
-                'phone' => $church->phone,
-                'address' => $church->address,
-                'contact_email' => $church->contact_email,
-                'description' => $church->description,
-                'is_active' => $church->is_active,
-                'is_suspended' => $church->is_suspended,
-                'deleted_at' => $church->deleted_at?->toISOString(),
-                'deleted_by' => $church->deletedBy ? [
-                    'id' => $church->deletedBy->id,
-                    'name' => $church->deletedBy->name,
-                    'email' => $church->deletedBy->email,
-                ] : null,
-                'deletion_type' => $church->deletion_type,
-                'recoverable_until' => $church->recoverable_until?->toISOString(),
-                'member_count' => $church->users_count ?? $church->users()->count(),
-                'created_at' => $church->created_at?->toISOString(),
-                'updated_at' => $church->updated_at?->toISOString(),
-            ],
-        ]);
+        return $this->success(['id' => $church->id, 'name' => $church->name, 'slug' => $church->slug, 'service_name' => $church->service_name, 'priest_name' => $church->priest_name, 'main_servant_name' => $church->main_servant_name, 'priest_phone' => $church->priest_phone, 'phone' => $church->phone, 'address' => $church->address, 'contact_email' => $church->contact_email, 'description' => $church->description, 'is_active' => $church->is_active, 'is_suspended' => $church->is_suspended, 'deleted_at' => $church->deleted_at?->toISOString(), 'deleted_by' => $church->deletedBy ? ['id' => $church->deletedBy->id, 'name' => $church->deletedBy->name, 'email' => $church->deletedBy->email] : null, 'deletion_type' => $church->deletion_type, 'recoverable_until' => $church->recoverable_until?->toISOString(), 'member_count' => $church->users_count ?? $church->users()->count(), 'created_at' => $church->created_at?->toISOString(), 'updated_at' => $church->updated_at?->toISOString()]);
     }
 
     public function summary(int $id): JsonResponse
@@ -82,7 +47,7 @@ class ChurchDeletionController extends Controller
             $summary['days_until_purge'] = $church->daysUntilPurge();
         }
 
-        return response()->json(['data' => $summary]);
+        return $this->success($summary);
     }
 
     public function softDelete(DeleteChurchRequest $request, int $id): JsonResponse
@@ -93,10 +58,7 @@ class ChurchDeletionController extends Controller
         $admin = $request->user();
         $this->churchDeletionService->softDelete($church, $admin);
 
-        return response()->json([
-            'message' => __('church_deletion.soft_deleted'),
-            'data' => new ChurchResource($church->fresh() ?? $church),
-        ]);
+        return $this->success(new ChurchResource($church->fresh() ?? $church), __('church_deletion.soft_deleted'), 200);
     }
 
     public function restore(DeleteChurchRequest $request, int $id): JsonResponse
@@ -107,10 +69,7 @@ class ChurchDeletionController extends Controller
         $admin = $request->user();
         $restored = $this->churchDeletionService->restore($church, $admin);
 
-        return response()->json([
-            'message' => __('church_deletion.restored'),
-            'data' => new ChurchResource($restored),
-        ]);
+        return $this->success(new ChurchResource($restored), __('church_deletion.restored'), 200);
     }
 
     public function hardDelete(DeleteChurchRequest $request, int $id): JsonResponse
@@ -121,8 +80,6 @@ class ChurchDeletionController extends Controller
         $admin = $request->user();
         $this->churchDeletionService->hardDelete($church, $admin);
 
-        return response()->json([
-            'message' => __('church_deletion.hard_deleted'),
-        ]);
+        return $this->success(null, __('church_deletion.hard_deleted'));
     }
 }

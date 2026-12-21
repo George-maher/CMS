@@ -11,7 +11,7 @@ interface FeedbackServiceInterface
 
     /** @param array<string, mixed> $filters */
     /** @param array<int, int>|int|null $classYearIds */
-    /** @return array<string, mixed> */
+    /** @return array{data: mixed, meta: array<string, mixed>, unresolved_count: int} */
     public function list(int $perPage = 15, array $filters = [], array|int|null $classYearIds = null): array;
 
     /** @return array<string, mixed> */

@@ -1,0 +1,38 @@
+﻿== Connectivity ==
+  church_postgres/church_management -> church_management
+  church_restore_verify/church_management_restore -> church_management_restore
+== Scalar parity ==
+
+Check                        Source                     Restored                   Match
+-----                        ------                     --------                   -----
+table_count                  45                         45                          True
+migrations_count             120                        120                         True
+migrations_last              120                        120                         True
+fk_constraints_count         116                        116                         True
+unique_constraints_count     181                        181                         True
+indexes_count                185                        185                         True
+extensions                   pgcrypto,plpgsql,uuid-ossp pgcrypto,plpgsql,uuid-ossp  True
+users_count                  22                         22                          True
+churches_count               3                          3                           True
+attendances_count            3                          3                           True
+points_count                 3                          3                           True
+qr_invites_count             7                          7                           True
+personal_access_tokens_count 8                          8                           True
+stages_count                 4                          4                           True
+classes_count                3                          3                           True
+audit_logs_count             42                         42                          True
+
+
+
+== Table list parity ==
+  identical_table_list=True (45 tables)
+== Per-table exact row count parity ==
+  VOLATILE runtime table: sessions source=182 restored_snapshot=177 (delta=+5 created after dump)
+  compared_tables=45 mismatches=0 volatile_runtime_tables=1
+== Foreign-key orphan check (all FKs, restored DB) ==
+  unvalidated_fk_constraints=0
+  fk_checked=116 orphan_rows=0
+== Tenant relationship sanity (restored) ==
+  tables_with_church_id=29 tenant_orphans=0
+
+RESULT: PASS — restored database matches source

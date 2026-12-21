@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\HtmlSanitize;
 use App\Rules\NotPlaceholder;
 use App\Rules\PhoneRule;
 use Illuminate\Contracts\Validation\Validator;
@@ -58,7 +59,7 @@ class RegisterRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:255', new NotPlaceholder],
+            'name' => ['required', 'string', 'max:255', new NotPlaceholder, new HtmlSanitize],
             'email' => ['required', 'email', 'unique:users,email', new NotPlaceholder],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'invite_token' => ['required', 'string', 'size:64'],
@@ -69,8 +70,10 @@ class RegisterRequest extends FormRequest
             // invitation does not already determine them. AuthService performs
             // the authoritative tenant/stage/church validation.
             'phone' => ['required', new PhoneRule, new NotPlaceholder],
+            // A member has exactly one address. The legacy `member_address`
+            // column is kept for existing rows, but registration no longer
+            // accepts a second address field.
             'address' => ['required', 'string', 'max:500', new NotPlaceholder],
-            'member_address' => ['sometimes', 'string', 'max:500', new NotPlaceholder],
             'avatar' => ['sometimes', 'image', 'mimes:jpeg,jpg,png,webp', 'max:2048'],
         ];
     }

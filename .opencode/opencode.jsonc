@@ -1,0 +1,39 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "playwright-mcp": {
+        "url": "http://localhost:3000",
+        "transport": "streamable-http",
+        "description": "Playwright MCP server for browser automation and testing",
+        "autoApprove": [
+          "browser.*",
+          "page.*",
+          "element.*",
+          "screenshot*",
+          "trace*",
+          "video*"
+        ]
+      }
+    }
+  },
+  "skills": {
+    "enabled": [
+      "web-pentest",
+      "wstg-web-pentest",
+      "playwright-mcp"
+    ]
+  },
+  "instructions": {
+    "project": {
+      "name": "Church Management System",
+      "playwright": {
+        "baseUrl": "http://localhost:5173",
+        "outputDir": "test-results",
+        "trace": "on",
+        "screenshot": "on",
+        "video": "off"
+      }
+    }
+  }
+}

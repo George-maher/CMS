@@ -27,12 +27,14 @@ class AttendanceContextPolicy
     public function create(User $user): bool
     {
         // Stage admins are read-only for attendance contexts.
-        return $user->isAdmin() || $user->isAssistantAdmin() || $user->isServant();
+        // Assistant General Secretary may also create contexts within their
+        // delegated scope (principal's church).
+        return $user->isAdmin() || $user->isActiveAssistantGeneralSecretary() || $user->isServant();
     }
 
     public function update(User $user, ?AttendanceContext $context = null): bool
     {
-        if (! ($user->isAdmin() || $user->isServant())) {
+        if (! ($user->isAdmin() || $user->isServant() || $user->isActiveAssistantGeneralSecretary())) {
             return false;
         }
 
@@ -41,7 +43,7 @@ class AttendanceContextPolicy
 
     public function delete(User $user, ?AttendanceContext $context = null): bool
     {
-        if (! ($user->isAdmin() || $user->isAssistantAdmin() || $user->isServant())) {
+        if (! ($user->isAdmin() || $user->isActiveAssistantGeneralSecretary() || $user->isServant())) {
             return false;
         }
 
@@ -50,7 +52,7 @@ class AttendanceContextPolicy
 
     public function toggleActive(User $user, ?AttendanceContext $context = null): bool
     {
-        if (! ($user->isAdmin() || $user->isAssistantAdmin())) {
+        if (! ($user->isAdmin() || $user->isActiveAssistantGeneralSecretary())) {
             return false;
         }
 
@@ -59,7 +61,7 @@ class AttendanceContextPolicy
 
     public function restore(User $user, ?AttendanceContext $context = null): bool
     {
-        if (! ($user->isAdmin() || $user->isAssistantAdmin() || $user->isServant())) {
+        if (! ($user->isAdmin() || $user->isActiveAssistantGeneralSecretary() || $user->isServant())) {
             return false;
         }
 

@@ -26,6 +26,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Signed URL lifetime
+    |--------------------------------------------------------------------------
+    |
+    | Identity documents and church-permission letters live in private buckets
+    | and are only ever handed out through short-lived signed URLs. Keep this
+    | short: a leaked URL stops working on its own.
+    |
+    */
+
+    'signed_url_ttl' => (int) env('SUPABASE_SIGNED_URL_TTL', 900),
+
+    /*
+    |--------------------------------------------------------------------------
     | Allowed image types
     |--------------------------------------------------------------------------
     |
@@ -67,11 +80,11 @@ return [
         ],
         'documents' => [
             'name' => 'documents',
-            'public' => true,
+            'public' => false,
         ],
         'ids' => [
             'name' => 'ids',
-            'public' => true,
+            'public' => false,
         ],
         'attachments' => [
             'name' => 'attachments',

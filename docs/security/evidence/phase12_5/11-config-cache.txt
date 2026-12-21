@@ -1,0 +1,9 @@
+﻿# Laravel config cache behaviour
+
+before test: backend/bootstrap/cache/config.php absent
+php artisan config:cache -> 'Configuration cached successfully.'; bootstrap/cache/config.php exists
+effective config from cache: sslmode=prefer, default=pgsql
+php artisan config:clear -> 'Configuration cache cleared successfully.'; bootstrap/cache/config.php absent again
+
+backend/docker-entrypoint.sh removes bootstrap/cache/config.php unconditionally (line ~106) and rebuilds it with
+'php artisan config:cache' only in production mode AFTER runtime env validation, so a cached config cannot pin an older/wrong sslmode.

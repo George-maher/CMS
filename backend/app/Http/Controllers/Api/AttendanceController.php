@@ -28,6 +28,34 @@ class AttendanceController extends Controller
     ) {}
 
     /**
+     * Resolve which user's attendance the caller may read.
+     *
+     * Authorization is decided by ScopeResolver::canAccessUser() alone. The
+     * previous implementation enumerated roles in an if/elseif chain, so a
+     * role added to UserScope but not to that chain would have been silently
+     * authorised; correctness must not depend on remembering a second list.
+     *
+     * A denied request falls back to the caller's own id, which is the
+     * behaviour every role already had and keeps the response shape stable.
+     */
+    private function resolveAttendanceTargetId(User $user, ?int $userId): int
+    {
+        $ownId = (int) $user->id;
+
+        if ($userId === null || $userId === $ownId) {
+            return $ownId;
+        }
+
+        $member = User::byChurch()->find($userId);
+
+        if ($member === null || ! $this->canAccessMember($user, $member)) {
+            return $ownId;
+        }
+
+        return (int) $member->id;
+    }
+
+    /**
      * Whether the acting user may view/manage a given member.
      */
     private function canAccessMember(User $actor, User $member): bool
@@ -46,7 +74,7 @@ class AttendanceController extends Controller
             return null;
         }
 
-        if ($user->isAdmin() || $user->isAssistantAdmin()) {
+        if ($user->isAdmin() || $user->isActiveAssistantGeneralSecretary()) {
             return null;
         }
 
@@ -68,10 +96,10 @@ class AttendanceController extends Controller
         /** @var string $memberId */
         $memberId = $validated['member_id'];
 
-        if (! $user->isAdmin() && ! $user->isAssistantAdmin()) {
+        if (! $user->isAdmin() && ! $user->isActiveAssistantGeneralSecretary()) {
             $member = User::byChurch()->byMemberId($memberId)->first();
             if (! $member || ! $this->canAccessMember($user, $member)) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+                return $this->forbidden('Forbidden.');
             }
         }
 
@@ -89,13 +117,7 @@ class AttendanceController extends Controller
             method: $method,
         );
 
-        return response()->json([
-            'message' => 'Attendance recorded successfully.',
-            'data' => [
-                'attendance' => new AttendanceResource($result['attendance']),
-                'points_earned' => $result['points_earned'],
-            ],
-        ], 201);
+        return $this->created(['attendance' => new AttendanceResource($result['attendance']), 'points_earned' => $result['points_earned']], 'Attendance recorded successfully.');
     }
 
     public function record(RecordAttendanceRequest $request): JsonResponse
@@ -103,11 +125,11 @@ class AttendanceController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        if (! $user->isAdmin() && ! $user->isAssistantAdmin()) {
+        if (! $user->isAdmin() && ! $user->isActiveAssistantGeneralSecretary()) {
             $qrToken = $request->str('qr_token', '');
             $member = User::byChurch()->byAttendanceQrToken((string) $qrToken)->first();
             if (! $member || ! $this->canAccessMember($user, $member)) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+                return $this->forbidden('Forbidden.');
             }
         }
 
@@ -126,13 +148,7 @@ class AttendanceController extends Controller
             method: $method,
         );
 
-        return response()->json([
-            'message' => 'Attendance recorded successfully.',
-            'data' => [
-                'attendance' => new AttendanceResource($result['attendance']),
-                'points_earned' => $result['points_earned'],
-            ],
-        ], 201);
+        return $this->created(['attendance' => new AttendanceResource($result['attendance']), 'points_earned' => $result['points_earned']], 'Attendance recorded successfully.');
     }
 
     public function contextSummary(Request $request): JsonResponse
@@ -151,7 +167,7 @@ class AttendanceController extends Controller
             $requestedClassId = $request->integer('class_id');
             $classe = Classe::query()->where('id', $requestedClassId)->first();
             if ($classe === null || ! $this->scopeResolver->canAccessClass($user, $classe)) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+                return $this->forbidden('Forbidden.');
             }
             $classYearIds = [$requestedClassId];
         } else {
@@ -169,7 +185,7 @@ class AttendanceController extends Controller
             classYearIds: $classYearIds,
         );
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     public function contextDetails(Request $request): JsonResponse
@@ -216,7 +232,7 @@ class AttendanceController extends Controller
         if ($servantId !== null && $servantId !== (int) $user->id) {
             $targetServant = User::byChurch()->find($servantId);
             if ($targetServant === null || ! $this->scopeResolver->canAccessUser($user, $targetServant)) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+                return $this->forbidden('Forbidden.');
             }
         }
 
@@ -229,7 +245,7 @@ class AttendanceController extends Controller
             perPage: $request->integer('per_page', 15),
         );
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     public function lookupByMemberId(Request $request, string $memberId): JsonResponse
@@ -244,17 +260,13 @@ class AttendanceController extends Controller
             ]);
         }
 
-        if (! $user->isAdmin() && ! $user->isAssistantAdmin() && ! $this->canAccessMember($user, $member)) {
+        if (! $user->isAdmin() && ! $user->isActiveAssistantGeneralSecretary() && ! $this->canAccessMember($user, $member)) {
             throw ValidationException::withMessages([
                 'member_id' => ['Member not found.'],
             ]);
         }
 
-        return response()->json([
-            'data' => [
-                'member' => new UserResource($member),
-            ],
-        ]);
+        return $this->success(['member' => new UserResource($member)]);
     }
 
     /**
@@ -273,8 +285,8 @@ class AttendanceController extends Controller
         $user = $request->user();
 
         // Only roles already authorized to record attendance may search.
-        if (! $user->isAdmin() && ! $user->isAssistantAdmin() && ! $user->isServant() && ! $user->isStageAdmin()) {
-            return response()->json(['message' => 'Forbidden.'], 403);
+        if (! $user->isAdmin() && ! $user->isActiveAssistantGeneralSecretary() && ! $user->isActiveAssistantStageAdmin() && ! $user->isServant() && ! $user->isStageAdmin()) {
+            return $this->forbidden('Forbidden.');
         }
 
         $perPageInput = $validated['per_page'] ?? 15;
@@ -291,10 +303,7 @@ class AttendanceController extends Controller
         if ($user->isServant() || $user->isStageAdmin()) {
             $allowedClassIds = $this->allowedClassScope($user);
             if (empty($allowedClassIds)) {
-                return response()->json([
-                    'data' => [],
-                    'meta' => ['current_page' => 1, 'last_page' => 1, 'per_page' => $perPage, 'total' => 0],
-                ]);
+                return $this->success([], 'Success.', 200, ['current_page' => 1, 'last_page' => 1, 'per_page' => $perPage, 'total' => 0]);
             }
             $query->whereIn('class_id', $allowedClassIds);
         }
@@ -311,15 +320,7 @@ class AttendanceController extends Controller
 
         $paginator = $query->paginate($perPage);
 
-        return response()->json([
-            'data' => UserResource::collection($paginator->items()),
-            'meta' => [
-                'current_page' => $paginator->currentPage(),
-                'last_page' => $paginator->lastPage(),
-                'per_page' => $paginator->perPage(),
-                'total' => $paginator->total(),
-            ],
-        ]);
+        return $this->success(UserResource::collection($paginator->items()), 'Success.', 200, ['current_page' => $paginator->currentPage(), 'last_page' => $paginator->lastPage(), 'per_page' => $paginator->perPage(), 'total' => $paginator->total()]);
     }
 
     public function lookupByToken(Request $request, string $qrToken): JsonResponse
@@ -328,8 +329,8 @@ class AttendanceController extends Controller
         $user = $request->user();
         $member = User::byChurch()->byAttendanceQrToken($qrToken)->first();
 
-        if ($member && ! $user->isAdmin() && ! $user->isAssistantAdmin() && ! $this->canAccessMember($user, $member)) {
-            return response()->json(['message' => 'Member not found.'], 404);
+        if ($member && ! $user->isAdmin() && ! $user->isActiveAssistantGeneralSecretary() && ! $this->canAccessMember($user, $member)) {
+            return $this->notFound('Member not found.');
         }
 
         $attendanceContextId = null;
@@ -354,7 +355,7 @@ class AttendanceController extends Controller
         }
 
         if (! $member && ! $attendanceContextId) {
-            return response()->json(['message' => 'Member not found.'], 404);
+            return $this->notFound('Member not found.');
         }
 
         $responseData = [];
@@ -377,29 +378,14 @@ class AttendanceController extends Controller
             ] : null;
         }
 
-        return response()->json([
-            'data' => $responseData,
-        ]);
+        return $this->success($responseData);
     }
 
     public function history(Request $request, ?int $userId = null): JsonResponse
     {
         /** @var User $user */
         $user = $request->user();
-        /** @var int $id */
-        $id = $userId ?? (int) $user->id;
-
-        // Member can only view their own history
-        if ($user->role === UserRole::Member) {
-            $id = (int) $user->id;
-        }
-        // Servant or stage admin can only view members in scope
-        elseif (($user->role === UserRole::Servant || $user->isStageAdmin()) && $id !== (int) $user->id) {
-            $member = User::byChurch()->find($id);
-            if (! $member || ! $this->canAccessMember($user, $member)) {
-                $id = (int) $user->id;
-            }
-        }
+        $id = $this->resolveAttendanceTargetId($user, $userId);
 
         /** @var int $perPage */
         $perPage = $request->integer('per_page', 15);
@@ -408,10 +394,7 @@ class AttendanceController extends Controller
             perPage: $perPage,
         );
 
-        return response()->json([
-            'data' => AttendanceResource::collection($result['data']),
-            'meta' => $result['meta'],
-        ]);
+        return $this->success(AttendanceResource::collection($result['data']), 'Success.', 200, $result['meta']);
     }
 
     public function byClass(Request $request, int $classYearId): JsonResponse
@@ -422,7 +405,7 @@ class AttendanceController extends Controller
             /** @var array<int, int>|null $allowedClassIds */
             $allowedClassIds = $this->allowedClassScope($user);
             if ($allowedClassIds !== null && ! in_array($classYearId, $allowedClassIds)) {
-                return response()->json(['message' => 'Unauthorized access to another class.'], 403);
+                return $this->forbidden('Unauthorized access to another class.');
             }
         }
 
@@ -439,7 +422,7 @@ class AttendanceController extends Controller
             perPage: $perPage,
         );
 
-        return response()->json([
+        return $this->respondWithPayload([
             'data' => AttendanceResource::collection($result['data']),
             'count' => $result['count'],
             'meta' => $result['meta'] ?? null,
@@ -456,7 +439,7 @@ class AttendanceController extends Controller
             : null;
 
         if (($user->role === UserRole::Servant || $user->isStageAdmin()) && empty($classYearIds)) {
-            return response()->json(['data' => [], 'count' => 0, 'meta' => ['current_page' => 1, 'last_page' => 1, 'per_page' => 15, 'total' => 0]]);
+            return $this->respondWithPayload(['data' => [], 'count' => 0, 'meta' => ['current_page' => 1, 'last_page' => 1, 'per_page' => 15, 'total' => 0]]);
         }
 
         $result = $this->attendanceService->getTodayAttendance(
@@ -464,7 +447,7 @@ class AttendanceController extends Controller
             perPage: $request->integer('per_page', 15),
         );
 
-        return response()->json([
+        return $this->respondWithPayload([
             'data' => AttendanceResource::collection($result['data']),
             'count' => $result['count'],
             'meta' => $result['meta'] ?? null,
@@ -492,7 +475,7 @@ class AttendanceController extends Controller
             /** @var array<int, int>|null $allowedClassIds */
             $allowedClassIds = $this->allowedClassScope($user);
             if (empty($allowedClassIds)) {
-                return response()->json(['data' => [], 'meta' => ['current_page' => 1, 'last_page' => 1, 'per_page' => 15, 'total' => 0]]);
+                return $this->success([], 'Success.', 200, ['current_page' => 1, 'last_page' => 1, 'per_page' => 15, 'total' => 0]);
             }
             /** @var int|null $validatedClassId */
             $validatedClassId = $validated['class_id'] ?? null;
@@ -507,7 +490,7 @@ class AttendanceController extends Controller
             perPage: $request->integer('per_page', 15),
         );
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     public function absentMembers(Request $request): JsonResponse
@@ -516,12 +499,7 @@ class AttendanceController extends Controller
         $user = $request->user();
 
         if (! $request->has('class_id')) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Validation failed.',
-                'errors' => ['class_id' => ['The class id field is required.']],
-                'code' => 'VALIDATION_ERROR',
-            ], 422);
+            return $this->validationError('Validation failed.', ['class_id' => ['The class id field is required.']]);
         }
 
         $classYearId = $request->integer('class_id');
@@ -541,21 +519,21 @@ class AttendanceController extends Controller
             if (! empty($servantClassIds) && ($classYearId === 0 || ! in_array($classYearId, $servantClassIds))) {
                 $classYearId = $servantClassIds[0];
             } elseif (empty($servantClassIds)) {
-                return response()->json(['data' => ['summary' => ['total_members' => 0, 'present_count' => 0, 'absent_count' => 0], 'absent_members' => []]]);
+                return $this->success(['summary' => ['total_members' => 0, 'present_count' => 0, 'absent_count' => 0], 'absent_members' => []]);
             }
             // If the requested class is not the servant's class, return 403
             if (! in_array($classYearId, $servantClassIds)) {
-                return response()->json(['message' => 'Unauthorized access to another class\'s members.'], 403);
+                return $this->forbidden('Unauthorized access to another class\'s members.');
             }
         } elseif (! $user->isPlatformAdmin()) {
             // Non-servant callers: the class must exist inside their church
             // (Classe carries ChurchScope) and inside their stage/class scope.
             $classe = Classe::find($classYearId);
             if ($classe === null) {
-                return response()->json(['message' => 'Class not found.'], 404);
+                return $this->notFound('Class not found.');
             }
             if (! $this->scopeResolver->canAccessClass($user, $classe)) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+                return $this->forbidden('Forbidden.');
             }
         }
 
@@ -568,7 +546,7 @@ class AttendanceController extends Controller
             dateTo: $dateTo,
         );
 
-        return response()->json(['data' => $result]);
+        return $this->success($result);
     }
 
     public function stageStats(Request $request): JsonResponse
@@ -576,13 +554,13 @@ class AttendanceController extends Controller
         /** @var User $user */
         $user = $request->user();
         if (! $user->isStageAdmin() || $user->church_id === null) {
-            return response()->json(['message' => 'Forbidden.'], 403);
+            return $this->forbidden('Forbidden.');
         }
 
         $stageIds = $this->scopeResolver->allowedStageIds($user);
         $classIds = $this->scopeResolver->allowedClassIds($user);
         if (count($stageIds) !== 1 || $classIds === null) {
-            return response()->json(['message' => 'Forbidden.'], 403);
+            return $this->forbidden('Forbidden.');
         }
 
         /** @var array<string, mixed> $validated */
@@ -611,7 +589,7 @@ class AttendanceController extends Controller
                 })
                 ->exists();
             if (! $context) {
-                return response()->json(['message' => 'Not found.'], 404);
+                return $this->notFound('Not found.');
             }
         }
 
@@ -623,32 +601,17 @@ class AttendanceController extends Controller
             contextId: $contextId,
         );
 
-        return response()->json(['data' => $result]);
+        return $this->success($result);
     }
 
     public function stats(Request $request, ?int $userId = null): JsonResponse
     {
         /** @var User $user */
         $user = $request->user();
-        /** @var int $id */
-        $id = $userId ?? (int) $user->id;
-
-        // Member can only view their own stats
-        if ($user->role === UserRole::Member) {
-            $id = (int) $user->id;
-        }
-        // Servant or stage admin can only view stats of members in scope
-        elseif (($user->role === UserRole::Servant || $user->isStageAdmin()) && $id !== (int) $user->id) {
-            $member = User::byChurch()->find($id);
-            if (! $member || ! $this->canAccessMember($user, $member)) {
-                $id = (int) $user->id;
-            }
-        }
+        $id = $this->resolveAttendanceTargetId($user, $userId);
 
         $result = $this->attendanceService->getAttendanceStats($id);
 
-        return response()->json([
-            'data' => $result,
-        ]);
+        return $this->success($result);
     }
 }

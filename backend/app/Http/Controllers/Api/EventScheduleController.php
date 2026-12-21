@@ -27,12 +27,10 @@ class EventScheduleController extends Controller
         $event = Event::query()->find($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
-        return response()->json([
-            'data' => EventSessionResource::collection($event->sessions),
-        ]);
+        return $this->success(EventSessionResource::collection($event->sessions));
     }
 
     public function sessionsStore(Request $request, int $id): JsonResponse
@@ -40,7 +38,7 @@ class EventScheduleController extends Controller
         $event = Event::query()->find($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         /** @var array<string, mixed> $data */
@@ -48,10 +46,7 @@ class EventScheduleController extends Controller
 
         $session = $this->scheduleService->createSession($event, $data);
 
-        return response()->json([
-            'message' => 'Session created.',
-            'data' => new EventSessionResource($session),
-        ], 201);
+        return $this->created(new EventSessionResource($session), 'Session created.');
     }
 
     public function sessionsUpdate(Request $request, int $id, int $sessionId): JsonResponse
@@ -59,7 +54,7 @@ class EventScheduleController extends Controller
         $event = Event::query()->find($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         /** @var array<string, mixed> $data */
@@ -67,10 +62,7 @@ class EventScheduleController extends Controller
 
         $session = $this->scheduleService->updateSession($event, $sessionId, $data);
 
-        return response()->json([
-            'message' => 'Session updated.',
-            'data' => new EventSessionResource($session),
-        ]);
+        return $this->success(new EventSessionResource($session), 'Session updated.', 200);
     }
 
     public function sessionsDestroy(int $id, int $sessionId): JsonResponse
@@ -78,14 +70,12 @@ class EventScheduleController extends Controller
         $event = Event::query()->find($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         $this->scheduleService->deleteSession($event, $sessionId);
 
-        return response()->json([
-            'message' => 'Session deleted.',
-        ]);
+        return $this->success(null, 'Session deleted.');
     }
 
     /*
@@ -97,12 +87,10 @@ class EventScheduleController extends Controller
         $event = Event::query()->find($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
-        return response()->json([
-            'data' => EventSpeakerResource::collection($event->speakers),
-        ]);
+        return $this->success(EventSpeakerResource::collection($event->speakers));
     }
 
     public function speakersStore(StoreEventSpeakerRequest $request, int $id): JsonResponse
@@ -110,7 +98,7 @@ class EventScheduleController extends Controller
         $event = Event::query()->find($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         /** @var array<string, mixed> $data */
@@ -118,10 +106,7 @@ class EventScheduleController extends Controller
 
         $speaker = $this->scheduleService->createSpeaker($event, $data);
 
-        return response()->json([
-            'message' => 'Speaker added.',
-            'data' => new EventSpeakerResource($speaker),
-        ], 201);
+        return $this->created(new EventSpeakerResource($speaker), 'Speaker added.');
     }
 
     public function speakersUpdate(StoreEventSpeakerRequest $request, int $id, int $speakerId): JsonResponse
@@ -129,7 +114,7 @@ class EventScheduleController extends Controller
         $event = Event::query()->find($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         /** @var array<string, mixed> $data */
@@ -137,10 +122,7 @@ class EventScheduleController extends Controller
 
         $speaker = $this->scheduleService->updateSpeaker($event, $speakerId, $data);
 
-        return response()->json([
-            'message' => 'Speaker updated.',
-            'data' => new EventSpeakerResource($speaker),
-        ]);
+        return $this->success(new EventSpeakerResource($speaker), 'Speaker updated.', 200);
     }
 
     public function speakersDestroy(int $id, int $speakerId): JsonResponse
@@ -148,14 +130,12 @@ class EventScheduleController extends Controller
         $event = Event::query()->find($id);
 
         if (! $event) {
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $this->notFound('Event not found.');
         }
 
         $this->scheduleService->deleteSpeaker($event, $speakerId);
 
-        return response()->json([
-            'message' => 'Speaker removed.',
-        ]);
+        return $this->success(null, 'Speaker removed.');
     }
 
     /**

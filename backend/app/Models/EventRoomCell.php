@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Traits\BelongsToChurch;
+use App\Traits\DerivesChurchFromParent;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -9,6 +11,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property int $church_id
  * @property int $room_id
  * @property int $cell_number
  * @property string $type
@@ -20,6 +23,15 @@ use Illuminate\Support\Carbon;
  */
 class EventRoomCell extends Model
 {
+    use BelongsToChurch;
+    use DerivesChurchFromParent;
+
+    /** @return array{0: class-string<Model>, 1: string}|null */
+    protected static function churchParentSource(): ?array
+    {
+        return [EventRoom::class, 'room_id'];
+    }
+
     protected $fillable = [
         'room_id',
         'cell_number',

@@ -59,8 +59,8 @@ export default function InviteStageClassSelector({
     ?? null
 
   return (
-    <div className="rounded-lg border border-primary-200 bg-primary-50 p-4 dark:bg-primary-900/20">
-      <h3 className="mb-4 text-sm font-medium text-primary-800 dark:text-primary-300">
+    <div className="rounded-lg border border-primary-200 bg-primary-50 p-4">
+      <h3 className="mb-4 text-sm font-medium text-primary-800">
         {t('auth.selectStageClass')}
       </h3>
 

@@ -320,6 +320,20 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        // Refresh token rotation — 10 attempts/min per IP+token and 30/min
+        // per IP so guessing and replay floods are both bounded.
+        RateLimiter::for('refresh', function (Request $request) {
+            $refreshIp = (string) $request->ip();
+            $rawToken = $request->input('refresh_token');
+            $tokenKey = is_string($rawToken) && $rawToken !== '' ? hash('sha256', $rawToken) : 'none';
+            $respond = fn (Request $request, array $headers) => self::rateLimitResponse($request, $headers);
+
+            return [
+                Limit::perMinute(10)->by('refresh:'.$refreshIp.'|'.$tokenKey)->response($respond),
+                Limit::perMinute(30)->by('refresh-ip:'.$refreshIp)->response($respond),
+            ];
+        });
+
         // Email verification — 10 attempts/minute per IP
         RateLimiter::for('verify-email', function (Request $request) {
             return Limit::perMinute(10)

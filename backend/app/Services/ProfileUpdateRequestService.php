@@ -8,7 +8,9 @@ use App\Contracts\ProfileUpdateRequestServiceInterface;
 use App\Contracts\ScopeResolverInterface;
 use App\Enums\ProfileUpdateRequestStatus;
 use App\Models\ProfileUpdateRequest;
+use App\Models\Scopes\UserTenantScope;
 use App\Models\User;
+use App\Support\PlainText;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
@@ -76,7 +78,8 @@ class ProfileUpdateRequestService implements ProfileUpdateRequestServiceInterfac
 
             // Validate email uniqueness if changing
             if (isset($newValues['email']) && $newValues['email'] !== $oldValues['email']) {
-                $exists = User::where('email', $newValues['email'])
+                $exists = User::withoutGlobalScope(UserTenantScope::class)
+                    ->where('email', $newValues['email'])
                     ->where('id', '!=', $userId)
                     ->exists();
                 if ($exists) {
@@ -88,7 +91,8 @@ class ProfileUpdateRequestService implements ProfileUpdateRequestServiceInterfac
 
             // Validate phone uniqueness if changing
             if (isset($newValues['phone']) && $newValues['phone'] !== ($oldValues['phone'] ?? '')) {
-                $exists = User::where('phone', $newValues['phone'])
+                $exists = User::withoutGlobalScope(UserTenantScope::class)
+                    ->where('phone', $newValues['phone'])
                     ->where('id', '!=', $userId)
                     ->exists();
                 if ($exists) {
@@ -104,7 +108,7 @@ class ProfileUpdateRequestService implements ProfileUpdateRequestServiceInterfac
             $request = ProfileUpdateRequest::create([
                 'user_id' => $userId,
                 'church_id' => $user->church_id,
-                'reviewer_id' => $reviewerId,
+                'reviewed_by' => $reviewerId,
                 'status' => ProfileUpdateRequestStatus::Pending,
                 'old_values' => $oldValues,
                 'new_values' => $newValues,
@@ -126,7 +130,7 @@ class ProfileUpdateRequestService implements ProfileUpdateRequestServiceInterfac
             Log::info('Profile update request submitted', [
                 'profile_update_request_id' => $request->id,
                 'user_id' => $userId,
-                'reviewer_id' => $reviewerId,
+                'reviewed_by' => $reviewerId,
             ]);
 
             return [
@@ -171,8 +175,14 @@ class ProfileUpdateRequestService implements ProfileUpdateRequestServiceInterfac
                 ]);
             }
 
-            // Validate new values again before applying
-            $newValues = $request->new_values;
+            // Validate new values again before applying. The stored payload is
+            // re-filtered to the only fields this request type may change:
+            // approval must never become a privilege-escalation path by writing
+            // `role`, `scope`, `church_id`, `stage_id`, `class_id` or similar.
+            $storedValues = $request->new_values;
+            $newValues = is_array($storedValues)
+                ? array_intersect_key($storedValues, array_flip(['name', 'phone', 'email', 'address']))
+                : [];
             $user = $request->user;
 
             if (! $user) {
@@ -182,7 +192,8 @@ class ProfileUpdateRequestService implements ProfileUpdateRequestServiceInterfac
             }
 
             if (isset($newValues['email']) && $newValues['email'] !== $user->email) {
-                $emailTaken = User::where('email', $newValues['email'])
+                $emailTaken = User::withoutGlobalScope(UserTenantScope::class)
+                    ->where('email', $newValues['email'])
                     ->where('id', '!=', $user->id)
                     ->exists();
                 if ($emailTaken) {
@@ -193,7 +204,8 @@ class ProfileUpdateRequestService implements ProfileUpdateRequestServiceInterfac
             }
 
             if (isset($newValues['phone']) && $newValues['phone'] !== ($user->phone ?? '')) {
-                $phoneTaken = User::where('phone', $newValues['phone'])
+                $phoneTaken = User::withoutGlobalScope(UserTenantScope::class)
+                    ->where('phone', $newValues['phone'])
                     ->where('id', '!=', $user->id)
                     ->exists();
                 if ($phoneTaken) {
@@ -201,6 +213,13 @@ class ProfileUpdateRequestService implements ProfileUpdateRequestServiceInterfac
                         'phone' => [__('profile_update_requests.phone_taken')],
                     ]);
                 }
+            }
+
+            // Reject name containing markup through the approval path (defense-in-depth)
+            if (isset($newValues['name']) && ! PlainText::isValid($newValues['name'])) {
+                throw ValidationException::withMessages([
+                    'name' => __('validation.plain_text', ['attribute' => 'name']),
+                ]);
             }
 
             // Apply changes
@@ -544,7 +563,7 @@ class ProfileUpdateRequestService implements ProfileUpdateRequestServiceInterfac
 
     private function notifyResponsibleServant(ProfileUpdateRequest $request, User $member): void
     {
-        $reviewerId = $request->reviewer_id;
+        $reviewerId = $request->reviewed_by;
         if ($reviewerId === null) {
             Log::warning('No responsible servant found for profile update request', [
                 'profile_update_request_id' => $request->id,
@@ -565,7 +584,7 @@ class ProfileUpdateRequestService implements ProfileUpdateRequestServiceInterfac
         } catch (\Exception $e) {
             Log::warning('Failed to create profile update notification for servant', [
                 'profile_update_request_id' => $request->id,
-                'reviewer_id' => $reviewerId,
+                'reviewed_by' => $reviewerId,
                 'error' => $e->getMessage(),
             ]);
         }

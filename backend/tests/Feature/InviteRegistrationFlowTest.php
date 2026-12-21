@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Contracts\FileUploadServiceInterface;
 use App\Enums\QRInviteType;
 use App\Enums\UserRole;
 use App\Models\Church;
@@ -10,7 +11,11 @@ use App\Models\QRInvite;
 use App\Models\Stage;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Mockery\MockInterface;
+use RuntimeException;
 use Tests\TestCase;
 
 class InviteRegistrationFlowTest extends TestCase
@@ -454,5 +459,166 @@ class InviteRegistrationFlowTest extends TestCase
         $this->assertSame($church->id, $user->church_id);
         $this->assertSame('01012345678', $user->phone);
         $this->assertSame('12 Nile Street, Cairo', $user->address);
+    }
+
+    /**
+     * A member registering through a QR invitation can upload a profile photo.
+     * The file must be stored against the created account (never against a
+     * client-supplied id) and stay reachable after login.
+     */
+    public function test_invite_registration_persists_uploaded_avatar(): void
+    {
+        config(['filesystems.default' => 'local']);
+        Storage::fake('public');
+
+        $church = Church::factory()->create();
+        $admin = User::factory()->create([
+            'role' => UserRole::Admin,
+            'church_id' => $church->id,
+        ]);
+
+        $invite = $this->createMemberInvite($church, $admin, str_repeat('f', 64));
+
+        $avatar = $this->pngUpload();
+
+        $this->post('/api/v1/auth/register', [
+            'name' => 'Photo Member',
+            'email' => 'photo.member@login.test',
+            'password' => 'Test@1234',
+            'password_confirmation' => 'Test@1234',
+            'birthday' => '1995-05-15',
+            'phone' => '01012345678',
+            'address' => '12 Nile Street, Cairo',
+            'invite_token' => $invite->token,
+            'avatar' => $avatar,
+        ], ['Accept' => 'application/json'])->assertStatus(201);
+
+        $user = User::where('email', 'photo.member@login.test')->firstOrFail();
+
+        $this->assertNotNull($user->avatar);
+        $this->assertSame($church->id, $user->church_id);
+        Storage::disk('public')->assertExists($user->avatar);
+
+        // Persisted for later sessions: the login response resolves the stored
+        // key to a browsable URL.
+        $login = $this->postJson('/api/v1/auth/login', [
+            'email' => 'photo.member@login.test',
+            'password' => 'Test@1234',
+        ])->assertStatus(200);
+
+        $avatarUrl = $login->json('data.user.avatar');
+        $this->assertIsString($avatarUrl);
+        $this->assertStringContainsString($user->avatar, $avatarUrl);
+    }
+
+    /**
+     * A storage failure must surface as a field-level validation error the
+     * client can display, not as an unhandled 500.
+     */
+    public function test_avatar_upload_failure_returns_a_localized_validation_error(): void
+    {
+        $church = Church::factory()->create();
+        $admin = User::factory()->create([
+            'role' => UserRole::Admin,
+            'church_id' => $church->id,
+        ]);
+        $invite = $this->createMemberInvite($church, $admin, str_repeat('g', 64));
+
+        $this->mock(FileUploadServiceInterface::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('uploadProfileImage')
+                ->once()
+                ->andThrow(new RuntimeException('storage unavailable'));
+        });
+
+        $response = $this->post('/api/v1/auth/register', [
+            'name' => 'Broken Upload',
+            'email' => 'broken.upload@login.test',
+            'password' => 'Test@1234',
+            'password_confirmation' => 'Test@1234',
+            'birthday' => '1995-05-15',
+            'phone' => '01012345678',
+            'address' => '12 Nile Street, Cairo',
+            'invite_token' => $invite->token,
+            'avatar' => $this->pngUpload(),
+        ], ['Accept' => 'application/json']);
+
+        $response->assertStatus(422)
+            ->assertJsonValidationErrors(['avatar']);
+
+        $this->assertSame(__('auth.avatar_upload_failed'), $response->json('errors.avatar.0'));
+        $this->assertDatabaseMissing('users', ['email' => 'broken.upload@login.test']);
+    }
+
+    /**
+     * The photo is stored before the account is created, so a rejected
+     * registration (duplicate email, expired invite, …) must not leave the
+     * file orphaned in the profiles bucket.
+     */
+    public function test_failed_registration_removes_the_uploaded_avatar(): void
+    {
+        config(['filesystems.default' => 'local']);
+        Storage::fake('public');
+
+        $church = Church::factory()->create();
+        $admin = User::factory()->create([
+            'role' => UserRole::Admin,
+            'church_id' => $church->id,
+        ]);
+        $invite = $this->createMemberInvite($church, $admin, str_repeat('h', 64));
+
+        User::factory()->create([
+            'email' => 'taken.member@login.test',
+            'church_id' => $church->id,
+            'role' => UserRole::Member,
+        ]);
+
+        $this->post('/api/v1/auth/register', [
+            'name' => 'Duplicate Member',
+            'email' => 'taken.member@login.test',
+            'password' => 'Test@1234',
+            'password_confirmation' => 'Test@1234',
+            'birthday' => '1995-05-15',
+            'phone' => '01012345678',
+            'address' => '12 Nile Street, Cairo',
+            'invite_token' => $invite->token,
+            'avatar' => $this->pngUpload(),
+        ], ['Accept' => 'application/json'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['email']);
+
+        $this->assertSame([], Storage::disk('public')->allFiles('profiles'));
+        // The registration was rejected: only the pre-existing account remains.
+        $this->assertSame(1, User::where('email', 'taken.member@login.test')->count());
+    }
+
+    private function createMemberInvite(Church $church, User $admin, string $token): QRInvite
+    {
+        return QRInvite::create([
+            'type' => QRInviteType::ServantToMemberInvite,
+            'token' => $token,
+            'created_by' => $admin->id,
+            'church_id' => $church->id,
+            'expires_at' => now()->addHours(4),
+            'is_single_use' => true,
+            'max_uses' => 1,
+            'use_count' => 0,
+        ]);
+    }
+
+    /**
+     * A real 1x1 PNG: the `image` rule needs valid image bytes and the test
+     * environment does not enable GD.
+     */
+    private function pngUpload(string $name = 'avatar.png'): UploadedFile
+    {
+        $path = tempnam(sys_get_temp_dir(), 'avatar').'.png';
+        $png = base64_decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+            true,
+        );
+        $this->assertIsString($png);
+        file_put_contents($path, $png);
+
+        return new UploadedFile($path, $name, 'image/png', null, true);
     }
 }

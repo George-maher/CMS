@@ -38,11 +38,39 @@ class MigrationRollbackTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * The newest migrations, newest first, down to and including
-     * 2026_09_13_000002 — the qr_invites stage_id migration whose down() was
-     * broken. Bump this whenever a migration newer than that one is added.
+     * The qr_invites stage_id migration whose down() was broken. Everything at
+     * or above it in the migration list is rolled back to undo it.
      */
-    private const ROLLBACK_STEPS = 11;
+    private const QR_INVITES_STAGE_MIGRATION = '2026_09_13_000002_add_stage_id_to_qr_invites';
+
+    /**
+     * The composite-tenant-constraint migration. Everything at or above it is
+     * rolled back so its down() runs.
+     */
+    private const COMPOSITE_TENANT_MIGRATION = '2026_09_29_000001_add_composite_tenant_foreign_keys';
+
+    /**
+     * How many `migrate:rollback --step` iterations are needed to undo
+     * $target and every migration applied after it.
+     *
+     * Derived from the migration directory instead of a hardcoded number: the
+     * previous constants (12 and 9) silently stopped covering the target as
+     * soon as newer migrations were added, which is exactly how this test
+     * rotted. Reading the filenames keeps the window correct by construction.
+     */
+    private function rollbackStepsTo(string $target): int
+    {
+        $migrations = collect(glob(database_path('migrations/*.php')))
+            ->map(static fn (string $path): string => basename($path, '.php'))
+            ->sort()
+            ->values();
+
+        $index = $migrations->search($target, true);
+
+        $this->assertNotFalse($index, "migration {$target} must exist.");
+
+        return $migrations->count() - (int) $index;
+    }
 
     public function test_tenant_migrations_roll_back_and_re_apply_cleanly(): void
     {
@@ -58,7 +86,7 @@ class MigrationRollbackTest extends TestCase
         // `mockConsoleOutput = false` (a Windows workaround), which makes
         // $this->artisan() return a plain int instead of a PendingCommand.
         $this->assertSame(0, Artisan::call('migrate:rollback', [
-            '--step' => self::ROLLBACK_STEPS,
+            '--step' => $this->rollbackStepsTo(self::QR_INVITES_STAGE_MIGRATION),
             '--force' => true,
         ]));
 
@@ -84,14 +112,16 @@ class MigrationRollbackTest extends TestCase
 
     public function test_composite_tenant_constraints_can_be_dropped_and_recreated(): void
     {
-        // Roll back the newest migration plus every migration layered above the
-        // composite-tenant-constraint migration, so that migration is undone.
-        // Five now: events.stage_id, purpose, servant_assignment,
-        // class_secretary, composite.
+        // Undo the composite-tenant-constraint migration and everything layered
+        // above it. The window is derived, so adding a migration never silently
+        // stops covering the target.
         $this->assertSame(
             0,
-            Artisan::call('migrate:rollback', ['--step' => 8, '--force' => true]),
-            'rolling back the five newest migrations must succeed.'
+            Artisan::call('migrate:rollback', [
+                '--step' => $this->rollbackStepsTo(self::COMPOSITE_TENANT_MIGRATION),
+                '--force' => true,
+            ]),
+            'rolling back the migrations at and above the composite-tenant one must succeed.'
         );
 
         $this->assertSame(
@@ -107,9 +137,24 @@ class MigrationRollbackTest extends TestCase
         );
 
         $this->assertSame(
-            7,
+            $this->expectedCompositeConstraintCount(),
             $this->compositeConstraintCount(),
-            're-applying recreates all seven composite tenant constraints.'
+            're-applying recreates every composite tenant constraint declared by the migration.'
+        );
+    }
+
+    /**
+     * Number of composite tenant foreign keys the migration declares, read from
+     * the migration source so the expectation cannot drift from the schema.
+     */
+    private function expectedCompositeConstraintCount(): int
+    {
+        $path = database_path('migrations/'.self::COMPOSITE_TENANT_MIGRATION.'.php');
+        $this->assertFileExists($path);
+
+        return preg_match_all(
+            "/'\\w+_church_(?:stage|class)_fk'/",
+            (string) file_get_contents($path)
         );
     }
 

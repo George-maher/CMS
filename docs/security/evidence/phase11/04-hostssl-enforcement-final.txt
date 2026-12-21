@@ -1,0 +1,19 @@
+﻿=== PostgreSQL hostssl enforcement runtime check (2026-12-19) ===
+Policy: pg_hba.conf line 100 is "hostssl all all all scram-sha-256"; any host line allowing non-TLS TCP is superseded for all TCP clients.
+
+--- dev church_postgres ---
+server ssl=on; ssl_cert_file=ssl/server.crt; ssl_key_file=ssl/server.key; ssl_min_protocol_version=TLSv1.2
+pg_hba first hostssl rule: line 100 hostssl all all all scram-sha-256
+church_app sslmode=disable -> exit 2, FATAL: no pg_hba.conf entry for host "172.18.0.4", user "church_app", database "church_management", no encryption
+church_app sslmode=require -> exit 0, church_app|ssl=true|tls=TLSv1.3|cipher=TLS_AES_256_GCM_SHA384
+
+--- prodtest church_postgres (production image chproject_postgres:phase11-prod) ---
+server ssl=on; ssl_cert_file=ssl/server.crt; ssl_key_file=ssl/server.key; ssl_min_protocol_version=TLSv1.2
+pg_hba first hostssl rule: line 100 hostssl all all all scram-sha-256
+church_app sslmode=disable -> exit 2, FATAL: no pg_hba.conf entry for host "172.19.0.4", user "church_app", database "church_management", no encryption
+church_app sslmode=require -> exit 0, church_app|ssl=true|tls=TLSv1.3|cipher=TLS_AES_256_GCM_SHA384
+
+--- cross-reference ---
+Laravel PDO negative/positive verification: 04-laravel-church-app-ssl-clean.txt (dev and prodtest_app).
+Server certificate verification (verify-full root-cert requirement, hostname mismatch rejection, non-SSL rejection): 04-postgres-ssl-clean.txt.
+Note: disable-fail FATAL host addresses differ per connection attempt (client container IPs), so the exact IPs above are illustrative from this capture; the FATAL text and "no encryption" reason are verbatim.

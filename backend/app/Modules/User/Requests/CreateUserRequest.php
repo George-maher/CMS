@@ -3,6 +3,7 @@
 namespace App\Modules\User\Requests;
 
 use App\Enums\UserRole;
+use App\Rules\HtmlSanitize;
 use App\Rules\NotPlaceholder;
 use App\Rules\PhoneRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -24,7 +25,7 @@ class CreateUserRequest extends FormRequest
         $allowedRoles = array_diff(UserRole::values(), [UserRole::PlatformAdmin->value]);
 
         return [
-            'name' => ['required', 'string', 'max:255', new NotPlaceholder],
+            'name' => ['required', 'string', 'max:255', new NotPlaceholder, new HtmlSanitize],
             'email' => ['required', 'email', 'unique:users,email', new NotPlaceholder],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'role' => ['required', Rule::in($allowedRoles)],

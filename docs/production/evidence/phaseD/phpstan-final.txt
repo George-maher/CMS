@@ -1,0 +1,10 @@
+﻿php.exe : Note: Using configuration file D:\xampp\htdocs\CHproject\backend\phpstan.neon.dist.
+At line:1 char:8
++ $out = & php vendor/phpstan/phpstan/phpstan analyse --level=max --mem ...
++        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Note: Using con...stan.neon.dist.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+ [OK] No errors                                                                                                        
+

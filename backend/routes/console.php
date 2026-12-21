@@ -28,3 +28,10 @@ Schedule::command('app:clean-audit-logs --days=90 --force')
     ->withoutOverlapping()
     ->runInBackground()
     ->appendOutputTo(storage_path('logs/scheduler-audit.log'));
+
+// Schedule daily tenant:audit (CI gate + production resilience)
+Schedule::command('tenant:audit')
+    ->dailyAt('02:00')
+    ->withoutOverlapping()
+    ->runInBackground()
+    ->appendOutputTo(storage_path('logs/scheduler-tenant-audit.log'));

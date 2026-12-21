@@ -10,6 +10,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach } from 'vitest'
 import { clearAllData } from '@/lib/db'
+import { clearAuthSession } from '@/lib/authStore'
 
 /**
  * Reset persisted state between tests.
@@ -28,10 +29,12 @@ import { clearAllData } from '@/lib/db'
 beforeEach(async () => {
   localStorage.clear()
   sessionStorage.clear()
+  clearAuthSession()
   await clearAllData()
 })
 
 afterEach(() => {
   localStorage.clear()
   sessionStorage.clear()
+  clearAuthSession()
 })

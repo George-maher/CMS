@@ -26,7 +26,7 @@
  * in a local environment. That coincidence is exactly why the assertion below
  * pins an ABSOLUTE production URL rather than the dev default.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const request = vi.fn()
 
@@ -64,6 +64,16 @@ vi.stubEnv('VITE_API_URL', PRODUCTION_API_URL)
 const { addToSyncQueue } = await import('@/lib/db')
 const { trySyncAll } = await import('@/lib/sync')
 const { resolveApiUrl, API_BASE_URL } = await import('@/lib/apiUrl')
+const { setAuthSession, clearAuthSession } = await import('@/lib/authStore')
+
+const LIVE_TOKEN = 'memory-access-token'
+
+function signIn(token = LIVE_TOKEN) {
+  setAuthSession(
+    { id: 1, name: 'User 1', email: 'u1@test.com', role: 'admin', church_id: 1 } as never,
+    { token, refreshToken: 'refresh-1', sessionId: 1 },
+  )
+}
 
 async function seedQueue(endpoint: string): Promise<void> {
   await addToSyncQueue({
@@ -71,7 +81,6 @@ async function seedQueue(endpoint: string): Promise<void> {
     endpoint,
     method: 'POST',
     body: { qr_token: 'tok', attendance_context_id: 3 },
-    token: 'tenant-a-token',
     status: 'pending',
     retries: 0,
   })
@@ -81,6 +90,11 @@ describe('offline replay under the production VITE_API_URL', () => {
   beforeEach(() => {
     request.mockReset()
     request.mockResolvedValue({ status: 200, data: {} })
+    signIn()
+  })
+
+  afterEach(() => {
+    clearAuthSession()
   })
 
   it('replays to a URL carrying the /api/v1 prefix', async () => {
@@ -108,11 +122,11 @@ describe('offline replay under the production VITE_API_URL', () => {
     expect(resolveApiUrl('/attendances/record')).toBe(`${API_BASE_URL}/attendances/record`)
   })
 
-  it('preserves the bearer token on the replayed request', async () => {
+  it('uses the live in-memory bearer token on the replayed request', async () => {
     await seedQueue('/attendances/record')
     await trySyncAll()
 
     const sent = asReplayedRequest(request, 0) as { headers: Record<string, string> }
-    expect(sent.headers.Authorization).toBe('Bearer tenant-a-token')
+    expect(sent.headers.Authorization).toBe(`Bearer ${LIVE_TOKEN}`)
   })
 })

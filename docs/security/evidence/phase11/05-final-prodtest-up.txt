@@ -1,0 +1,23 @@
+﻿docker :  Container prodtest_postgres Running 
+At line:8 char:8
++ $out = docker compose -f docker-compose.production.yml up -d 2>&1 | O ...
++        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ( Container prodtest_postgres Running :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ Container prodtest_frontend Running 
+ Container prodtest_app Recreate 
+ Container prodtest_app Recreated 
+ Container prodtest_nginx Recreate 
+ Container prodtest_nginx Recreated 
+ Container prodtest_postgres Waiting 
+ Container prodtest_frontend Waiting 
+ Container prodtest_postgres Healthy 
+ Container prodtest_app Starting 
+ Container prodtest_frontend Healthy 
+ Container prodtest_app Started 
+ Container prodtest_app Waiting 
+ Container prodtest_app Healthy 
+ Container prodtest_nginx Starting 
+ Container prodtest_nginx Started 
+

@@ -4,7 +4,7 @@ namespace App\Contracts;
 
 interface VerseServiceInterface
 {
-    /** @return array<string, mixed> */
+    /** @return array{data: mixed, meta: array<string, mixed>} */
     public function list(int $perPage = 15): array;
 
     /** @return array<string, mixed>|null */

@@ -186,8 +186,12 @@ class TransactionSafetyTest extends TestCase
             'created_by' => $admin->id,
         ]);
 
-        // Create a bus directly since there may not be a factory
+        // Create a bus directly since there may not be a factory.
+        // The raw insert bypasses model events, so the tenant column that
+        // BelongsToChurch/DerivesChurchFromParent would normally fill has to
+        // be supplied explicitly (the column is NOT NULL by design).
         $bus = DB::table('event_buses')->insertGetId([
+            'church_id' => $church->id,
             'event_id' => $event->id,
             'bus_number' => 'BUS-001',
             'capacity' => 50,

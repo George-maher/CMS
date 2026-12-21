@@ -18,10 +18,9 @@ class EventGeneralSecretaryAccessTest extends TestCase
         parent::setUp();
     }
 
-    /** General Secretary = admin OR assistant_admin */
+    /** General Secretary: church-wide administration (Admin only). */
     private const GS_ROLES = [
         UserRole::Admin->value,
-        UserRole::AssistantAdmin->value,
     ];
 
     /** @return array<string, mixed> */

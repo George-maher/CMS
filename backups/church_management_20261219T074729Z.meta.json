@@ -1,0 +1,19 @@
+﻿{
+    "phase":  "11",
+    "database":  "church_management",
+    "source_container":  "church_postgres",
+    "format":  "pg_dump custom (-Fc), zlib -9",
+    "postgres_version":  "postgres (PostgreSQL) 15.20",
+    "file":  "church_management_20261219T074729Z.dump",
+    "bytes":  238740,
+    "sha256":  "4f5b1c235f5d8c2bac2617394ed53a9ad1bd435d0006ab81eb09b44b1d5a5515",
+    "started_utc":  "2026-12-19T07:47:29.2476940Z",
+    "finished_utc":  "2026-12-19T07:47:30.7336510Z",
+    "duration_seconds":  1.49,
+    "dump_exit_code":  0,
+    "pg_restore_list_ok":  true,
+    "archive_entries":  573,
+    "encrypted":  false,
+    "retention_days":  30,
+    "tool":  "scripts/backup_postgres.ps1"
+}

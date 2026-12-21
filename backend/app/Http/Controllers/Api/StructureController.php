@@ -8,9 +8,10 @@ use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\Classe;
 use App\Models\User;
-use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class StructureController extends Controller
 {
@@ -41,12 +42,10 @@ class StructureController extends Controller
                 },
             ));
 
-            return response()->json([
-                'data' => $this->filterStructureClasses($stages, $allowedClasses),
-            ]);
+            return $this->success($this->filterStructureClasses($stages, $allowedClasses));
         }
 
-        return response()->json($this->stageService->structure($search));
+        return $this->respondWithPayload($this->stageService->structure($search));
     }
 
     public function stagesWithClasses(Request $request): JsonResponse
@@ -71,12 +70,10 @@ class StructureController extends Controller
                 },
             ));
 
-            return response()->json([
-                'data' => $this->filterStructureClasses($structure, $allowedClasses, 'stage_id'),
-            ]);
+            return $this->success($this->filterStructureClasses($structure, $allowedClasses, 'stage_id'));
         }
 
-        return response()->json($this->stageService->stagesWithClasses($search));
+        return $this->success($this->stageService->stagesWithClasses($search));
     }
 
     public function myClasses(Request $request): JsonResponse
@@ -93,7 +90,7 @@ class StructureController extends Controller
                     ->orderBy('display_order')
                     ->get(['id', 'name']);
 
-            return response()->json(['data' => $classes]);
+            return $this->success($classes);
         }
 
         // Servants (including class secretaries, whose class is unioned into
@@ -110,14 +107,14 @@ class StructureController extends Controller
                     ->orderBy('display_order')
                     ->get(['id', 'name']);
 
-            return response()->json(['data' => $classes->values()]);
+            return $this->success($classes->values());
         }
 
         $classes = $user->class_id
             ? Classe::byChurch()->whereKey($user->class_id)->get(['id', 'name'])
             : collect();
 
-        return response()->json(['data' => $classes->values()]);
+        return $this->success($classes->values());
     }
 
     public function myClassServants(Request $request): JsonResponse
@@ -127,18 +124,8 @@ class StructureController extends Controller
 
         if ($user->isStageAdmin()) {
             $classIds = $this->scopeResolver->allowedClassIds($user) ?? [];
-            $servants = $classIds === []
-                ? collect()
-                : User::byChurch()
-                    ->whereIn('id', function (Builder $q) use ($classIds) {
-                        $q->select('user_id')
-                            ->from('class_servant')
-                            ->whereIn('class_id', $classIds);
-                    })
-                    ->where('role', UserRole::Servant)
-                    ->get(['id', 'name', 'email', 'phone']);
 
-            return response()->json(['data' => $servants]);
+            return $this->success($this->servantsForClassIds($classIds));
         }
 
         $classId = $user->class_id;
@@ -148,20 +135,39 @@ class StructureController extends Controller
         // the same scope helper used by authorization.
         $classIds = $user->getServantClassIds() ?? ($classId !== null ? [(int) $classId] : []);
 
+        return $this->success($this->servantsForClassIds($classIds));
+    }
+
+    /**
+     * Servants attached to the given classes, inside the caller's church.
+     *
+     * The class/assignment set is supplied by the authorization layer, never
+     * by the client, and the query is still wrapped in `byChurch()` so a stale
+     * or malformed class id can never leak a servant of another tenant.
+     *
+     * The pivot is queried with a Query Builder (`DB::table`) rather than a
+     * closure subquery: `whereIn($column, Closure)` hands the closure a
+     * `Illuminate\Database\Query\Builder` created by `forSubQuery()`, so a
+     * closure type-hinted against the Eloquent builder (as this endpoint once
+     * was) throws a TypeError and turns the whole endpoint into an HTTP 500.
+     * Passing a builder instance instead of a closure removes that mismatch.
+     *
+     * @param  array<int, int>  $classIds
+     * @return Collection<int, User>
+     */
+    private function servantsForClassIds(array $classIds): Collection
+    {
+        $classIds = array_values(array_unique(array_map('intval', $classIds)));
+
         if ($classIds === []) {
-            return response()->json(['data' => []]);
+            return new Collection;
         }
 
-        $servants = User::byChurch()
-            ->whereIn('id', function (Builder $q) use ($classIds) {
-                $q->select('user_id')
-                    ->from('class_servant')
-                    ->whereIn('class_id', $classIds);
-            })
+        return User::byChurch()
+            ->whereIn('id', DB::table('class_servant')->select('user_id')->whereIn('class_id', $classIds))
             ->where('role', UserRole::Servant)
+            ->orderBy('name')
             ->get(['id', 'name', 'email', 'phone']);
-
-        return response()->json(['data' => $servants]);
     }
 
     /**

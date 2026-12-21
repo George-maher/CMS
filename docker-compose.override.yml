@@ -1,3 +1,9 @@
+# ──────────────────────────────────────────────
+# Local development overrides
+# ONLY applies when APP_ENV=local (development)
+# Never applied in production or testing environments.
+# ──────────────────────────────────────────────
+
 services:
 
   # ──────────────────────────────────────────────
@@ -34,6 +40,9 @@ services:
   # ──────────────────────────────────────────────
   # Dev overrides — source mounts for hot reload
   # ──────────────────────────────────────────────
+  # These overrides only apply when APP_ENV=local (development).
+  # In testing or production, the main docker-compose.yml
+  # configuration takes precedence.
   app:
     build:
       target: development
@@ -43,7 +52,7 @@ services:
     environment:
       DB_HOST: postgres
       DB_PORT: "5432"
-      DB_DATABASE: church_management
+      DB_DATABASE: church_management_test
       DB_USERNAME: postgres
       DB_PASSWORD: ${DB_PASSWORD:-postgres}
       DB_SSLMODE: prefer
@@ -67,7 +76,7 @@ services:
     environment:
       DB_HOST: postgres
       DB_PORT: "5432"
-      DB_DATABASE: church_management
+      DB_DATABASE: church_management_test
       DB_USERNAME: postgres
       DB_PASSWORD: ${DB_PASSWORD:-postgres}
       DB_SSLMODE: prefer
@@ -84,7 +93,7 @@ services:
     environment:
       DB_HOST: postgres
       DB_PORT: "5432"
-      DB_DATABASE: church_management
+      DB_DATABASE: church_management_test
       DB_USERNAME: postgres
       DB_PASSWORD: ${DB_PASSWORD:-postgres}
       DB_SSLMODE: prefer
@@ -125,6 +134,3 @@ services:
         limits:
           memory: 1G
           cpus: "1.0"
-
-volumes:
-  postgres_data:

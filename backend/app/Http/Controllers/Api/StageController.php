@@ -37,7 +37,7 @@ class StageController extends Controller
             $result['data'] = $this->filterStages($result['data'] ?? collect(), $user);
         }
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     public function store(StoreStageRequest $request): JsonResponse
@@ -48,10 +48,7 @@ class StageController extends Controller
 
         $result = $this->stageService->create($request->validated());
 
-        return response()->json([
-            'message' => 'Stage created successfully.',
-            'data' => $result['data'],
-        ], 201);
+        return $this->created($result['data'], 'Stage created successfully.');
     }
 
     public function bulkCreate(BulkCreateStagesRequest $request): JsonResponse
@@ -64,10 +61,7 @@ class StageController extends Controller
         $count = $request->integer('count');
         $result = $this->stageService->createBulk($churchId, $count);
 
-        return response()->json([
-            'message' => 'Stages created successfully.',
-            'data' => $result['data'],
-        ], 201);
+        return $this->created($result['data'], 'Stages created successfully.');
     }
 
     public function show(Request $request, int $id): JsonResponse
@@ -78,27 +72,27 @@ class StageController extends Controller
         if ($user !== null && ! $user->isPlatformAdmin()) {
             $stage = Stage::query()->find($id);
             if ($stage === null) {
-                return response()->json(['message' => 'Stage not found.'], 404);
+                return $this->notFound('Stage not found.');
             }
             if (! $this->scopeResolver->canAccessStage($user, $stage)) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+                return $this->forbidden('Forbidden.');
             }
         }
 
         $result = $this->stageService->findById($id);
 
         if (! $result) {
-            return response()->json(['message' => 'Stage not found.'], 404);
+            return $this->notFound('Stage not found.');
         }
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     public function update(Request $request, UpdateStageRequest $validation, int $id): JsonResponse
     {
         $stage = Stage::query()->find($id);
         if ($stage === null) {
-            return response()->json(['message' => 'Stage not found.'], 404);
+            return $this->notFound('Stage not found.');
         }
         $this->authorize('update', $stage);
 
@@ -107,25 +101,20 @@ class StageController extends Controller
         /** @var array<string, mixed>|null $updated */
         $updated = $this->stageService->findById($id);
 
-        return response()->json([
-            'message' => 'Stage updated successfully.',
-            'data' => $updated !== null ? $updated['data'] : null,
-        ]);
+        return $this->success($updated !== null ? $updated['data'] : null, 'Stage updated successfully.', 200);
     }
 
     public function destroy(Request $request, int $id): JsonResponse
     {
         $stage = Stage::query()->find($id);
         if ($stage === null) {
-            return response()->json(['message' => 'Stage not found.'], 404);
+            return $this->notFound('Stage not found.');
         }
         $this->authorize('delete', $stage);
 
         $this->stageService->delete($id);
 
-        return response()->json([
-            'message' => 'Stage deleted successfully.',
-        ]);
+        return $this->success(null, 'Stage deleted successfully.');
     }
 
     public function classes(Request $request, int $id): JsonResponse
@@ -136,10 +125,10 @@ class StageController extends Controller
         if ($user !== null && ! $user->isPlatformAdmin()) {
             $stage = Stage::query()->find($id);
             if ($stage === null) {
-                return response()->json(['message' => 'Stage not found.'], 404);
+                return $this->notFound('Stage not found.');
             }
             if (! $this->scopeResolver->canAccessStage($user, $stage)) {
-                return response()->json(['message' => 'Forbidden.'], 403);
+                return $this->forbidden('Forbidden.');
             }
         }
 
@@ -151,7 +140,7 @@ class StageController extends Controller
             $result['data'] = $this->filterClasses($result['data'] ?? collect(), $user);
         }
 
-        return response()->json($result);
+        return $this->respondWithPayload($result);
     }
 
     /**
