@@ -60,6 +60,9 @@ provision_supabase_ca_cert() {
         return 0
     fi
 
+    # Diagnostics: variable is set and provisioning will proceed
+    log_stage "DB_SSLROOTCERT_BASE64 is set; proceeding with CA cert provisioning."
+
     log_stage "Provisioning Supabase CA certificate from DB_SSLROOTCERT_BASE64..."
 
     # --- Step 1: Strict Base64 decode ---
@@ -80,12 +83,27 @@ provision_supabase_ca_cert() {
         fail_stage "DB_SSLROOTCERT_BASE64 contains invalid Base64 characters."
     fi
 
+    # Diagnostics: input characteristics
+    local encoded_len
+    encoded_len=$(printf '%s' "$var_value" | wc -c)
+    local has_whitespace
+    has_whitespace=$(printf '%s' "$var_value" | grep -c '[[:space:]]' || true)
+    if [ "$has_whitespace" -ne 0 ]; then
+        log_stage "DB_SSLROOTCERT_BASE64 input contains whitespace."
+    fi
+    log_stage "DB_SSLROOTCERT_BASE64 encoded input byte length: $encoded_len"
+
     # Decode to the temp file; base64 -d may produce binary garbage.
     # shellcheck disable=SC2059
     if ! printf '%s' "$var_value" | base64 -d > "$decoded_tmp" 2>/dev/null; then
         rm -f "$decoded_tmp"
         fail_stage "Failed to decode DB_SSLROOTCERT_BASE64."
     fi
+
+    # Diagnostics: decode result
+    local decoded_len
+    decoded_len=$(wc -c < "$decoded_tmp")
+    log_stage "DB_SSLROOTCERT_BASE64 decoded byte length: $decoded_len"
 
     # --- Step 2: Validate that the decoded file is a PEM certificate ---
     # A valid PEM certificate starts with "-----BEGIN CERTIFICATE-----" 
@@ -95,11 +113,34 @@ provision_supabase_ca_cert() {
         fail_stage "Decoded CA certificate is not a valid PEM certificate (missing 'BEGIN CERTIFICATE')."
     fi
 
+    # Diagnostics: PEM header detection
+    local pem_header_detected
+    pem_header_detected=$(grep -c '-----BEGIN CERTIFICATE-----' "$decoded_tmp" 2>/dev/null || true)
+    if [ "$pem_header_detected" -ge 1 ]; then
+        log_stage "Decoded CA certificate PEM header detected."
+    else
+        log_stage "Decoded CA certificate PEM header NOT detected."
+    fi
+
     # Optional: verify the PEM has a matching END marker.
     if ! grep -q '-----END CERTIFICATE-----' "$decoded_tmp" 2>/dev/null; then
         rm -f "$decoded_tmp"
         fail_stage "Decoded CA certificate has no 'END CERTIFICATE' marker."
     fi
+
+    # Diagnostics: PEM footer detection
+    local pem_footer_detected
+    pem_footer_detected=$(grep -c '-----END CERTIFICATE-----' "$decoded_tmp" 2>/dev/null || true)
+    if [ "$pem_footer_detected" -ge 1 ]; then
+        log_stage "Decoded CA certificate PEM footer detected."
+    else
+        log_stage "Decoded CA certificate PEM footer NOT detected."
+    fi
+
+    # Diagnostics: number of PEM certificate blocks
+    local pem_block_count
+    pem_block_count=$(grep -c '-----BEGIN CERTIFICATE-----' "$decoded_tmp" 2>/dev/null || true)
+    log_stage "Decoded CA certificate PEM block count: $pem_block_count"
 
     # --- Step 3: Write atomically to /run/secrets/supabase-ca.crt ---
     local target_file="/run/secrets/supabase-ca.crt"
@@ -147,6 +188,22 @@ provision_supabase_ca_cert() {
 
     # Clean up the decode temp file.
     rm -f "$decoded_tmp"
+
+    # Diagnostics: OpenSSL X.509 parsing and SHA-256 fingerprint
+    if command -v openssl >/dev/null 2>&1; then
+        if openssl x509 -in "$target_file" -noout 2>/dev/null; then
+            log_stage "Decoded certificate passes OpenSSL X.509 parsing."
+            local sha256_fingerprint
+            sha256_fingerprint=$(openssl x509 -in "$target_file" -fingerprint -sha256 -noout 2>/dev/null)
+            if [ -n "$sha256_fingerprint" ]; then
+                log_stage "Decoded certificate SHA-256 fingerprint: $sha256_fingerprint"
+            fi
+        else
+            log_stage "Decoded certificate FAILS OpenSSL X.509 parsing."
+        fi
+    else
+        log_stage "openssl not available; skipping X.509 parsing diagnostics."
+    fi
 
     log_stage "Supabase CA certificate provisioned: PGSSLROOTCERT=$PGSSLROOTCERT"
 }
