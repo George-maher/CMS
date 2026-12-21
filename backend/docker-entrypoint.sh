@@ -41,8 +41,17 @@ provision_supabase_ca_cert() {
     mkdir -p /run/secrets
 
     local var_name="DB_SSLROOTCERT_BASE64"
-    local var_value
-    var_value=$(printf '%s' "${!var_name}" 2>/dev/null)
+    # POSIX-compatible replacement for indirect expansion ${!var_name}.
+    # Only the permitted variable name is resolved; unknown names fall through
+    # to the "unset" branch so provisioning is safely skipped.
+    case "$var_name" in
+        DB_SSLROOTCERT_BASE64)
+            var_value=$(printf '%s' "${DB_SSLROOTCERT_BASE64}" 2>/dev/null)
+            ;;
+        *)
+            var_value=""
+            ;;
+    esac
 
     # If the variable is unset or empty, nothing to do — let the operator
     # manage PGSSLROOTCERT manually if desired.
