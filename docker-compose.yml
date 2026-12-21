@@ -65,6 +65,7 @@ services:
       DB_SSLMODE: ${DB_SSLMODE:-prefer}
       # PDO TLS options
       PGSSLROOTCERT: ${PGSSLROOTCERT:-}
+      DB_SSLROOTCERT_BASE64: ${DB_SSLROOTCERT_BASE64:-}
       DB_EMULATE_PREPARES: ${DB_EMULATE_PREPARES:-false}
 
       DB_USERNAME: ${DB_USERNAME:-postgres}
@@ -181,6 +182,7 @@ services:
       DB_DATABASE: ${DB_DATABASE:-church_management}
       DB_SSLMODE: ${DB_SSLMODE:-prefer}
       PGSSLROOTCERT: ${PGSSLROOTCERT:-}
+      DB_SSLROOTCERT_BASE64: ${DB_SSLROOTCERT_BASE64:-}
       DB_EMULATE_PREPARES: ${DB_EMULATE_PREPARES:-false}
       DB_USERNAME: ${DB_USERNAME:-postgres}
       DB_PASSWORD: ${DB_PASSWORD:-postgres}
@@ -228,6 +230,7 @@ services:
       DB_DATABASE: ${DB_DATABASE:-church_management}
       DB_SSLMODE: ${DB_SSLMODE:-prefer}
       PGSSLROOTCERT: ${PGSSLROOTCERT:-}
+      DB_SSLROOTCERT_BASE64: ${DB_SSLROOTCERT_BASE64:-}
       DB_EMULATE_PREPARES: ${DB_EMULATE_PREPARES:-false}
       DB_USERNAME: ${DB_USERNAME:-postgres}
       DB_PASSWORD: ${DB_PASSWORD:-postgres}

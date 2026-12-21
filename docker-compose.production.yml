@@ -98,6 +98,7 @@ services:
       DB_PASSWORD: ${P11_CHURCH_APP_PASSWORD:?P11_CHURCH_APP_PASSWORD is required}
       DB_SSLMODE: verify-full
       PGSSLROOTCERT: /var/www/pg-tls/server.crt
+      DB_SSLROOTCERT_BASE64: ${DB_SSLROOTCERT_BASE64:-}
       # Migrations are a separate, privileged step; the runtime never migrates.
       RUN_MIGRATIONS: "false"
       RUN_PERMISSION_SEEDER: "false"

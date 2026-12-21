@@ -21,6 +21,130 @@ fail_stage() {
     exit 1
 }
 
+# ═══════════════════════════════════════════════════════════════
+# Supabase CA Certificate Provisioning (Railway + Supabase TLS)
+# ═══════════════════════════════════════════════════════════════
+# Reads DB_SSLROOTCERT_BASE64, decodes it, validates it is a PEM
+# certificate, writes it atomically to /run/secrets/supabase-ca.crt,
+# sets PGSSLROOTCERT for all subsequent processes, and enforces
+# restrictive permissions. Never prints certificate contents or
+# Base64 values.
+#
+# Railway variable: DB_SSLROOTCERT_BASE64 (base64-encoded PEM cert)
+# Output:   /run/secrets/supabase-ca.crt (the decoded CA cert)
+# Env:      PGSSLROOTCERT=/run/secrets/supabase-ca.crt
+# ═══════════════════════════════════════════════════════════════
+
+provision_supabase_ca_cert() {
+    # Ensure /run/secrets directory exists (Docker secrets mount point;
+    # may not exist in all container environments, e.g. bare Railway).
+    mkdir -p /run/secrets
+
+    local var_name="DB_SSLROOTCERT_BASE64"
+    local var_value
+    var_value=$(printf '%s' "${!var_name}" 2>/dev/null)
+
+    # If the variable is unset or empty, nothing to do — let the operator
+    # manage PGSSLROOTCERT manually if desired.
+    if [ -z "$var_value" ]; then
+        log_stage "DB_SSLROOTCERT_BASE64 is not set; skipping CA cert provisioning."
+        return 0
+    fi
+
+    log_stage "Provisioning Supabase CA certificate from DB_SSLROOTCERT_BASE64..."
+
+    # --- Step 1: Strict Base64 decode ---
+    # We decode withoutecho ing the value. Use a temp file to hold the
+    # decoded binary so we can validate it before moving it into place.
+    local decoded_tmp
+    decoded_tmp=$(mktemp /tmp/supabase-ca-decode-XXXXXX)
+    if [ -z "$decoded_tmp" ]; then
+        fail_stage "Failed to create temporary file for Base64 decode."
+    fi
+
+    # Strict Base64 decode: reject characters outside the Base64 alphabet.
+    # tr -d removes valid Base64 chars (+/=), anything remaining is invalid.
+    local garbage
+    garbage=$(printf '%s' "$var_value" | tr -d '+/' | tr -d '=' | grep -c '[^A-Za-z0-9]' || true)
+    if [ "$garbage" -ne 0 ]; then
+        rm -f "$decoded_tmp"
+        fail_stage "DB_SSLROOTCERT_BASE64 contains invalid Base64 characters."
+    fi
+
+    # Decode to the temp file; base64 -d may produce binary garbage.
+    # shellcheck disable=SC2059
+    if ! printf '%s' "$var_value" | base64 -d > "$decoded_tmp" 2>/dev/null; then
+        rm -f "$decoded_tmp"
+        fail_stage "Failed to decode DB_SSLROOTCERT_BASE64."
+    fi
+
+    # --- Step 2: Validate that the decoded file is a PEM certificate ---
+    # A valid PEM certificate starts with "-----BEGIN CERTIFICATE-----" 
+    # (or "-----BEGIN PUBLIC KEY-----" for bare keys, but we want a CA cert).
+    if ! grep -q '-----BEGIN CERTIFICATE-----' "$decoded_tmp" 2>/dev/null; then
+        rm -f "$decoded_tmp"
+        fail_stage "Decoded CA certificate is not a valid PEM certificate (missing 'BEGIN CERTIFICATE')."
+    fi
+
+    # Optional: verify the PEM has a matching END marker.
+    if ! grep -q '-----END CERTIFICATE-----' "$decoded_tmp" 2>/dev/null; then
+        rm -f "$decoded_tmp"
+        fail_stage "Decoded CA certificate has no 'END CERTIFICATE' marker."
+    fi
+
+    # --- Step 3: Write atomically to /run/secrets/supabase-ca.crt ---
+    local target_file="/run/secrets/supabase-ca.crt"
+    local target_tmp
+    target_tmp=$(mktemp /tmp/supabase-ca-target-XXXXXX)
+    if [ -z "$target_tmp" ]; then
+        rm -f "$decoded_tmp"
+        fail_stage "Failed to create temporary file for target certificate."
+    fi
+
+    # Copy decoded content to target temp file, then mv for atomicity.
+    cp "$decoded_tmp" "$target_tmp"
+
+    # --- Step 4: Set restrictive permissions and ownership ---
+    # Write root:root with mode 0600 so only root (the process starting
+    # containers) can read it. The PGSSLROOTCERT path is read by libpq
+    # running as www-data; we must ensure www-data can read it.
+    #
+    # Strategy: chmod 0640 root:root — owner root can read, group root
+    # can read, others cannot. www-data is not in the root group, so we
+    # also add acl or change ownership. However, Railway containers typically
+    # run the app as www-data via setpriv. The simplest cross-platform approach
+    # is to make the file readable by the group that the app runs as, or use
+    # mode 0644 if the threat model allows it (the file contains only a PEM
+    # CA public key, no private key or secret). We opt for 0640 with group
+    # www-data so the app process can read it without root privileges.
+    #
+    # Actually, let's reconsider: the container entrypoint runs as root.
+    # The php-fpm process runs as www-data (via setpriv in supervisord).
+    # libpq needs to read the file. We'll set ownership to root:www-data
+    # and mode 0640.
+    chmod 0640 "$target_tmp"
+    chown root:www-data "$target_tmp"
+
+    # Atomic move into final position.
+    mv "$target_tmp" "$target_file"
+
+    # Ensure final permissions persist (mv preserves the mode of the
+    # source file, but let's be explicit).
+    chmod 0640 "$target_file"
+    chown root:www-data "$target_file"
+
+    # --- Step 5: Export PGSSLROOTCERT for all subsequent processes ---
+    export PGSSLROOTCERT="/run/secrets/supabase-ca.crt"
+
+    # Clean up the decode temp file.
+    rm -f "$decoded_tmp"
+
+    log_stage "Supabase CA certificate provisioned: PGSSLROOTCERT=$PGSSLROOTCERT"
+}
+
+# Provision the CA certificate early, before any Laravel/PHP boot.
+provision_supabase_ca_cert
+
 log_stage "Preparing writable Laravel directories..."
 mkdir -p /var/www/storage/framework/cache/data \
     /var/www/storage/framework/sessions \
@@ -87,6 +211,14 @@ if [ "$PRODUCTION_MODE" -eq 1 ]; then
         BLOCKERS="${BLOCKERS}\n  - DB_SSLMODE must be verify-full in production (TLS with CA and hostname validation)."
     fi
 
+    # When verify-full SSL mode is enforced, the CA certificate must be
+    # available for libpq to validate the server certificate and hostname.
+    # This check must come after the DB_SSLMODE check so that an unverified
+    # DB_SSLMODE does not bypass the PGSSLROOTCERT requirement.
+    if [ "${DB_SSLMODE:-}" = "verify-full" ] && [ -z "${PGSSLROOTCERT:-}" ]; then
+        BLOCKERS="${BLOCKERS}\n  - PGSSLROOTCERT must be set when DB_SSLMODE is verify-full."
+    fi
+
     # When a CA bundle is declared it must be an actual readable file; an
     # unreadable PGSSLROOTCERT would make libpq fall back to ~/.postgresql or
     # fail later with a less actionable message.
@@ -142,7 +274,9 @@ if [ "$PRODUCTION_MODE" -eq 1 ]; then
     database_ready=0
     while [ "$attempt" -le "$DB_MAX_ATTEMPTS" ]; do
         # Boot Laravel only for this connection probe. Suppress exception text
-        # because database URLs may contain credentials.
+        # because database URLs may contain credentials. Output a sanitized
+        # error category to stderr so operators can diagnose without secret
+        # exposure. The category is written on the final attempt only.
         if php -d display_errors=0 -r '
             require "/var/www/vendor/autoload.php";
             $app = require "/var/www/bootstrap/app.php";
@@ -150,10 +284,58 @@ if [ "$PRODUCTION_MODE" -eq 1 ]; then
             try {
                 $app->make("db")->connection()->select("SELECT 1");
                 exit(0);
-            } catch (Throwable) {
+            } catch (PDOException $e) {
+                // Use PDO error code to categorize without exposing secrets.
+                // PDO error codes are numeric; PostgreSQL server codes:
+                //   08xxx = connection related, 28xxx = authorization, 53xxx = resources
+                $code = $e->getCode();
+                // Normalize to integer; SQLSTATE is 5 chars like 08001/28000/53000
+                $sqlcode = is_int($code) ? $code : (is_string($code) ? intval($code) : 0);
+                $sqlstate = $sqlcode ? sprintf('%05d', $sqlcode % 65536) : '00000';
+                if ($sqlcode >= 8000 && $sqlcode <= 8999) {
+                    fwrite(STDERR, "DB_CAT:connection:$sqlstate\n");
+                } elseif ($sqlcode >= 28000 && $sqlcode <= 28999) {
+                    fwrite(STDERR, "DB_CAT:authentication:$sqlstate\n");
+                } elseif ($sqlcode >= 53000 && $sqlcode <= 53999) {
+                    fwrite(STDERR, "DB_CAT:database_not_found:$sqlstate\n");
+                } else {
+                    fwrite(STDERR, "DB_CAT:connection_failure:$sqlstate\n");
+                }
+                exit(1);
+            } catch (Throwable $e) {
+                fwrite(STDERR, "DB_CAT:connection_failure:unknown\n");
                 exit(1);
             }
-        ' >/dev/null 2>&1; then
+        ' >/dev/null 2>/tmp/boot_err_${attempt}.txt; then
+            # Probe failed; read the error category and SQLSTATE from the temp file
+            if [ "$attempt" -eq "$DB_MAX_ATTEMPTS" ]; then
+                if [ -f /tmp/boot_err_${attempt}.txt ] && grep -q '^DB_CAT:' /tmp/boot_err_${attempt}.txt; then
+                    # Format: DB_CAT:category:sqlstate (category is the second colon-separated field)
+                    db_cat=$(grep '^DB_CAT:' /tmp/boot_err_${attempt}.txt | head -1 | cut -d: -f2)
+                else
+                    db_cat="connection_failure"
+                fi
+                case "$db_cat" in
+                    connection)
+                        msg="Database connection failure: unable to resolve or connect to the PostgreSQL host. Check DB_HOST and network egress."
+                        ;;
+                    authentication)
+                        msg="Database authentication failure: invalid username or password for the pooler. Check DB_USERNAME format (expected postgres.<project_ref> for Supabase pooler) and DB_PASSWORD."
+                        ;;
+                    database_not_found)
+                        msg="Database not found: the specified DB_DATABASE does not exist on the server. Check DB_DATABASE value."
+                        ;;
+                    connection_failure)
+                        msg="Database connection failure: unable to establish connection. Check DB_HOST, network egress, and TLS configuration."
+                        ;;
+                    *)
+                        msg="Database connection failure: unknown error."
+                        ;;
+                esac
+                printf '[BOOT] %s\n' "$msg" >&2
+            fi
+        else
+            # Probe succeeded
             database_ready=1
             break
         fi
@@ -164,8 +346,11 @@ if [ "$PRODUCTION_MODE" -eq 1 ]; then
         attempt=$((attempt + 1))
     done
 
+    # Clean up temp files
+    rm -f /tmp/boot_err_*.txt
+
     if [ "$database_ready" -ne 1 ]; then
-        fail_stage "Database is unreachable after ${DB_MAX_ATTEMPTS} attempts. Check DATABASE_URL or DB_* settings and PostgreSQL service attachment."
+        fail_stage "$msg"
     fi
 
     log_stage "Database is reachable."
