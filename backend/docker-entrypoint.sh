@@ -108,33 +108,38 @@ provision_supabase_ca_cert() {
     # --- Step 2a: Runtime diagnostics (execute even if PEM validation below fails) ---
     # These diagnostics run after successful Base64 decode but before PEM validation
     # that can exit the provisioning function via fail_stage.
+    # Fixed: use grep -F -e for reliable fixed-string matching; handle empty variables.
 
     # SHA-256 hash of the decoded file bytes
     local decoded_sha256
     decoded_sha256=$(sha256sum "$decoded_tmp" 2>/dev/null | cut -d' ' -f1 || echo "sha256_unavailable")
     log_stage "DB_SSLROOTCERT_BASE64 SHA-256 hash of decoded bytes: $decoded_sha256"
 
-    # Header found: true/false
+    # Header found: true/false — use grep -F -e to avoid pattern misinterpretation
     local pem_header_found
-    pem_header_found=$(grep -c '-----BEGIN CERTIFICATE-----' "$decoded_tmp" 2>/dev/null || true)
-    if [ "$pem_header_found" -ge 1 ]; then
+    pem_header_found=$(grep -F -e '-----BEGIN CERTIFICATE-----' "$decoded_tmp" 2>/dev/null || true)
+    # Default to 0 if grep produced empty output (e.g. no match or grep exit=1)
+    : "${pem_header_found:=0}"
+    if [ "$pem_header_found" -ge 1 ] 2>/dev/null; then
         log_stage "DB_SSLROOTCERT_BASE64 Header found: true"
     else
         log_stage "DB_SSLROOTCERT_BASE64 Header found: false"
     fi
 
-    # Footer found: true/false
+    # Footer found: true/false — use grep -F -e for reliable fixed-string matching
     local pem_footer_found
-    pem_footer_found=$(grep -c '-----END CERTIFICATE-----' "$decoded_tmp" 2>/dev/null || true)
-    if [ "$pem_footer_found" -ge 1 ]; then
+    pem_footer_found=$(grep -F -e '-----END CERTIFICATE-----' "$decoded_tmp" 2>/dev/null || true)
+    : "${pem_footer_found:=0}"
+    if [ "$pem_footer_found" -ge 1 ] 2>/dev/null; then
         log_stage "DB_SSLROOTCERT_BASE64 Footer found: true"
     else
         log_stage "DB_SSLROOTCERT_BASE64 Footer found: false"
     fi
 
-    # Certificate block count
+    # Certificate block count — fixed-string grep with explicit -e flag
     local pem_block_count
-    pem_block_count=$(grep -c '-----BEGIN CERTIFICATE-----' "$decoded_tmp" 2>/dev/null || true)
+    pem_block_count=$(grep -F -c -e '-----BEGIN CERTIFICATE-----' "$decoded_tmp" 2>/dev/null || true)
+    : "${pem_block_count:=0}"
     log_stage "DB_SSLROOTCERT_BASE64 Certificate block count: $pem_block_count"
 
     # First 4 decoded bytes in hexadecimal
@@ -145,29 +150,33 @@ provision_supabase_ca_cert() {
     # --- Step 2: Validate that the decoded file is a PEM certificate ---
     # A valid PEM certificate starts with "-----BEGIN CERTIFICATE-----" 
     # (or "-----BEGIN PUBLIC KEY-----" for bare keys, but we want a CA cert).
-    if ! grep -q '-----BEGIN CERTIFICATE-----' "$decoded_tmp" 2>/dev/null; then
+    # Fixed: use grep -F -e for reliable fixed-string matching; avoid pattern
+    # starting with ----- being interpreted as options.
+    if ! grep -F -e '-----BEGIN CERTIFICATE-----' "$decoded_tmp" 2>/dev/null; then
         rm -f "$decoded_tmp"
         fail_stage "Decoded CA certificate is not a valid PEM certificate (missing 'BEGIN CERTIFICATE')."
     fi
 
     # Diagnostics: PEM header detection
     local pem_header_detected
-    pem_header_detected=$(grep -c '-----BEGIN CERTIFICATE-----' "$decoded_tmp" 2>/dev/null || true)
-    if [ "$pem_header_detected" -ge 1 ]; then
+    pem_header_detected=$(grep -F -c -e '-----BEGIN CERTIFICATE-----' "$decoded_tmp" 2>/dev/null || true)
+    : "${pem_header_detected:=0}"
+    if [ "$pem_header_detected" -ge 1 ] 2>/dev/null; then
         log_stage "Decoded CA certificate PEM header detected."
     else
         log_stage "Decoded CA certificate PEM header NOT detected."
     fi
 
     # Optional: verify the PEM has a matching END marker.
-    if ! grep -q '-----END CERTIFICATE-----' "$decoded_tmp" 2>/dev/null; then
+    if ! grep -F -e '-----END CERTIFICATE-----' "$decoded_tmp" 2>/dev/null; then
         rm -f "$decoded_tmp"
         fail_stage "Decoded CA certificate has no 'END CERTIFICATE' marker."
     fi
 
     # Diagnostics: PEM footer detection
     local pem_footer_detected
-    pem_footer_detected=$(grep -c '-----END CERTIFICATE-----' "$decoded_tmp" 2>/dev/null || true)
+    pem_footer_detected=$(grep -F -c -e '-----END CERTIFICATE-----' "$decoded_tmp" 2>/dev/null || true)
+    : "${pem_footer_detected:=0}"
     if [ "$pem_footer_detected" -ge 1 ]; then
         log_stage "Decoded CA certificate PEM footer detected."
     else
